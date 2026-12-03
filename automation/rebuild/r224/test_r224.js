@@ -98,7 +98,12 @@ function ok(c, msg){ if(c){ pass++; console.log('  ✓', msg); } else { fail++; 
 
   console.log('▶ 개인 일정: 내 카드 + 배너');
   await T(`switchPage('memo'); 'ok'`); await pg.waitForTimeout(400);
-  ok(await T(`!!document.querySelector('#pageMemo .mm-smc.cu') && document.querySelector('#pageMemo .mm-smc.cu').innerText.indexOf('미분류')>=0`), '메모장에 "내 카드 사용 미분류 N건" 배너');
+  // r296: 카드사용 카테고리를 숨겼다(_CU_HIDE) — 배너도 안 나오는 것이 정상.
+  //       숨김을 풀면(_CU_HIDE=false) 예전처럼 배너가 떠야 한다. 둘 다 본다.
+  ok(await T(`!document.querySelector('#pageMemo .mm-smc.cu')`), 'r296 숨김: 메모장에 내 카드 배너가 없다');
+  ok(await T(`(function(){ var h=_CU_HIDE; _CU_HIDE=false; var s=_cuBanner(); _CU_HIDE=h;
+       return s.indexOf('미분류')>=0 && s.indexOf('내 카드 보기')>=0; })()`),
+     '숨김을 풀면 "내 카드 사용 미분류 N건" 배너가 그대로 나온다');
   ok(await T(`!!document.querySelector('#pageMemo button[data-tip="내 카드 사용"]')`), '메모장 툴바에 내 카드 버튼');
   await T(`cuOpenMine(); 'ok'`); await pg.waitForTimeout(300);
   const mine = await T(`document.getElementById('cuMineBody').innerText`);
