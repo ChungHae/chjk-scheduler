@@ -10939,7 +10939,7 @@ function reloadState() {
   };
 
   // ─── r294: 거래처 동향 — 거래 흐름(매출·입금·미수)과 업체 소식으로 '어려워지는지 / 잘되는지' 를 미리 본다 ───
-  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'' };
+  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1 };
   var _TD_ST={ '위험':{c:'#dc2626',b:'#fef2f2'}, '주의':{c:'#d97706',b:'#fffbeb'}, '성장':{c:'#15803d',b:'#f0fdf4'}, '안정':{c:'#475569',b:'#f1f5f9'} };
   function _tdA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function _tdF(n){ return Math.round(Number(n)||0).toLocaleString('ko-KR'); }
@@ -10986,7 +10986,13 @@ function reloadState() {
     try{ var r=await _fbFetch(_fbDbUrl+'/'+_FB_PATH+'_trend.json'); _td.news=(r&&r.ok)?((await r.json())||{}):{}; _td.newsErr=(r&&r.ok)?'':'소식 자료를 읽지 못했습니다'; }catch(e){ _td.news=_td.news||{}; _td.newsErr='소식 자료를 읽지 못했습니다'; }
     _td.cache=null;
   }
-  window.tdSet=function(k,v){ _td[k]=v; if(k!=='q') _td.open=''; renderTrendPage(); if(k==='q'){ var el=document.getElementById('tdQ'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } } };
+  window.tdSet=function(k,v){ _td[k]=v; _td.page=1;   // r299: 거르는 조건이 바뀌면 첫 쪽부터
+    if(k!=='q') _td.open=''; renderTrendPage();
+    if(k==='q'){ var el=document.getElementById('tdQ'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } } };
+  // r299: 쪽 넘김 — 미수현황(fxArPageGo/fxArPageDelta)과 같은 짜임
+  window.tdPageGo=function(n){ _td.page=(n<0)?999999:Math.max(1, n|0); _td.open=''; renderTrendPage(); _tdTop(); };
+  window.tdPageDelta=function(d){ _td.page=Math.max(1, (_td.page||1)+d); _td.open=''; renderTrendPage(); _tdTop(); };
+  function _tdTop(){ try{ var e=document.querySelector('#pageTrend .td-wrap'); if(e) e.scrollIntoView({block:'start'}); }catch(_e){} }
   window.tdOpen=function(key){ _td.open=(_td.open===key)?'':key; renderTrendPage(); };
   window.tdNewsAdd=async function(key){
     if(typeof _guardW==='function' && !_guardW()) return;
@@ -11052,7 +11058,12 @@ function reloadState() {
     var K=function(lb, v, sub){ return _fxChip(lb, v+(sub?(' <span style="font-weight:400;color:#6b7280;font-size:11.5px">'+sub+'</span>'):''), false); };
     var TH='padding:9px 10px;background:#fafafa;color:#888;font-weight:500;font-size:12px;text-align:center;border-bottom:2px solid #d3dce6;border-right:1px solid #e3e9f0;white-space:nowrap';
     var TD='padding:9px 10px;border-bottom:1px solid #eef2f7;border-right:1px solid #eef2f7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-size:12.5px';
-    var body=rows.slice(0,300).map(function(r){
+    // r299: 한 쪽에 보여 주는 거래처 수도 미수현황과 같다(_fxArPageSize)
+    var _tdPer=_fxArPageSize, _tdPages=Math.max(1, Math.ceil(rows.length/_tdPer));
+    if(_td.page>_tdPages) _td.page=_tdPages;
+    if(!(_td.page>=1)) _td.page=1;
+    var _tdFrom=(_td.page-1)*_tdPer;
+    var body=rows.slice(_tdFrom, _tdFrom+_tdPer).map(function(r){
       var sig=r.bad.concat(r.good.map(function(g){ return '↑ '+g; }));
       var h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
         +'<td style="'+TD+';text-align:center">'+_tdChip(r.st)+'</td>'
@@ -11071,13 +11082,18 @@ function reloadState() {
       +'#pageTrend .td-lb{font-size:12.5px;font-weight:700;color:#14305c;white-space:nowrap;flex-shrink:0}'
       +'#pageTrend .td-dv{width:1px;height:18px;background:#e5e5e5;flex-shrink:0;margin:0 4px}'
       +'#pageTrend .btn{border-radius:0 !important}'
+      +'#pageTrend .q-flat{box-sizing:border-box;height:26px;padding:4px 6px;margin:0;border:none !important;border-radius:0 !important;background:transparent;outline:none;font-size:13px;font-family:inherit;color:#14305c}'
+      +'#pageTrend input.q-flat{width:300px;max-width:100%}'
+      +'#pageTrend .q-flat:hover{background:rgba(27,58,107,.045)}'
+      +'#pageTrend .q-flat:focus{background:#f2f4f7}'
+      +'#pageTrend .q-flat::placeholder{color:#aab4c2}'
       +'#pageTrend .td-wrap{background:#fff;border:1px solid #d6deea;border-left:none;border-right:none;margin:0 calc(var(--mpx, 24px)*-1);overflow-x:auto}'
       +'#pageTrend table.td-tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12.5px;min-width:1180px}'
       +'#pageTrend tr.td-row:hover{background:#f7fafd}'
       +'</style>';
     pg.innerHTML=TDCSS
       +'<div class="td-tb"><span class="td-lb">거래처 동향</span>'
-        +'<input id="tdQ" value="'+_tdA(_td.q)+'" placeholder="업체명·담당자 검색…" oninput="tdSet(\'q\',this.value)" autocomplete="off" style="'+I+';width:260px;max-width:100%">'
+        +'<input type="text" class="q-flat" id="tdQ" value="'+_tdA(_td.q)+'" placeholder="거래처명/담당자 검색…" oninput="tdSet(\'q\',this.value)" autocomplete="off">'
         +'<span class="td-dv"></span>'
         +'<div style="display:flex;gap:4px">'+['all','서울','화성'].map(function(g){ return '<button type="button" style="'+B(_td.rgn===g)+'" onclick="tdSet(\'rgn\',\''+g+'\')">'+(g==='all'?'전체':g)+'</button>'; }).join('')+'</div>'
         +'<span class="td-dv"></span>'
@@ -11090,9 +11106,8 @@ function reloadState() {
       +(rows.length?('<div class="td-wrap"><table class="td-tbl">'
         +'<colgroup><col style="width:84px"><col><col style="width:340px"><col style="width:128px"><col style="width:92px"><col style="width:118px"><col style="width:92px"><col style="width:104px"><col style="width:88px"><col style="width:72px"></colgroup>'
         +'<thead><tr><th style="'+TH+'">상태</th><th style="'+TH+'">거래처</th><th style="'+TH+'">신호</th><th style="'+TH+'">최근 3개월 매출</th><th style="'+TH+'">작년 대비</th><th style="'+TH+'">미수</th><th style="'+TH+'">기일 경과</th><th style="'+TH+'">마지막 입금</th><th style="'+TH+'">담당</th><th style="'+TH+'">소식</th></tr></thead>'
-        +'<tbody>'+body+'</tbody></table></div>')
+        +'<tbody>'+body+'</tbody></table>'+_pagerHtml(rows.length, _tdPer, _td.page, 'tdPageGo', 'tdPageDelta', '거래처')+'</div>')
         :'<div class="td-wrap"><div style="padding:48px;text-align:center;color:#b6bec9;font-size:13px">'+(_td.mine?'내 담당 업체 중 해당하는 곳이 없습니다.':'해당하는 거래처가 없습니다.')+'</div></div>')
-      +(rows.length>300?'<div style="font-size:11.5px;color:#6b7280;margin-top:6px">앞에서부터 300곳만 표시 — 검색으로 좁혀 주세요.</div>':'')
       +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. 줄을 누르면 12개월 흐름과 소식이 열립니다.</div>';
   };
   // 일정(메모장) 맨 위 — 내 담당 업체 동향 카드
@@ -23599,7 +23614,12 @@ function reloadState() {
     var host=document.getElementById('fxArList'); if(host) host.scrollIntoView({block:'start'});
   };
   var _FX_AR_PNUM = 10;   // r297: 쪽 번호를 한 번에 몇 개까지 보여 줄지
+  // r299: 미수현황과 거래처 동향이 **같은 함수**로 쪽 줄을 그린다 — 모양이 갈라질 수 없다.
+  //       goFn(n) 은 그 쪽으로, deltaFn(d) 는 앞뒤로. unit 은 '거래처' 같은 세는 말.
   function _fxArPagerHtml(total, pageSize, page){
+    return _pagerHtml(total, pageSize, page, 'fxArPageGo', 'fxArPageDelta', '거래처');
+  }
+  function _pagerHtml(total, pageSize, page, goFn, deltaFn, unit){
     var totalPages=Math.max(1, Math.ceil(total/pageSize));
     if(total<=pageSize) return '';
     // r209: 처음·끝 버튼을 이전·다음 바깥에 둔다
@@ -23617,15 +23637,15 @@ function reloadState() {
     for(var p=from; p<=to; p++){
       nums += (p===page)
         ? '<span style="font-size:11.5px;padding:3px 11px;border:1px solid #1B3A6B;background:#1B3A6B;color:#fff;font-weight:700">'+p+'</span>'
-        : _pb('fxArPageGo('+p+')', String(p), false);
+        : _pb(goFn+'('+p+')', String(p), false);
     }
     return '<div style="display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:10px var(--mpx,24px);border-top:1px solid #eef2f7;background:#fafbfc">'
-      + _pb('fxArPageGo(1)',    '처음', _first)
-      + _pb('fxArPageDelta(-1)','이전', _first)
+      + _pb(goFn+'(1)',    '처음', _first)
+      + _pb(deltaFn+'(-1)','이전', _first)
       + '<span style="display:inline-flex;gap:4px;margin:0 4px">'+nums+'</span>'
-      + _pb('fxArPageDelta(1)', '다음', _last)
-      + _pb('fxArPageGo(-1)',   '끝', _last)
-      + '<span style="font-size:12px;color:#6b7280;margin-left:10px">'+page+' / '+totalPages+' 쪽 &middot; 조건에 맞는 거래처 '+total+'곳</span>'
+      + _pb(deltaFn+'(1)', '다음', _last)
+      + _pb(goFn+'(-1)',   '끝', _last)
+      + '<span style="font-size:12px;color:#6b7280;margin-left:10px">'+page+' / '+totalPages+' 쪽 &middot; 조건에 맞는 '+(unit||'거래처')+' '+total+'곳</span>'
       + '</div>';
   }
   // ── r210: 내용증명(미수금 독촉) ─────────────────────────────────────────
