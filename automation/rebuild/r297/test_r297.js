@@ -156,7 +156,11 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('상태 배지가 미수현황처럼 각진 테두리', st && st.r === '0px' && st.bw === '1px', JSON.stringify(st));
   // 펼침
   const det = await pg.evaluate(() => {
-    var k=__T("_tdAll()")[0].key; __T("_td.open=" + JSON.stringify(k) + "; renderTrendPage()");
+    // r299: 쪽 넘김이 생겨 _tdAll()[0] 이 첫 쪽에 없을 수 있다 — 지금 그려진 첫 줄을 펼친다
+    var tr=document.querySelector('#pageTrend table.td-tbl tbody tr.td-row');
+    var m=/tdOpen\('([^']+)'\)/.exec(tr?tr.getAttribute('onclick'):'');
+    var k=m?m[1]:__T("_tdAll()")[0].key;
+    __T("_td.open=" + JSON.stringify(k) + "; renderTrendPage()");
     var d=document.querySelector('#pageTrend table.td-tbl tbody tr td[colspan="10"]');
     var inp=d?d.querySelector('#tdNewsText'):null;
     return { has:!!d, r: inp?getComputedStyle(inp).borderTopLeftRadius:'?' };
