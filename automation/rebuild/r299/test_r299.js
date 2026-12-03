@@ -69,7 +69,8 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('가운데 쪽 번호 단추가 있다', s1.nums.length >= 1, JSON.stringify(s1.nums));
   ok('지금 쪽은 남색 칸', s1.cur === '1', s1.cur);
   ok('70곳 · 20건이면 4쪽', /1 \/ 4 쪽/.test(s1.txt), s1.txt.slice(0,70));
-  ok('조건에 맞는 거래처 수를 적는다', /조건에 맞는 거래처 70곳/.test(s1.txt), s1.txt.slice(-40));
+  // r301: 사용자 지시로 '조건에 맞는 거래처 N곳' 문구를 빼고 쪽 수만 남겼다
+  ok("옛 '조건에 맞는 거래처 N곳' 문구가 없다", s1.txt.indexOf('조건에 맞는') < 0, s1.txt.slice(-40));
   ok('옛 « » 기호가 없다', s1.txt.indexOf('«') < 0 && s1.txt.indexOf('»') < 0);
 
   // 미수현황과 **같은 함수**로 그린다
