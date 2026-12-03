@@ -5,7 +5,12 @@ on:
     # 평일(월~금)만, 한국시간 오전 8시(UTC 전날 23시)에 실행.
     # 주말에는 애초에 실행되지 않도록 요일 필드를 1-5(월~금)로 제한.
     - cron: "0 23 * * 0-4"
-  workflow_dispatch: {}   # 수동 실행(첫 검증 등)을 위한 트리거
+  workflow_dispatch:      # 수동 실행(첫 검증 등)을 위한 트리거
+    inputs:
+      include_semplus:
+        description: "화성(SemPlus)도 함께 시도할지 (true/false) - 평소에는 false. 2026-11-20부터 KIS 가 해외 IP 를 막아 이 서버에서는 접속이 안 되고, 화성은 사장님 PC 에서 수집합니다."
+        required: false
+        default: "false"
 
 jobs:
   sync:
@@ -37,10 +42,18 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: python scrape_moneyon.py
 
+      # ★ 2026-12-03: 화성은 이 서버에서 수집하지 않는다.
+      #   KIS정보통신 해킹 사고(2026-11-18, 11-21 공지) 뒤 보안이 강화되어
+      #   semplus.kisvan.co.kr 가 해외·데이터센터 IP 를 막았다. 2026-11-20(#91)부터
+      #   매번 1~2초 만에 `net::ERR_CONNECTION_RESET` 로 끊긴다(로그인 전에 접속 자체가 실패).
+      #   사장님 PC(한국)에서는 정상 접속되므로, 화성 수집은 PC 로 옮겼다
+      #   (automation/semplus_pc/ · 매일 Windows 작업 스케줄러).
+      #   그래서 이 스텝은 **수동 실행에서 include_semplus=true 로 켤 때만** 돈다
+      #   (차단이 풀렸는지 확인해 보고 싶을 때 쓰면 된다).
       - name: SemPlus(화성) 매출 동기화
         id: semplus
         continue-on-error: true
-        if: always()
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.include_semplus == 'true' }}
         working-directory: automation
         env:
           SEMPLUS_ID: ${{ secrets.SEMPLUS_ID }}
@@ -64,14 +77,20 @@ jobs:
 
       # 한쪽만 실패해도 실행은 '실패' 로 남겨 알아차릴 수 있게 하되,
       # 어느 쪽이 실패했는지 메시지로 분명히 남긴다.
+      # 2026-12-03: 화성 스텝은 평소 건너뛰므로(skipped) 판정에서 실패로 보지 않는다.
+      #   켜서 돌렸을 때(outcome 이 success/failure)만 판정에 넣는다.
       - name: 수집 결과 판정
         if: always()
         run: |
           M="${{ steps.moneyon.outcome }}"
           S="${{ steps.semplus.outcome }}"
-          echo "머니온(서울): $M / SemPlus(화성): $S"
+          echo "머니온(서울): $M / SemPlus(화성): ${S:-건너뜀}"
           FAIL=0
           if [ "$M" != "success" ]; then echo "::error title=머니온(서울) 수집 실패::머니온 단계가 $M 로 끝났습니다. 위 '머니온(서울) 매출 동기화' 로그와 Artifacts 의 moneyon_login_debug.png 를 확인하세요."; FAIL=1; fi
-          if [ "$S" != "success" ]; then echo "::error title=SemPlus(화성) 수집 실패::SemPlus 단계가 $S 로 끝났습니다. 위 'SemPlus(화성) 매출 동기화' 로그와 Artifacts 의 semplus_login_debug.png 를 확인하세요."; FAIL=1; fi
+          if [ -n "$S" ] && [ "$S" != "success" ] && [ "$S" != "skipped" ]; then echo "::error title=SemPlus(화성) 수집 실패::SemPlus 단계가 $S 로 끝났습니다(해외 IP 차단이 아직 풀리지 않았을 수 있습니다). 위 'SemPlus(화성) 매출 동기화' 로그와 Artifacts 의 semplus_login_debug.png 를 확인하세요."; FAIL=1; fi
           if [ "$FAIL" = "1" ]; then exit 1; fi
-          echo "두 곳 모두 수집 성공"
+          if [ -z "$S" ] || [ "$S" = "skipped" ]; then
+            echo "서울 수집 성공 · 화성은 이 서버에서 건너뜀(사장님 PC 에서 수집 — automation/semplus_pc/)"
+          else
+            echo "두 곳 모두 수집 성공"
+          fi
