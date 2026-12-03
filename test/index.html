@@ -14485,6 +14485,7 @@ function reloadState() {
   }
   window.qCartEtaInput = function(i, el){
     qCartFieldNoRender(i,'eta',el.value);
+    _qcsHide(); return;   // r298: 납기 자동완성 끔 — 적은 그대로 들어간다
     var q=_qNorm(el.value);
     if(!q){ _qcsHide(); return; }
     if(!_qAllReady){
