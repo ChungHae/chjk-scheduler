@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- test build r294 2026-11-30 -->
+<!-- test build r295 2026-12-03 -->
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
@@ -13378,11 +13378,11 @@ function reloadState() {
       if(p===''){ _lmTable(); return; }                       // 비우면 되돌린다 (역산 값이라 저장할 게 없음)
       var rate=Number(p)/100; if(isNaN(rate)){ _lmTable(); return; }
       if(field==='dc'){
-        if(r.e==null||r.e===''){ showInfoModal('DC율','E가가 있어야 DC율로 구매가를 계산할 수 있습니다.'); _lmTable(); return; }
+        if(r.e==null||r.e===''){ if(!_qgSuspend) showInfoModal('DC율','E가가 있어야 DC율로 구매가를 계산할 수 있습니다.'); _lmTable(); return; }
         r.buy=_qCalcBuy(r.e, rate);                            // 구매가 = E가 × (1-DC), 10원 올림
       } else {
-        if(r.buy==null||r.buy===''){ showInfoModal('마진율','구매가가 있어야 마진율로 판매가를 계산할 수 있습니다.'); _lmTable(); return; }
-        if(rate>=1){ showInfoModal('마진율','마진율은 100% 미만이어야 합니다.'); _lmTable(); return; }
+        if(r.buy==null||r.buy===''){ if(!_qgSuspend) showInfoModal('마진율','구매가가 있어야 마진율로 판매가를 계산할 수 있습니다.'); _lmTable(); return; }
+        if(rate>=1){ if(!_qgSuspend) showInfoModal('마진율','마진율은 100% 미만이어야 합니다.'); _lmTable(); return; }
         r.sell=_qCalcSell(r.buy, rate);                        // 판매가 = 구매가 ÷ (1-마진), 10원 올림
       }
       _lmTable(); _lmSave(); return;
@@ -13777,14 +13777,14 @@ function reloadState() {
       var p=String(val||'').replace(/[^\d.-]/g,''); if(p===''){ renderQCart(); return; }
       var rate=Number(p)/100; if(isNaN(rate)){ renderQCart(); return; }
       if(field==='dc'){
-        if(c.e==null||c.e===''){ showInfoModal('DC율','E가가 있어야 DC율로 구매가를 계산할 수 있습니다.'); renderQCart(); return; }
+        if(c.e==null||c.e===''){ if(!_qgSuspend) showInfoModal('DC율','E가가 있어야 DC율로 구매가를 계산할 수 있습니다.'); renderQCart(); return; }
         c.buy=_qCalcBuy(c.e, rate);                 // 구매가 = E가 × (1-DC), 10원 올림
       } else {
-        if(c.buy==null||c.buy===''){ showInfoModal('마진율','구매가가 있어야 마진율로 판매가를 계산할 수 있습니다.'); renderQCart(); return; }
-        if(rate>=1){ showInfoModal('마진율','마진율은 100% 미만이어야 합니다.'); renderQCart(); return; }
+        if(c.buy==null||c.buy===''){ if(!_qgSuspend) showInfoModal('마진율','구매가가 있어야 마진율로 판매가를 계산할 수 있습니다.'); renderQCart(); return; }
+        if(rate>=1){ if(!_qgSuspend) showInfoModal('마진율','마진율은 100% 미만이어야 합니다.'); renderQCart(); return; }
         c.sell=_qCalcSell(c.buy, rate);             // 판매가 = 구매가 ÷ (1-마진), 10원 올림
       }
-      _qCartSave(); renderQCart(); try{ _qCartAskSpread(i); }catch(_e){}   // r194
+      _qCartSave(); renderQCart(); if(!_qgSuspend){ try{ _qCartAskSpread(i); }catch(_e){} }   // r194 · r295: 붙여넣기 중에는 묻지 않음
       return;
     }
     // ── 판매가: 숫자면 판매가(단종/변경 해제), 문자면 단종/변경 대체품번 ──
@@ -13792,7 +13792,7 @@ function reloadState() {
       var raw=String(val==null?'':val).trim();
       if(raw===''){ c.sell=null; delete c.disc; c.changed=false; }
       else { var ns=Number(raw.replace(/,/g,'')); if(!isNaN(ns)){ c.sell=ns; delete c.disc; c.changed=false; } else { c.disc=raw; c.sell=null; c.changed=true; } }
-      _qCartSave(); renderQCart(); try{ _qCartAskSpread(i); }catch(_e){}   // r194
+      _qCartSave(); renderQCart(); if(!_qgSuspend){ try{ _qCartAskSpread(i); }catch(_e){} }   // r194 · r295: 붙여넣기 중에는 묻지 않음
       return;
     }
     var v=String(val==null?'':val).trim();
@@ -13800,7 +13800,7 @@ function reloadState() {
     if(v!==''){ var n0=Number(v.replace(/,/g,'')); num=isNaN(n0)?null:n0; }
     c[field]=num;   // E가·구매가는 그대로 반영. DC율·마진율·금액은 표시할 때 자동 역산.
     _qCartSave(); renderQCart();
-    if(field==='buy'||field==='e'){ try{ _qCartAskSpread(i); }catch(_e){} }   // r194
+    if((field==='buy'||field==='e') && !_qgSuspend){ try{ _qCartAskSpread(i); }catch(_e){} }   // r194 · r295
   };
   window.qCartOnce = function(i, on){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].once=!!on; _qCartSave(); renderQCart(); };
   window.qCartOnceAll = function(on){ if(!_qCart.length) return; _qPushUndo(); _qCart.forEach(function(c){ c.once=!!on; }); _qCartSave(); renderQCart(); };
@@ -14301,7 +14301,13 @@ function reloadState() {
   document.addEventListener('click', function(e){
     var el=e.target;
     if(!(el&&el.classList&&(el.classList.contains('qc-in')||el.classList.contains('qlm-in')))) return;
-    if(document.activeElement===el && el.dataset.xed!=='1' && el.dataset.xtyping!=='1' && !el.readOnly){ try{ el.select(); }catch(_e){} }
+    if(document.activeElement===el && el.dataset.xed!=='1' && el.dataset.xtyping!=='1' && !el.readOnly){
+      if(window._qcDownFocus===el && !(e.shiftKey||e.ctrlKey||e.metaKey)){ el.dataset.xed='1'; }   // r295: 이미 선택돼 있던 칸을 다시 누름 → 편집 모드(누른 자리에 커서)
+      else { try{ el.select(); }catch(_e){} }
+    }
+  });
+  document.addEventListener('mousedown', function(e){ window._qcDownFocus=(e.button===0)?document.activeElement:null; }, true);   // r295: 누르기 직전에 포커스가 있던 칸
+  (function(){
   });
   document.addEventListener('dblclick', function(e){
     var el=e.target;
@@ -15669,7 +15675,7 @@ function reloadState() {
   function isToday(d) { return dk(d) === dk(new Date()); }
 
   function esc(s) {
-    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');   // r295: 큰따옴표
   }
 
   function friendlyDate(dkStr) {
