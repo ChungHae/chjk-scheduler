@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- test build r295 2026-12-03 -->
+<!-- test build r296 2026-12-03 -->
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
@@ -2864,7 +2864,7 @@
   <button class="sub-tab" data-page="trend">거래처 동향</button><!-- r294 -->
   <button class="sub-tab" data-page="fxfind">자료 검색</button><!-- r254 -->
   <button class="sub-tab" data-page="cardsales">카드매출</button>
-  <button class="sub-tab" data-page="carduse">카드사용</button><!-- r224 -->
+  <button class="sub-tab" data-page="carduse" style="display:none">카드사용</button><!-- r224 · r296 숨김 -->
   <button class="sub-tab" id="acctTabFxUp" data-page="fxup">자료 업로드</button>
 </nav>
 <nav class="sub-nav" id="etcSubNav" style="display:none">
@@ -2948,7 +2948,7 @@
       <span style="flex:1"></span>
       <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#6b7280;cursor:pointer;user-select:none;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="mmShowDone" checked onchange="renderMemoPage(true)" style="width:13px;height:13px;accent-color:#1B3A6B;cursor:pointer">완료 표시</label>
       <span class="qic-div" style="width:1px;align-self:stretch;background:#d3dae4;margin:2px 4px"></span>
-      <button class="qic" onclick="cuOpenMine()" data-tip="내 카드 사용" aria-label="내 카드 사용" style="border-color:#b45309;color:#b45309"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></button><!-- r224 -->
+      <button class="qic" onclick="cuOpenMine()" data-tip="내 카드 사용" aria-label="내 카드 사용" style="display:none;border-color:#b45309;color:#b45309"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></button><!-- r224 -->
       <button class="qic" onclick="sdOpenList()" data-tip="영업 자료 (제안서)" aria-label="영업 자료" style="border-color:#7c3aed;color:#7c3aed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg></button><!-- r243 --><button class="qic" onclick="coOpenMine()" data-tip="내 담당 업체 매출" aria-label="내 담당 업체 매출" style="border-color:#0f766e;color:#0f766e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg></button><!-- r225 -->
       <button class="qic" onclick="mmHelp()" data-tip="적는 법" aria-label="적는 법" style="border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
     </div>
@@ -4489,6 +4489,8 @@
   // ─── r224: 법인카드 사용 내역 ─────────────────────────────────────────
   //  자료 위치는 카드매출처럼 환경 공통(teamdata_test_carduse) — 수집기(GitHub Actions)가 한 곳에 쓴다.
   var _CU_ROOT='teamdata_test_carduse';
+  // r296: 카드사용 카테고리 숨김(사용자 지시 2026-12-03). 기능·자료는 그대로 — false 로 바꾸면 다시 보인다.
+  var _CU_HIDE = true;
   var _CU_ISSUERS=[['shinhan','신한카드'],['hana','하나카드'],['other','기타']];
   var _CU_DEF_CATS=['식비','유류·교통','자재·부품','소모품','접대','통신·공과','차량','기타'];
   var _cu={ recs:[], meta:{}, cards:{}, tags:{}, learn:{}, cats:null, loaded:false, loadedAt:0, ym:'', fCard:'', fWho:'', fUse:'', fDup:false, dupMap:null };
@@ -4696,7 +4698,8 @@
   // ── 개인: 내 카드 (메모장) ──
   function _cuMine(){ var me=_cuMe(); if(!me) return []; return _cu.recs.filter(function(r){ return _cuWho(r)===me; }); }
   function _cuMineUntagged(){ return _cuMine().filter(function(r){ return r.status!=='cancelled' && !_cuUse(r); }).length; }
-  function _cuBanner(){ if(!_cu.loaded) return ''; var n=_cuMineUntagged(); if(!n) return ''; return '<div class="mm-smc cu"><b>내 카드 사용 미분류 '+n+'건</b><span>용도를 골라 주세요 — 한 번 고르면 같은 가맹점은 자동으로 채워집니다</span><a onclick="cuOpenMine()">내 카드 보기 →</a></div>'; }
+  function _cuBanner(){ if(_CU_HIDE) return '';   // r296 숨김
+    if(!_cu.loaded) return ''; var n=_cuMineUntagged(); if(!n) return ''; return '<div class="mm-smc cu"><b>내 카드 사용 미분류 '+n+'건</b><span>용도를 골라 주세요 — 한 번 고르면 같은 가맹점은 자동으로 채워집니다</span><a onclick="cuOpenMine()">내 카드 보기 →</a></div>'; }
   window.cuOpenMine = async function(){
     var ov=_cuOverlay('cuMineOverlay', 860);
     ov.innerHTML='<div class="cu-ovbox"><div class="cu-ovhd"><span>내 카드 사용</span><span id="cuMineSum" style="font-weight:500;color:#6b7280;font-size:12px"></span><button class="btn" onclick="document.getElementById(\'cuMineOverlay\').style.display=\'none\'" style="margin-left:auto;padding:3px 10px">닫기</button></div><div class="cu-ovbd" id="cuMineBody" style="padding:0 0 8px"><div style="padding:30px;text-align:center;color:#bbb">불러오는 중…</div></div></div>';
@@ -4720,7 +4723,8 @@
   // 용도 선택이 '내 카드' 창에서 일어나면 그 창도 다시 그린다
   (function(){ var _o=window.cuSetUse; window.cuSetUse=async function(id,use){ await _o(id,use); try{ if(document.getElementById('cuMineOverlay')&&document.getElementById('cuMineOverlay').style.display==='flex') _cuRenderMine(); }catch(_e){} try{ if(document.getElementById('pageMemo')&&document.getElementById('pageMemo').classList.contains('active')) renderMemoPage(true); }catch(_e){} }; })();
   // 메모장을 열 때 조용히 한 번 읽어 배너를 띄운다 (5분 캐시)
-  function _cuWarmForMemo(){ if(!_fbDbUrl||!_cuMe()) return; if(_cu.loaded && Date.now()-_cu.loadedAt<5*60*1000) return; _cuEnsure().then(function(){ try{ if(_cuMineUntagged() && document.getElementById('pageMemo') && document.getElementById('pageMemo').classList.contains('active')) renderMemoPage(true); }catch(_e){} }).catch(function(){}); }
+  function _cuWarmForMemo(){ if(_CU_HIDE) return;   // r296 숨김
+    if(!_fbDbUrl||!_cuMe()) return; if(_cu.loaded && Date.now()-_cu.loadedAt<5*60*1000) return; _cuEnsure().then(function(){ try{ if(_cuMineUntagged() && document.getElementById('pageMemo') && document.getElementById('pageMemo').classList.contains('active')) renderMemoPage(true); }catch(_e){} }).catch(function(){}); }
   async function renderCardSalesPage(){
     var tbody=document.getElementById('csTable');
     if(!tbody) return;
