@@ -46,7 +46,8 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   });
 
   console.log('▶ 1) 탭·진입');
-  ok('회계 하위탭에 [자료 검색] 이 있다', await T(`!!document.querySelector('.sub-tab[data-page="fxfind"]')`));
+  // r301: 이름이 [입금 확인] 으로 바뀌었다 (data-page 는 fxfind 그대로)
+  ok('회계 하위탭에 그 화면이 있다', await T(`!!document.querySelector('.sub-tab[data-page="fxfind"]')`));
   // 적용 전 빌드에는 기능이 없다 — 던지지 말고 FAIL 로 보고한다
   const hasFeature = await T(`typeof window.fxFindInput==='function' && typeof _ffBuild==='function'`);
   if(!hasFeature){
@@ -71,7 +72,8 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('검색칸이 생긴다', entered.hasInput);
   ok('기존 회계 화면(pageFx)을 그대로 쓴다', /active/.test(entered.pageActive), entered.pageActive);
   const empty = await T(`document.getElementById('fxFindBody').innerText`);
-  ok('처음에는 안내문', /찾을 이름을 입력/.test(String(empty)) && /출금 내역은 아직/.test(String(empty)), String(empty).slice(0, 60));
+  // r301: 안내문이 두 칸(거래처·입금자 이름)을 알려 주는 투로 바뀌었다
+  ok('처음에는 안내문', (/찾을 이름을 입력/.test(String(empty)) || /입금자 이름/.test(String(empty))) && /출금 내역은 아직/.test(String(empty)), String(empty).slice(0, 80));
 
   console.log('▶ 2) 이름으로 찾기 — 요약과 처리 결과');
   const r1 = await pg.evaluate(async () => {
@@ -98,9 +100,13 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('아무것도 안 된 건은 "미배정"', un[5] === '미배정', JSON.stringify(un));
   ok('은행·금액·입금자가 같이 나온다', /입금 · 신한/.test(r1.cells[0][1]) && /1,200,000/.test(r1.cells[0][3]) && r1.cells[0][4] === '홍길동', JSON.stringify(r1.cells[0]));
 
-  console.log('▶ 3) 배정된 거래처명으로도 찾는다 · 표기 차이 무시');
+  console.log('▶ 3) 배정된 거래처로도 찾는다 (r301: 거래처 고르는 칸)');
+  // r301 부터 거래처는 입금자명 칸이 아니라 **거래처 고르는 칸**으로 거른다.
+  // 이 스위트는 두 판 모두에서 돌아야 하므로, 있으면 고르는 칸으로 간다.
   const r2 = await pg.evaluate(async () => {
-    window.__T("fxFindInput('성원에너텍')"); await new Promise(r => setTimeout(r, 400));
+    if (typeof window.fxFindVInput === 'function') { window.__T("fxFindInput('')"); window.__T("_ffCliCache=null; fxFindVInput('성원에너텍 주식회사')"); }
+    else window.__T("fxFindInput('성원에너텍')");
+    await new Promise(r => setTimeout(r, 400));
     var h = document.getElementById('fxFindBody');
     return { rows: h.querySelectorAll('tbody tr').length, txt: (h.innerText || '').replace(/\s+/g, ' '),
              cells: [].slice.call(h.querySelectorAll('tbody tr')[0].children).map(td => (td.innerText || '').trim()) };
@@ -109,12 +115,17 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('"주식회사" 를 빼고 쳐도 찾는다', /성원에너텍/.test(r2.cells[5]), JSON.stringify(r2.cells));
   ok('사업장 이동 배정이 보인다 (서울 → 화성)', /서울/.test(r2.cells[2]) && /화성 배정/.test(r2.cells[2]), r2.cells[2]);
   const r3 = await pg.evaluate(async () => {
-    window.__T("fxFindInput('유일 에너테크')"); await new Promise(r => setTimeout(r, 400));
+    // '유일에너테크(주)' 는 입금자 이름이므로 r301 이후에도 입금자명 칸으로 찾는다
+    if (typeof window.fxFindVInput === 'function') window.__T("fxFindVInput('')");
+    window.__T("fxFindInput('유일 에너테크')");
+    await new Promise(r => setTimeout(r, 400));
     return document.getElementById('fxFindBody').querySelectorAll('tbody tr').length;
   });
   ok('공백·(주) 표기가 달라도 찾는다', r3 === 1, r3);
   const r4 = await pg.evaluate(async () => {
-    window.__T("fxFindInput('신진엠텍')"); await new Promise(r => setTimeout(r, 400));
+    if (typeof window.fxFindVInput === 'function') { window.__T("fxFindInput('')"); window.__T("_ffCliCache=null; fxFindVInput('신진엠텍')"); }
+    else window.__T("fxFindInput('신진엠텍')");
+    await new Promise(r => setTimeout(r, 400));
     var tds = [].slice.call(document.getElementById('fxFindBody').querySelectorAll('tbody tr')[0].children).map(td => (td.innerText || '').trim());
     return tds;
   });
@@ -122,13 +133,15 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
 
   console.log('▶ 4) 없는 이름');
   const r5 = await pg.evaluate(async () => {
+    if (typeof window.fxFindVInput === 'function') window.__T("fxFindVInput('')");
     window.__T("fxFindInput('없는사람')"); await new Promise(r => setTimeout(r, 400));
     var h = document.getElementById('fxFindBody');
     return { txt: (h.innerText || '').replace(/\s+/g, ' '), btns: h.querySelectorAll('button').length };
   });
-  ok('"없습니다" 라고 알려 준다', /없는사람 이\(가\) 없습니다/.test(r5.txt), r5.txt.slice(0, 90));
+  ok('"없습니다" 라고 알려 준다', /없는사람<?.{0,12}이\(가\) 없습니다/.test(r5.txt.replace(/\s+/g,' ')), r5.txt.slice(0, 120));
   ok('출금은 검색되지 않는다고 함께 안내', /출금 내역은 아직 보관하지 않아/.test(r5.txt));
   const r6 = await pg.evaluate(async () => {
+    if (typeof window.fxFindVInput === 'function') window.__T("fxFindVInput('')");
     window.__T("fxFindInput('홍길도')"); await new Promise(r => setTimeout(r, 400));
     var h = document.getElementById('fxFindBody');
     return { txt: (h.innerText || '').replace(/\s+/g, ' '), names: [].slice.call(h.querySelectorAll('button')).map(x => (x.innerText || '').trim()) };
@@ -151,6 +164,7 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
     }
     window.__D2 = big;
     window.__T("fxDeposits=window.__D2; _fxCacheBump++;");
+    if (typeof window.fxFindVInput === 'function') window.__T("_ffCliCache=null; fxFindVInput('')");
     var t0 = performance.now();
     window.__T("fxFindInput('홍길동')"); await new Promise(r => setTimeout(r, 400));
     var t1 = performance.now();                    // 색인 만들기 포함
