@@ -1,4 +1,4 @@
-// r301 테스트 — [자료 검색]→[입금 확인] · 거래처/입금자명 칸 분리 · 쪽 줄 문구 삭제
+// r301 테스트 — [자료 검색]→[입금확인](r302 에서 띄어쓰기 삭제) · 거래처/입금자명 칸 분리 · 쪽 줄 문구 삭제
 //  사용:  node test_r301.js <index.html(__T 주입본, 절대경로)> [라벨]
 const { chromium } = require('/home/claude/.npm-global/lib/node_modules/playwright');
 const FILE = process.argv[2], LABEL = process.argv[3] || '?';
@@ -40,14 +40,15 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
     await b.close(); return out();
   }
 
-  // ───────── ① 이름이 [입금 확인] 로 바뀌었다 ─────────
+  // ───────── ① 이름이 [입금확인] 로 바뀌었다 ─────────
   const nm = await pg.evaluate(() => {
     var t = document.querySelector('.sub-tab[data-page="fxfind"]');
     var labels = [].slice.call(document.querySelectorAll('.sub-tab')).map(function(e){ return e.textContent.trim(); });
     return { tab: t && t.textContent.trim(), labels: labels };
   });
-  ok('회계 하위탭 이름이 [입금 확인]', nm.tab === '입금 확인', nm.tab);
-  ok('어디에도 [자료 검색] 이 남아 있지 않다', nm.labels.indexOf('자료 검색') < 0, JSON.stringify(nm.labels));
+  // r302: 띄어쓰기를 없앴다
+  ok('회계 하위탭 이름이 [입금확인]', nm.tab === '입금확인', nm.tab);
+  ok('어디에도 [자료 검색] 이 남아 있지 않다', nm.labels.indexOf('자료 검색') < 0 && nm.labels.indexOf('입금 확인') < 0, JSON.stringify(nm.labels));
 
   await pg.evaluate(() => __T("switchPage('fxfind')"));
   await pg.waitForTimeout(700);
@@ -62,7 +63,7 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
              vCls: (document.getElementById('fxFindV') || {}).className,
              qCls: (document.getElementById('fxFindInput') || {}).className };
   });
-  ok('툴바 제목도 [입금 확인]', tb.lbl === '입금 확인', tb.lbl);
+  ok('툴바 제목도 [입금확인]', tb.lbl === '입금확인', tb.lbl);
   ok('거래처 칸과 입금자명 칸이 따로 있다', tb.vBox && tb.qBox && tb.vDd, JSON.stringify(tb));
   ok('거래처 칸은 "고르기" 라고 알려 준다', /거래처 고르기/.test(tb.vPh || ''), tb.vPh);
   ok('입금자명 칸은 입금자명만 받는다', tb.qPh === '입금자명 검색…', tb.qPh);
