@@ -1,4 +1,4 @@
-// r297 테스트 — 미수현황 나열 차례·쪽 번호 · 거래처 동향을 미수현황 디자인으로
+// r297 테스트 — 미수현황 나열 차례·쪽 번호 · 업체동향을 미수현황 디자인으로
 //  사용:  node test_r297.js <index.html(__T 주입본)> [라벨]
 const { chromium } = require('/home/claude/.npm-global/lib/node_modules/playwright');
 const FILE = process.argv[2], LABEL = process.argv[3] || '?';
@@ -106,7 +106,7 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('쪽이 많아도 번호는 10개', many.n === 10, JSON.stringify(many));
   ok('보고 있는 쪽이 번호 창 가운데쯤', Number(many.first) <= 50 && Number(many.last) >= 50 && many.cur === '50', JSON.stringify(many));
 
-  // ── ③④ 거래처 동향 ──
+  // ── ③④ 업체동향 ──
   await pg.evaluate(() => __T("switchPage('trend')"));
   await pg.waitForTimeout(900);
   await pg.evaluate(() => { try{ __T("renderTrendPage()"); }catch(e){} });
@@ -140,7 +140,8 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   ok('툴바 단추가 각지다(모서리 0)', td.btnRadius.length > 0 && td.btnRadius.every(function(r){ return r === '0px'; }), JSON.stringify(td.btnRadius.slice(0,4)));
   ok('검색칸도 각지다', td.inpRadius === '0px', td.inpRadius);
   ok('둥근 모서리가 남아 있지 않다', td.round === 0, td.round);
-  ok('툴바에 화면 이름 [거래처 동향]', td.label === '거래처 동향', td.label);
+  // r302: 이름이 [업체동향] 으로 바뀌었다(띄어쓰기 없이)
+  ok('툴바에 화면 이름 [업체동향]', td.label === '업체동향', td.label);
   ok('줄이 그려진다', td.rows > 0, td.rows);
   const chip = await pg.evaluate(() => {
     var p=document.getElementById('pageTrend');
