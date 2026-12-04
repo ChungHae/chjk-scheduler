@@ -8913,6 +8913,49 @@ function reloadState() {
     }catch(_e){ return 0; }
   }
 
+  // ─── r303: 견적 메일 — 참조(CC) 주소도 업체별로 저장 (clientInfo[키].ccMails) ───
+  function _mlCcSaved(vname){ var ci=_mailClientInfo(vname); var a=Array.isArray(ci.ccMails)?ci.ccMails:[]; var seen={}, out=[]; a.forEach(function(e){ e=String(e||'').trim(); var k=e.toLowerCase(); if(_ML_RE.test(e) && !seen[k]){ seen[k]=1; out.push(e); } }); return out; }
+  function _mlCcInit(base, vname){ var out=[], seen={}; _mlSplit(base).concat(_mlCcSaved(vname)).forEach(function(e){ var k=e.toLowerCase(); if(!seen[k]){ seen[k]=1; out.push(e); } }); return out.join(', '); }
+  function _mlCcPut(vname, list){
+    if(!vname || typeof clientInfo!=='object' || !clientInfo) return false;
+    if(typeof _isViewer==='function' && _isViewer()) return false;
+    var key=_clxInfoKey(vname); var info=clientInfo[key]||clientInfo[vname]||{};
+    if(list.length) info.ccMails=list; else delete info.ccMails;
+    clientInfo[key]=info;
+    try{ if(typeof _cliFind==='function' && typeof _cliMake==='function' && typeof clientList!=='undefined' && !_cliFind(vname)) clientList.push(_cliMake(vname,'')); }catch(_e){}
+    _clxPersist(); return true;
+  }
+  // 보낼 때: 참조 칸의 주소 중 '기본 참조(사내 공통)'가 아닌 새 주소를 이 업체의 참조로 저장. 반환 = 새로 저장한 개수
+  function _mailCcRemember(vname, ccStr, baseCc){
+    try{
+      var base=_mlSplit(baseCc).map(function(a){ return a.toLowerCase(); });
+      var saved=_mlCcSaved(vname), have=saved.map(function(a){ return a.toLowerCase(); }), n=0;
+      _mlSplit(ccStr).forEach(function(a){ var k=a.toLowerCase(); if(!_ML_RE.test(a) || base.indexOf(k)>=0 || have.indexOf(k)>=0) return; saved.push(a); have.push(k); n++; });
+      if(!n) return 0; return _mlCcPut(vname, saved)?n:0;
+    }catch(_e){ return 0; }
+  }
+  function _mlCcRender(){
+    var el=document.getElementById('mlCcBook'); var d=window._mlDraft; if(!el||!d) return;
+    var saved=_mlCcSaved(d.vname); var cur=_mlSplit((document.getElementById('mlCc')||{}).value).map(function(a){ return a.toLowerCase(); });
+    var h='<div class="ml-book" style="margin-top:6px">';
+    if(!saved.length) h+='<span class="ml-book-empty">이 업체에 저장된 참조 주소가 없습니다. 참조에 적고 보내면(또는 [+ 참조 저장]) 다음부터 자동으로 들어갑니다.</span>';
+    saved.forEach(function(e, i){ var on=cur.indexOf(e.toLowerCase())>=0;
+      h+='<span class="ml-chip'+(on?' on':'')+'" onclick="mlCcToggle('+i+')" title="눌러서 참조에 넣기/빼기">'+(on?'✓ ':'')+esc(e)+'<a onclick="event.stopPropagation(); mlCcDel('+i+')" title="저장된 참조에서 지우기">✕</a></span>'; });
+    h+='</div><div class="ml-book-add"><button type="button" class="btn" onclick="mlCcSave()">+ 참조 주소를 이 업체에 저장</button></div>';
+    el.innerHTML=h;
+  }
+  window.mlCcToggle=function(i){ var d=window._mlDraft; if(!d) return; var e=_mlCcSaved(d.vname)[i]; if(!e) return; var inp=document.getElementById('mlCc'); var list=_mlSplit(inp.value); var k=e.toLowerCase(); var ix=list.findIndex(function(a){ return a.toLowerCase()===k; }); if(ix>=0) list.splice(ix,1); else list.push(e); inp.value=list.join(', '); _mlCcRender(); };
+  window.mlCcDel=function(i){ var d=window._mlDraft; if(!d) return; var saved=_mlCcSaved(d.vname); var e=saved[i]; if(!e) return; saved.splice(i,1); if(!_mlCcPut(d.vname, saved)) return; var inp=document.getElementById('mlCc'); var k=e.toLowerCase(); inp.value=_mlSplit(inp.value).filter(function(a){ return a.toLowerCase()!==k; }).join(', '); _mlCcRender(); };
+  window.mlCcSave=function(){
+    var d=window._mlDraft; if(!d) return; var st=document.getElementById('mlStatus');
+    var list=_mlSplit((document.getElementById('mlCc')||{}).value); var bad=list.find(function(a){ return !_ML_RE.test(a); });
+    if(bad){ if(st) st.innerHTML='<span style="color:#dc2626">주소 형식이 이상합니다: '+esc(bad)+'</span>'; return; }
+    var cfgCc=''; try{ cfgCc=(window._mlCfgCc||''); }catch(_e){}
+    var n=_mailCcRemember(d.vname, list.join(','), cfgCc);
+    if(st) st.innerHTML=n?('<span style="color:#15803d">참조 주소 '+n+'건을 "'+esc(d.vname)+'" 에 저장했습니다 — 다음부터 자동으로 들어갑니다.</span>'):'<span style="color:#6b7280">새로 저장할 참조 주소가 없습니다(이미 저장됐거나 기본 참조입니다).</span>';
+    _mlCcRender();
+  };
+  window._mlCcRenderSoon=function(){ clearTimeout(window.__mlCcT); window.__mlCcT=setTimeout(function(){ try{ _mlCcRender(); }catch(_e){} }, 200); };
   // ─── r250: 업체별 메일 주소록 ───
   var _ML_RE=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
   function _mlSplit(s){ return String(s||'').split(/[,;\s]+/).map(function(a){ return a.trim(); }).filter(Boolean); }
@@ -11840,7 +11883,7 @@ function reloadState() {
       '<div style="padding:16px 20px;border-bottom:2px solid #1B3A6B;display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:700;color:#1B3A6B">견적서 메일 보내기 <span style="font-size:12px;font-weight:500;color:#6b7280;margin-left:6px">'+esc(d.no)+' · '+esc(d.vname)+'</span></span><button class="btn" onclick="document.getElementById(\'mailSendOverlay\').style.display=\'none\'" style="padding:4px 10px">닫기</button></div>'
       +'<div style="padding:16px 20px;display:flex;flex-direction:column;gap:11px">'
       +'<div><div style="'+_MLL+'">받는 사람 <span style="font-weight:400;color:#9ca3af">— 여러 명은 쉼표 · 아래 주소록에서 골라도 됩니다</span></div><input id="mlTo" value="'+esc(d.to.slice(0,1).join(', '))+'" placeholder="고객 메일 주소" style="'+_MLI+'"><div id="mlBook"></div></div>'   // r250: 주소록
-      +'<div><div style="'+_MLL+'">참조(CC) <span style="font-weight:400;color:#9ca3af">— 아래 서류를 누르면 메일에 같이 첨부됩니다</span></div><input id="mlCc" value="'+esc(cfg.cc||'')+'" style="'+_MLI+'"><div id="mlDocs" class="ml-docs"></div></div>'   // r264
+      +'<div><div style="'+_MLL+'">참조(CC) <span style="font-weight:400;color:#9ca3af">— 아래 서류를 누르면 메일에 같이 첨부됩니다</span></div><input id="mlCc" value="'+esc(_mlCcInit(cfg.cc, d.vname))+'" oninput="_mlCcRenderSoon()" style="'+_MLI+'"><div id="mlCcBook"></div><div id="mlDocs" class="ml-docs"></div></div>'   // r264 · r303 저장된 참조
       +'<div><div style="'+_MLL+'">제목</div><input id="mlSubj" value="'+esc(d.subject)+'" style="'+_MLI+'"></div>'
       +'<div><div style="'+_MLL+'">본문</div><textarea id="mlBody" rows="11" style="'+_MLI+';line-height:1.55;resize:vertical">'+esc(d.body)+'</textarea></div>'
       +'<div style="display:flex;gap:16px;align-items:center;font-size:12.5px;color:#374151;flex-wrap:wrap"><span style="font-weight:700;color:#14305c">첨부</span><label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="mlAttPdf" checked> 견적서 PDF</label><label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="mlAttHtml"> 견적서 HTML (카탈로그·도면 링크)</label><label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="mlAttXlsx"> 견적서 엑셀</label><span style="color:#374151;display:flex;align-items:center;gap:6px"><b style="color:#14305c">보내는 계정</b><select id="mlAcct" onchange="mlAcctChanged()" style="padding:4px 6px;border:1.5px solid #d6e0ec;border-radius:7px;font-size:12px;font-family:inherit"><option value="seoul"'+(d.account==='hs'?'':' selected')+'>서울 · chjk@chjk.co.kr</option><option value="hs"'+(d.account==='hs'?' selected':'')+'>화성 · hs-chjk@chjk.co.kr</option></select><span id="mlFromName" style="color:#9ca3af">'+esc(d.fromName)+'</span></span></div>'
@@ -11851,6 +11894,7 @@ function reloadState() {
     window._mlDraftBody=d.body;
     window._mlDocSel={biz:false, bank:false}; try{ _mlDocsRender(); }catch(_e){}   // r264
     window.__mlRemember=true; try{ _mlBookRender(); }catch(_e){}   // r250
+    window._mlCfgCc=cfg.cc||''; try{ _mlCcRender(); }catch(_e){}   // r303
   };
   window.mlAcctChanged=function(){ setTimeout(function(){ try{ _mlDocsRender(); }catch(_e){} },0);   // r238 · r264
     var sel=document.getElementById('mlAcct'); if(!sel) return;
@@ -11881,7 +11925,7 @@ function reloadState() {
       var j=null; try{ j=await r.json(); }catch(_j){}
       if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||('HTTP '+r.status));
       _qMailLog(d.no, to, atts.map(function(a){return a.name;}));
-      var _remembered=0; try{ var _rmcb=document.getElementById('mlRemember'); if(!_rmcb || _rmcb.checked) _remembered=_mailRemember(d.vname, d.mgr, to); }catch(_e){}   // r245 · r250: 체크 시만
+      var _remembered=0; try{ var _rmcb=document.getElementById('mlRemember'); if(!_rmcb || _rmcb.checked){ _remembered=_mailRemember(d.vname, d.mgr, to); _remembered+=_mailCcRemember(d.vname, cc, cfg.cc); } }catch(_e){}   // r245 · r250: 체크 시만 · r303 참조도
       document.getElementById('mailSendOverlay').style.display='none';
       setTimeout(function(){ try{ _qAfterOut('메일 발송'); }catch(_e){} }, 0);   // r261
       showInfoModal('메일 발송 완료', '"'+esc(d.no)+'" 견적서를 보냈습니다.\n\n받는 사람: '+esc(to)+(cc?('\n참조: '+esc(cc)):'')+'\n첨부: '+(atts.length?atts.map(function(a){return a.name;}).join(', '):'없음')+'\n\n이 견적은 "'+esc(d.no)+'" 번호로 자동 저장되었고, 불러오기 목록에 ✉ 표시가 붙습니다.'+(_remembered?('\n받는 사람 주소 '+_remembered+'건을 업체 상세에 저장했습니다 — 다음부터 자동으로 채워집니다.'):''));
@@ -22311,7 +22355,8 @@ function reloadState() {
       if(o.dept||o.rank||o.name||o.phone||o.phone2||o.email) contacts.push(o);
     });
     contacts.forEach(function(o){ if(o.phone) o.phone=_clxFmtPhone(o.phone); if(o.phone2) o.phone2=_clxFmtPhone(o.phone2); if(o.email) o.email=o.email.toLowerCase(); });
-    clientInfo[_ciKey(nm,_br)] = { zip:get('zip'), addr:get('addr'), addr2:(get('addr')?get('addr2'):''), ceo:get('ceo'), uptae:get('uptae'), jongmok:get('jongmok'), taxEmail:get('taxEmail').toLowerCase(),
+    var _keepCc=(clientInfo[_ciKey(nm,_br)]||{}).ccMails;   // r303: 업체 정보를 고쳐도 저장된 참조 주소는 남긴다
+    clientInfo[_ciKey(nm,_br)] = { ccMails:_keepCc, zip:get('zip'), addr:get('addr'), addr2:(get('addr')?get('addr2'):''), ceo:get('ceo'), uptae:get('uptae'), jongmok:get('jongmok'), taxEmail:get('taxEmail').toLowerCase(),
                        tel:_clxFmtPhone(get('tel')), fax:_clxFmtPhone(get('fax')), bank:get('bank'), account:get('account'), holder:get('holder'),
                        memo:get('memo'), contacts:contacts };
     _clxPersist();
