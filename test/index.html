@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- test build r301 2026-12-03 -->
+<!-- test build r302 2026-12-04 -->
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
@@ -2861,8 +2861,8 @@
 <nav class="sub-nav" id="acctSubNav" style="display:none">
   <button class="sub-tab" data-page="fxsum">집계</button>
   <button class="sub-tab" data-page="fx">미수현황</button>
-  <button class="sub-tab" data-page="trend">거래처 동향</button><!-- r294 -->
-  <button class="sub-tab" data-page="fxfind">입금 확인</button><!-- r254 · r301 이름 변경 -->
+  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 -->
+  <button class="sub-tab" data-page="fxfind">입금확인</button><!-- r254 · r301·r302 이름 변경 -->
   <button class="sub-tab" data-page="cardsales">카드매출</button>
   <button class="sub-tab" data-page="carduse" style="display:none">카드사용</button><!-- r224 · r296 숨김 -->
   <button class="sub-tab" id="acctTabFxUp" data-page="fxup">자료 업로드</button>
@@ -3306,7 +3306,7 @@
   </div>
 
   <!-- ─── 회계 > 카드매출 페이지 ─── -->
-  <div id="pageTrend" class="page-section"></div><!-- r294 거래처 동향 -->
+  <div id="pageTrend" class="page-section"></div><!-- r294 업체동향 -->
   <div id="pageCardUse" class="page-section">
     <div class="q-toolbar inv-toolbar" style="flex-wrap:wrap;gap:6px">
       <span class="inv-flat-label">카드사용</span>
@@ -11587,7 +11587,7 @@ function reloadState() {
     catch(e){ showInfoModal('인쇄 보정', String(e && e.message || e)); }
   };
 
-  // ─── r294: 거래처 동향 — 거래 흐름(매출·입금·미수)과 업체 소식으로 '어려워지는지 / 잘되는지' 를 미리 본다 ───
+  // ─── r294: 업체동향 — 거래 흐름(매출·입금·미수)과 업체 소식으로 '어려워지는지 / 잘되는지' 를 미리 본다 ───
   var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1 };
   var _TD_ST={ '위험':{c:'#dc2626',b:'#fef2f2'}, '주의':{c:'#d97706',b:'#fffbeb'}, '성장':{c:'#15803d',b:'#f0fdf4'}, '안정':{c:'#475569',b:'#f1f5f9'} };
   function _tdA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -11733,7 +11733,7 @@ function reloadState() {
     //       기다리는 동안에도 툴바와 표 틀을 그려 둔다(빈 화면이 아니라).
     if(!_fxLoaded){
       pg.innerHTML=_tdCss()
-        +'<div class="td-tb"><span class="td-lb">거래처 동향</span><span style="flex:1"></span>'
+        +'<div class="td-tb"><span class="td-lb">업체동향</span><span style="flex:1"></span>'
         +'<span style="font-size:11px;color:#9ca3af;white-space:nowrap">거래 자료를 불러오는 중…</span></div>'
         +'<div class="td-wrap"><div style="padding:56px 20px;text-align:center;color:#b6bec9;font-size:13px">자료 불러오는 중…</div></div>';
       if(!_td.loading){ _td.loading=true;
@@ -11778,7 +11778,7 @@ function reloadState() {
     }).join('');
     var TDCSS=_tdCss();
     pg.innerHTML=TDCSS
-      +'<div class="td-tb"><span class="td-lb">거래처 동향</span>'
+      +'<div class="td-tb"><span class="td-lb">업체동향</span>'
         +'<input type="text" class="q-flat" id="tdQ" value="'+_tdA(_td.q)+'" placeholder="거래처명/담당자 검색…" oninput="tdSet(\'q\',this.value)" autocomplete="off">'
         +'<span class="td-dv"></span>'
         +'<div style="display:flex;gap:4px">'+['all','서울','화성'].map(function(g){ return '<button type="button" style="'+B(_td.rgn===g)+'" onclick="tdSet(\'rgn\',\''+g+'\')">'+(g==='all'?'전체':g)+'</button>'; }).join('')+'</div>'
@@ -11797,7 +11797,7 @@ function reloadState() {
         :'<div class="td-wrap"><div style="padding:48px;text-align:center;color:#b6bec9;font-size:13px">'+(_td.mine?'내 담당 업체 중 해당하는 곳이 없습니다.':'해당하는 거래처가 없습니다.')+'</div></div>')
       +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. 줄을 누르면 12개월 흐름과 소식이 열립니다.</div>';
   };
-  // 일정(메모장) 맨 위 — 내 담당 업체 동향 카드
+  // 일정(메모장) 맨 위 — 내 담당 업체동향 카드
   window.tdOpenMine=function(){ _td.mine=true; _td.f='all'; _td.rgn='all'; _td.q=''; _td.open=''; switchPage('trend', true); };
   function _tdBanner(){
     var me=_coMe(); if(!me) return ''; var mine=[]; try{ mine=_coMine(me); }catch(_e){} if(!mine.length) return '';
@@ -11807,7 +11807,7 @@ function reloadState() {
     var c={'위험':0,'주의':0,'성장':0}, od=0; rs.forEach(function(r){ if(c[r.st]!==undefined) c[r.st]++; od+=r.od; });
     var top=rs.filter(function(r){ return r.st==='위험'||r.st==='주의'; }).sort(function(a,b){ return b.score-a.score || b.od-a.od; }).slice(0,2).map(function(r){ return esc(r.name)+' — '+esc(r.bad[0]||''); });
     var warn=c['위험']+c['주의'];
-    return '<div class="mm-smc co" onclick="tdOpenMine()" style="'+(c['위험']?'border-color:#fecaca;background:#fef2f2;color:#b91c1c':(warn?'border-color:#fde68a;background:#fffbeb;color:#b45309':''))+'"><b>내 담당 업체 동향</b><span>'
+    return '<div class="mm-smc co" onclick="tdOpenMine()" style="'+(c['위험']?'border-color:#fecaca;background:#fef2f2;color:#b91c1c':(warn?'border-color:#fde68a;background:#fffbeb;color:#b45309':''))+'"><b>내 담당 업체동향</b><span>'
       +(warn?('위험 '+c['위험']+' · 주의 '+c['주의']+(od>0?(' · 기일 지난 미수 <span class="co-amt">'+_tdF(od)+'원</span>'):'')):'살펴볼 곳 없음')+(c['성장']?(' · 성장 '+c['성장']):'')
       +(top.length?(' <span style="font-weight:400">· '+top.join(' / ')+'</span>'):'')+'</span><a>자세히 →</a></div>';
   }
@@ -18618,7 +18618,7 @@ function reloadState() {
     try{ _hb+=_pendBanner(); }catch(_e){}   // r217 업체 정보 등록 대기 배너
     try{ _hb+=_cuBanner(); }catch(_e){}   // r224 내 카드 미분류 배너
     try{ _hb+=_coBanner(); }catch(_e){}   // r226
-    try{ _hb+=_tdBanner(); }catch(_e){}   // r294 내 담당 업체 동향 내 담당 업체 매출 카드
+    try{ _hb+=_tdBanner(); }catch(_e){}   // r294 내 담당 업체동향 내 담당 업체 매출 카드
     try{ _hb+=_mtDueBanner(); }catch(_e){}   // r227 업무회의 2주 주기
     try{ _hb+=_nbBanner(); }catch(_e){}   // r227 신규 영업 응원
     try{ h+=_mtGoalCard(); }catch(_e){}   // r240 내 목표 카드
@@ -24376,7 +24376,7 @@ function reloadState() {
     var host=document.getElementById('fxArList'); if(host) host.scrollIntoView({block:'start'});
   };
   var _FX_AR_PNUM = 10;   // r297: 쪽 번호를 한 번에 몇 개까지 보여 줄지
-  // r299: 미수현황과 거래처 동향이 **같은 함수**로 쪽 줄을 그린다 — 모양이 갈라질 수 없다.
+  // r299: 미수현황과 업체동향이 **같은 함수**로 쪽 줄을 그린다 — 모양이 갈라질 수 없다.
   //       goFn(n) 은 그 쪽으로, deltaFn(d) 는 앞뒤로. unit 은 '거래처' 같은 세는 말.
   function _fxArPagerHtml(total, pageSize, page){
     return _pagerHtml(total, pageSize, page, 'fxArPageGo', 'fxArPageDelta', '거래처');
@@ -25220,7 +25220,7 @@ function reloadState() {
     if(_fxTab==='find'){
       // ── r254: 이름으로 입금 내역·처리 결과 찾기 ──
       tb.innerHTML =
-        '<span class="inv-flat-label">입금 확인</span>'
+        '<span class="inv-flat-label">입금확인</span>'
         // r301: 거래처는 등록된 거래처에서 고르는 칸, 입금자명은 지금처럼 글자로 찾는 칸
         + '<div style="position:relative;width:220px;flex:0 0 auto">'
         +   '<input type="text" class="q-flat" id="fxFindV" placeholder="거래처 고르기…" value="' + esc(_fxFindVRaw) + '"'
