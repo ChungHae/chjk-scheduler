@@ -1,4 +1,4 @@
-// r300 테스트 — 거래처 동향: 기다리는 시간 줄이기 + 미수현황식 나열 차례
+// r300 테스트 — 업체동향: 기다리는 시간 줄이기 + 미수현황식 나열 차례
 //  사용:  node test_r300.js <index.html(__T 주입본, 절대경로)> [라벨]
 const { chromium } = require('/home/claude/.npm-global/lib/node_modules/playwright');
 const FILE = process.argv[2], LABEL = process.argv[3] || '?';
@@ -166,8 +166,9 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
   });
   ok('불러오는 동안에도 툴바가 보인다', skel.tb, JSON.stringify(skel));
   ok('불러오는 동안에도 표 틀이 보인다', skel.wrap);
-  ok('제목 "거래처 동향" 이 보인다', skel.lb === '거래처 동향', skel.lb);
-  ok('옛 빈 화면(한 줄만) 이 아니다', skel.txt.indexOf('거래처 동향') >= 0 && /불러오는 중/.test(skel.txt), skel.txt);
+  // r302: 이름이 [업체동향] 으로 바뀌었다
+  ok('제목 "업체동향" 이 보인다', skel.lb === '업체동향', skel.lb);
+  ok('옛 빈 화면(한 줄만) 이 아니다', skel.txt.indexOf('업체동향') >= 0 && /불러오는 중/.test(skel.txt), skel.txt);
   await pg.evaluate(() => { __T("_td.loading=false; _td.news=_td.news||{}; _td.cache=null; renderTrendPage()"); });
   await pg.waitForTimeout(400);
 
