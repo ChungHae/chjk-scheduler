@@ -8,20 +8,33 @@ echo ============================================================
 echo.
 
 set PY=
-py -3 --version > nul 2>&1 && set PY=py -3
+py -3.12 --version > nul 2>&1 && set PY=py -3.12
+if "%PY%"=="" ( py -3 --version > nul 2>&1 && set PY=py -3 )
 if "%PY%"=="" ( python --version > nul 2>&1 && set PY=python )
 if "%PY%"=="" (
   echo [!] 파이썬이 설치되어 있지 않습니다.
   echo.
-  echo     https://www.python.org/downloads/windows/ 에서 파이썬을 받아
+  echo     https://www.python.org/downloads/windows/ 에서
+  echo     Python 3.12.10 의 "Windows installer (64-bit)" 를 받아
+  echo     ^(python-3.12.10-amd64.exe^)
   echo     설치할 때 "Add python.exe to PATH" 를 꼭 체크하고 설치한 뒤,
   echo     이 파일을 다시 실행해 주세요.
+  echo.
+  echo     ※ 최신판(3.13 이상)은 안 됩니다 - 안내문 1번을 읽어 주세요.
   echo.
   pause
   exit /b 1
 )
 echo  파이썬: %PY%
 %PY% --version
+echo.
+
+rem 쓸 수 있는 판인지 확인한다 (배치로 숫자 비교를 하면 잘 깨져서 파이썬에게 맡긴다)
+%PY% _pycheck.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo.
 
 echo  [1/2] 필요한 꾸러미를 받습니다 (몇 분 걸립니다)...

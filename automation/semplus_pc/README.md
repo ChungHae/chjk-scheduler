@@ -20,7 +20,8 @@ GitHub Actions 러너에서는 **2026-11-20(#91)부터 매번 1~2초 만에**
 
 | 파일 | 하는 일 |
 |---|---|
-| `run_semplus.py` | `설정.txt` 를 읽어 환경변수로 넣고 `scrape_semplus.py`(또는 `--backfill` 로 `backfill_semplus.py`)를 돌린다. 화면과 `logs\카드매출_YYYY-MM-DD.txt` 에 같이 적고, 비밀값은 **절대 찍지 않는다**. 기록은 90일만 보관. |
+| `run_semplus.py` | `설정.txt` 를 읽어 환경변수로 넣고 `scrape_semplus.py`(또는 `--backfill` 로 `backfill_semplus.py`)를 돌린다. 화면과 `logs\카드매출_YYYY-MM-DD.txt` 에 같이 적고, 비밀값은 **절대 찍지 않는다**. 기록은 90일만 보관. 돌리기 전에 `_pycheck.py` 로 판을 먼저 본다. |
+| `_pycheck.py` | **파이썬 3.9~3.12 만 받아 준다.** 아니면 까닭과 받을 곳을 적고 종료(2). `1_처음설치.bat` 과 `run_semplus.py` 가 둘 다 이 파일을 쓴다. |
 | `1_처음설치.bat` | `pip install -r requirements.txt` + `playwright install chromium` (한 번만) |
 | `2_시험실행.bat` | 최근 1주일치를 한 번 돌려 눈으로 확인 |
 | `3_매일자동실행.bat` | Windows 작업 스케줄러가 매일 부르는 파일(조용히 돈다) |
@@ -28,12 +29,27 @@ GitHub Actions 러너에서는 **2026-11-20(#91)부터 매번 1~2초 만에**
 | `설정_예시.txt` | 사용자가 복사해 `설정.txt` 로 쓰는 틀 — `SEMPLUS_ID` · `SEMPLUS_PW` · `FIREBASE_KEY_FILE` |
 | `읽어주세요_설치안내.txt` | 사장님용 설치·작업 스케줄러 등록 안내 |
 
+### ★ 파이썬은 반드시 3.12 (2026-12-04 확인)
+
+`requirements.txt` 의 **`playwright==1.47.0` 이 `greenlet==3.0.3` 을 콕 집어 요구**하는데,
+greenlet 3.0.3 의 **Windows 용 wheel 은 cp37~cp312 까지만** 있다(PyPI 확인).
+그래서 **Python 3.13 / 3.14 / 3.15 에서는 pip 이 C 소스를 컴파일하려 들어 설치가 실패**한다
+(Windows 에 Visual C++ 빌드 도구가 없으므로).
+
+- 사장님께 안내한 것: **Python 3.12.10 · "Windows installer (64-bit)" = `python-3.12.10-amd64.exe`**
+  (사장님 PC 는 Intel x86_64 이므로 64-bit. ARM64 아님.)
+  ※ 2026-12-04 기준 python.org 의 "Latest Python 3 Release" 는 **3.15.2** 이고, 3.14.10 · 3.13.17 도 있다 — **이것들을 깔면 안 된다.**
+- 배치 파일은 **`py -3.12` → `py -3` → `python` 차례**로 골라, 여러 판이 같이 깔려 있어도 3.12 를 먼저 쓴다.
+- 판이 맞지 않으면 `_pycheck.py` 가 설치·실행 양쪽에서 막고 까닭을 적는다
+  (배치로 숫자 비교를 하려다 `set A=%%a & set B=%%b` 의 **공백이 변수 끝에 붙어** 비교가 깨지는 고전적인 함정을 겪어, 파이썬에게 맡겼다).
+- 판을 올리고 싶으면 `playwright` 핀을 함께 올려야 한다. 단 **GitHub Actions 쪽(머니온)도 같은 `requirements.txt` 를 쓰므로**, 올릴 때는 양쪽을 같이 보고 올린다.
+
 **비밀값은 저장소에 없다.** `설정.txt` 와 Firebase 열쇠 `.json` 은 그 PC 에만 두며,
 대화창도 값을 보지 않는다(사용자가 직접 적는다).
 
 ## 사장님께 드리는 zip 을 다시 만들 때
 
-이 폴더의 파일 7개에 **`automation/` 의 아래 네 개를 그대로 복사해 넣고** 묶는다
+이 폴더의 파일 8개(`README.md` 는 뺀다)에 **`automation/` 의 아래 네 개를 그대로 복사해 넣고** 묶는다
 (여기에 사본을 두지 않는 까닭: 사본이 묵어서 본체와 갈라지는 것을 막으려고).
 
 ```

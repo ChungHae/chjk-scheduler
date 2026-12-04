@@ -80,6 +80,18 @@ def main():
     rest = args[1:] if mode == 'backfill' else args
     script = 'backfill_semplus.py' if mode == 'backfill' else 'scrape_semplus.py'
 
+    # 쓸 수 있는 파이썬인지 먼저 본다 (3.13 이상이면 playwright 설치가 애초에 안 된다)
+    try:
+        sys.path.insert(0, HERE)
+        import importlib
+        _chk = importlib.import_module('_pycheck')
+        if not _chk.check(quiet=True):
+            sys.exit(2)
+    except SystemExit:
+        raise
+    except Exception:
+        pass        # 확인 파일이 없어도 그냥 진행한다
+
     conf = read_conf()
     env = build_env(conf)
 

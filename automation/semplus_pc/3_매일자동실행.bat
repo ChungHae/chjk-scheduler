@@ -7,7 +7,8 @@ chcp 65001 > nul
 cd /d "%~dp0"
 
 set PY=
-py -3 --version > nul 2>&1 && set PY=py -3
+py -3.12 --version > nul 2>&1 && set PY=py -3.12
+if "%PY%"=="" ( py -3 --version > nul 2>&1 && set PY=py -3 )
 if "%PY%"=="" ( python --version > nul 2>&1 && set PY=python )
 if "%PY%"=="" (
   echo %DATE% %TIME%  [!] 파이썬을 찾지 못했습니다 >> "%~dp0logs\실행오류.txt"

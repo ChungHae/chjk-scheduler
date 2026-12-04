@@ -35,8 +35,19 @@
 
 ■ 설치 순서
 
-  1. 파이썬이 없다면 먼저 설치
-     https://www.python.org/downloads/windows/
+  1. 파이썬이 없다면 먼저 설치 — ★ 반드시 3.12 판으로 ★
+
+     https://www.python.org/downloads/windows/ 를 열고
+     "Stable Releases" 목록에서 **Python 3.12.10** 을 찾아
+     그 아래 **"Windows installer (64-bit)"**
+     (파일 이름: python-3.12.10-amd64.exe) 를 받으세요.
+
+     ※ 맨 위에 보이는 최신판(3.13 / 3.14 / 3.15)을 깔면 안 됩니다.
+        수집기가 쓰는 playwright 1.47.0 이 greenlet 3.0.3 을 요구하는데,
+        그 꾸러미는 Windows 용 미리 만든 파일이 **3.12 까지만** 있습니다.
+        3.13 이상에서는 C 컴파일러가 없어 설치가 실패합니다.
+        (GitHub 서버 쪽도 같은 3.12 로 돌고 있어 판을 맞추는 쪽이 안전합니다.)
+
      ※ 설치 화면 맨 아래 "Add python.exe to PATH" 를 꼭 체크하세요.
 
   2. 「1_처음설치.bat」 더블클릭

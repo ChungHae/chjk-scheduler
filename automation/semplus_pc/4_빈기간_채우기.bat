@@ -12,7 +12,8 @@ echo ============================================================
 echo.
 
 set PY=
-py -3 --version > nul 2>&1 && set PY=py -3
+py -3.12 --version > nul 2>&1 && set PY=py -3.12
+if "%PY%"=="" ( py -3 --version > nul 2>&1 && set PY=py -3 )
 if "%PY%"=="" ( python --version > nul 2>&1 && set PY=python )
 if "%PY%"=="" ( echo [!] 파이썬을 찾지 못했습니다. 먼저 1_처음설치.bat 을 실행해 주세요. & pause & exit /b 1 )
 
