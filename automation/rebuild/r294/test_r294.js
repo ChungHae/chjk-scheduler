@@ -1,4 +1,4 @@
-// r294 테스트 — 거래처 동향: 판정(위험·주의·성장·안정) · 회계 탭 · 일정 카드 · 소식
+// r294 테스트 — 업체동향(옛 이름 거래처 동향): 판정(위험·주의·성장·안정) · 회계 탭 · 일정 카드 · 소식
 const { chromium } = require('playwright'); const fs=require('fs'), path=require('path');
 const file=path.resolve(process.argv[2]||'/home/claude/d294/index.html');
 let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} }
@@ -30,7 +30,7 @@ let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else
     fxSalesInv.push(inv('옛날상사','444-44-44444',900,1100000)); fxDeposits.push(dep('옛날상사','444-44-44444',850,1100000));
     _fxLoaded=true; clientOwner={m:{'위험산업':{who:'김재성'},'성장테크':{who:'김재성'},'안정기계':{who:'김소준'}},a:{}}; _fxClientVbiz=function(n){ return ({'위험산업':'111-11-11111','성장테크':'222-22-22222','안정기계':'333-33-33333'})[n]||''; };
     switchPage('trend', true); 'ok'`); await pg.waitForTimeout(600);
-  ok(await pg.evaluate(()=>!!document.querySelector('.sub-tab[data-page="trend"]') && getComputedStyle(document.getElementById('acctSubNav')).display!=='none' && document.querySelector('.sub-tab[data-page="trend"]').classList.contains('active')), '회계 아래 [거래처 동향] 탭');
+  ok(await pg.evaluate(()=>!!document.querySelector('.sub-tab[data-page="trend"]') && getComputedStyle(document.getElementById('acctSubNav')).display!=='none' && document.querySelector('.sub-tab[data-page="trend"]').classList.contains('active')), '회계 아래 [업체동향] 탭');
   const st=JSON.parse(await T(`JSON.stringify(_tdAll().map(function(r){ return [r.name,r.st,r.score,r.who]; }))`));
   const by=Object.fromEntries(st.map(x=>[x[0],x]));
   ok(by['위험산업'] && by['위험산업'][1]==='위험', '기일 경과 + 입금 끊김 + 매출 급감 → 위험 (점수 '+(by['위험산업']||[])[2]+')');
@@ -54,7 +54,7 @@ let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else
   // 일정 카드
   await T(`switchPage('memo'); 'ok'`); await pg.waitForTimeout(500);
   const card=await pg.evaluate(()=>{ const e=[...document.querySelectorAll('.mm-smc.co')].find(x=>/동향/.test(x.textContent)); return e?e.innerText.replace(/\s+/g,' '):''; });
-  ok(/내 담당 업체 동향/.test(card) && /위험 1/.test(card) && /주의 1/.test(card) && /위험산업/.test(card), '일정 맨 위 카드: '+card.slice(0,90));
+  ok(/내 담당 업체동향/.test(card) && /위험 1/.test(card) && /주의 1/.test(card) && /위험산업/.test(card), '일정 맨 위 카드: '+card.slice(0,90));
   await pg.evaluate(()=>{ [...document.querySelectorAll('.mm-smc.co')].find(x=>/동향/.test(x.textContent)).click(); }); await pg.waitForTimeout(400);
   ok(await pg.evaluate(()=>document.getElementById('pageTrend').classList.contains('active')) && await T('_td.mine')===true, '카드를 누르면 내 담당만 본 동향 화면으로');
   // 담당 업체가 없는 직원은 카드 없음
