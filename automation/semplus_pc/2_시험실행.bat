@@ -1,32 +1,24 @@
 @echo off
-chcp 65001 > nul
+chcp 65001 >nul
 cd /d "%~dp0"
 title 화성 카드매출 - 시험 실행
-echo ============================================================
-echo  화성 카드매출 수집 - 시험 실행 (최근 1주일치)
-echo ============================================================
+set PYEXE=
+if exist "%~dp0_pypath.txt" set /p PYEXE=<"%~dp0_pypath.txt"
+if defined PYEXE if not exist "%PYEXE%" set PYEXE=
+if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PYEXE=%LOCALAPPDATA%\Programs\Python\Python312\python.exe
+if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe
+if not defined PYEXE if exist "C:\Python312\python.exe" set PYEXE=C:\Python312\python.exe
+if not defined PYEXE goto nopy
+"%PYEXE%" "%~dp0run_semplus.py"
 echo.
-
-set PY=
-py -3.12 --version > nul 2>&1 && set PY=py -3.12
-if "%PY%"=="" ( py -3 --version > nul 2>&1 && set PY=py -3 )
-if "%PY%"=="" ( python --version > nul 2>&1 && set PY=python )
-if "%PY%"=="" ( echo [!] 파이썬을 찾지 못했습니다. 먼저 1_처음설치.bat 을 실행해 주세요. & pause & exit /b 1 )
-
-%PY% run_semplus.py
-set RC=%ERRORLEVEL%
-echo.
-if "%RC%"=="0" (
-  echo ============================================================
-  echo  정상으로 끝났습니다. 사이트 [회계] - [카드매출] 에서 확인해 보세요.
-  echo  이제 「3_매일자동실행.bat」 을 작업 스케줄러에 걸어 두면 됩니다.
-  echo  (등록 방법은 「읽어주세요_설치안내.txt」 5번)
-  echo ============================================================
-) else (
-  echo ============================================================
-  echo  실패했습니다 (코드 %RC%).
-  echo  위에 적힌 오류와 logs 폴더의 기록 파일을 대화창에 올려 주세요.
-  echo  로그인 화면에서 막힌 경우 semplus_login_debug.png 도 같이 올려 주세요.
-  echo ============================================================
-)
 pause
+exit /b %ERRORLEVEL%
+
+:nopy
+echo.
+echo [!] Python 3.12 not found.
+echo     https://www.python.org/downloads/windows/
+echo     Python 3.12.10 - Windows installer 64-bit
+echo.
+pause
+exit /b 1

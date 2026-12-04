@@ -86,6 +86,7 @@ def main():
         import importlib
         _chk = importlib.import_module('_pycheck')
         if not _chk.check(quiet=True):
+            _chk.check(quiet=False)      # 왜 안 되는지 사람이 읽게 찍어 준다
             sys.exit(2)
     except SystemExit:
         raise

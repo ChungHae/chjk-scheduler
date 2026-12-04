@@ -1,27 +1,33 @@
 @echo off
-chcp 65001 > nul
+chcp 65001 >nul
 cd /d "%~dp0"
 title 화성 카드매출 - 빈 기간 채우기
+set PYEXE=
+if exist "%~dp0_pypath.txt" set /p PYEXE=<"%~dp0_pypath.txt"
+if defined PYEXE if not exist "%PYEXE%" set PYEXE=
+if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PYEXE=%LOCALAPPDATA%\Programs\Python\Python312\python.exe
+if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe
+if not defined PYEXE if exist "C:\Python312\python.exe" set PYEXE=C:\Python312\python.exe
+if not defined PYEXE goto nopy
 echo ============================================================
-echo  화성 카드매출 - 빈 기간 한 번에 채우기 (백필)
-echo.
-echo  2026-11-20부터 수집이 끊겨 있었습니다. 시작일을 2026-11-19 로,
-echo  종료일을 비워 두면 오늘까지 모두 채웁니다.
-echo  같은 거래는 덮어쓰기만 되므로 여러 번 돌려도 안전합니다.
+echo  BACKFILL - 2026-11-19 ~ today
 echo ============================================================
 echo.
-
-set PY=
-py -3.12 --version > nul 2>&1 && set PY=py -3.12
-if "%PY%"=="" ( py -3 --version > nul 2>&1 && set PY=py -3 )
-if "%PY%"=="" ( python --version > nul 2>&1 && set PY=python )
-if "%PY%"=="" ( echo [!] 파이썬을 찾지 못했습니다. 먼저 1_처음설치.bat 을 실행해 주세요. & pause & exit /b 1 )
-
-set /p FROM=시작일 (예 2026-11-19) :
-set /p TO=종료일 (비우면 오늘) :
+set FROM=
+set TO=
+set /p FROM=start date e.g. 2026-11-19 : 
+set /p TO=end date blank=today : 
 echo.
-echo  %FROM% ~ %TO% 를 채웁니다. 기간이 길면 10분 넘게 걸릴 수 있습니다...
-echo.
-%PY% run_semplus.py --backfill "%FROM%" "%TO%"
+"%PYEXE%" "%~dp0run_semplus.py" --backfill "%FROM%" "%TO%"
 echo.
 pause
+exit /b %ERRORLEVEL%
+
+:nopy
+echo.
+echo [!] Python 3.12 not found.
+echo     https://www.python.org/downloads/windows/
+echo     Python 3.12.10 - Windows installer 64-bit
+echo.
+pause
+exit /b 1
