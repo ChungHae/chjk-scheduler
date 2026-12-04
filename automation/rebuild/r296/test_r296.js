@@ -44,7 +44,7 @@ const ok = (n, c, e) => P.push([n, !!c, e === undefined ? '' : String(e)]);
      tabs.filter(t => t.shown).map(t => t.t).join(' · '));
   ok('[카드매출] 은 그대로 보인다',
      tabs.some(t => t.p === 'cardsales' && t.shown), JSON.stringify(tabs.filter(t=>t.p==='cardsales')));
-  ok('[거래처 동향]·[자료 검색] 도 그대로', 
+  ok('[업체동향]·[입금확인] 도 그대로', 
      tabs.some(t => t.p === 'trend' && t.shown) && tabs.some(t => t.p === 'fxfind' && t.shown));
 
   // ── ② 일정 툴바 아이콘 ──
