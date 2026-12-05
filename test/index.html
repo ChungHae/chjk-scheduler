@@ -7516,6 +7516,21 @@ function reloadState() {
     } else { priceRenderResult(); }
   }
   window.priceSelectMaker=function(id){ _priceMakerId=id||null; _pricePage=0; var sp=document.getElementById('priceSpec'); if(sp) sp.value=''; priceEnsureData(); };
+  // ─── r306: 가격표 조회 — 다른 메이커 가격표에 있는 규격 안내 ───
+  var _priceOtherWarm=false;
+  function _priceOtherHint(q, cur){
+    try{
+      if(!q) return '';
+      if(!_qPriceIdx){ if(!_priceOtherWarm && _fbDbUrl){ _priceOtherWarm=true; _qBuildPriceIdx().then(function(){ _priceOtherWarm=false; try{ priceRenderResult(); }catch(_e){} }).catch(function(){ _priceOtherWarm=false; }); } return '<div style="margin-top:8px;font-size:12px;color:#9ca3af">다른 메이커 가격표도 찾는 중…</div>'; }
+      var cnt={}, ex={}; Object.keys(_qPriceIdx).forEach(function(k){ if(k.indexOf(q)<0) return; var p=_qPriceIdx[k], mk=p&&p.maker; if(!mk || mk===cur) return; cnt[mk]=(cnt[mk]||0)+1; if(!ex[mk]) ex[mk]=p.spec; });
+      var ms=Object.keys(cnt); if(!ms.length) return '';
+      return '<div style="margin-top:10px;font-size:13px;color:#374151">다른 메이커 가격표에 있습니다 — '+ms.map(function(mk){ var m=(priceMakers||[]).find(function(x){ return x.name===mk; }); if(!m) return ''; return '<button type="button" onclick="priceJumpMaker(\''+m.id+'\')" style="margin:0 4px;border:1px solid #1B3A6B;background:#eef4fb;color:#1B3A6B;font-weight:700;font-size:12.5px;padding:3px 10px;cursor:pointer">'+esc(mk)+' '+cnt[mk]+'건'+(cnt[mk]===1?(' ('+esc(ex[mk])+')'):'')+' 보기</button>'; }).join('')+'</div>';
+    }catch(_e){ return ''; }
+  }
+  window.priceJumpMaker=function(id){
+    _priceMakerId=id||null; _pricePage=0; try{ var sel=document.getElementById('priceMakerSel'); if(sel) sel.value=id; }catch(_e){}
+    priceEnsureData();   // 검색어는 그대로 두고 메이커만 바꾼다
+  };
   window.priceSearch=function(){ _pricePage=0; priceRenderResult(); };
   window.priceToggleExact=function(v){ _priceExact=!!v; _pricePage=0; priceRenderResult(); };
   window.pricePageGo=function(n){ _pricePage=n; priceRenderResult(); };
@@ -7571,7 +7586,7 @@ function reloadState() {
     var td=function(v,ra,extra,cls){ return '<td class="'+(cls||'')+'" style="padding:6.5px 12px;text-align:'+(ra?'right':'left')+';border:1px solid #eef2f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(extra||'')+'">'+v+'</td>'; };
     var rows;
     if(!raw){ rows='<tr><td colspan="'+_colN+'" style="padding:34px 12px;text-align:center;color:#bbb;font-size:13px;border:1px solid #eef2f7">규격(품번)을 입력하면 결과가 표시됩니다.</td></tr>'; }
-    else if(!matched.length){ rows='<tr><td colspan="'+_colN+'" style="padding:34px 12px;text-align:center;color:#bbb;font-size:13px;border:1px solid #eef2f7">일치하는 규격이 없습니다.</td></tr>'; }
+    else if(!matched.length){ rows='<tr><td colspan="'+_colN+'" style="padding:34px 12px;text-align:center;color:#bbb;font-size:13px;border:1px solid #eef2f7">일치하는 규격이 없습니다.'+_priceOtherHint(q, _curMk)+'</td></tr>'; }
     else { matched.sort(function(a,b){ if(a.spec!==b.spec) return a.spec<b.spec?-1:1; return mn(a.qr)-mn(b.qr); });
       var _pp=Math.max(0,Math.min(_pricePage, Math.ceil(matched.length/20)-1)); _pricePage=_pp;
       _priceCalcRows=[];
@@ -12624,7 +12639,7 @@ function reloadState() {
       var o=_qhMakerOf(mk?{spec:c.spec, info:{maker:mk}}:c);
       if(!o.name){ if(!_qPriceIdx && !_qBdWarm && typeof _qBuildPriceIdx==='function' && _fbDbUrl){ _qBdWarm=true; _qBuildPriceIdx().then(function(){ try{ renderQCart(); }catch(_e){} }).catch(function(){}); } return rest; }
       var bg={SMC:'#1B3A6B',CONVUM:'#c0392b',NITTA:'#d97706',CDC:'#6d28d9'}[o.cls]||'#64748b';
-      var chip='<span class="q-bd" title="브랜드: '+esc(o.name)+'" style="display:inline-block;max-width:92px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;color:#fff;background:'+bg+';white-space:nowrap">'+esc(o.name)+'</span>';
+      var chip='<span class="q-bd" title="브랜드: '+esc(o.name)+'" style="display:inline-block;max-width:56px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:1px 4px;border-radius:4px;font-size:10.5px;font-weight:700;color:#fff;background:'+bg+';white-space:nowrap">'+esc(o.name)+'</span>';
       return chip+(/qShowInfoSpec/.test(rest)?rest:'');
     }catch(_e){ return rest; }
   }
@@ -12950,7 +12965,7 @@ function reloadState() {
           ? ('<input class="qc-in" value="'+(c.sell!=null?_qFmt(c.sell):'')+'" onchange="qCartField('+i+',\'sell\',this.value)" onkeydown="qCartGridKey(event,this)" title="일회성 — 숫자는 판매가, 글자(단종·오품번 등)는 빨간 글씨로 이 견적에만 표시되고 원장에는 저장되지 않습니다" style="'+_iR+'">')
           : ('<input class="qc-in" value="'+(c.sell!=null?_qFmt(c.sell):'')+'" inputmode="numeric" oninput="_qNumInput(this)" onchange="qCartField('+i+',\'sell\',this.value)" onkeydown="qCartGridKey(event,this)" style="'+_iR+'">'));
       var _rowHtml=`<tr style="border-bottom:1px solid #eef2f7" oncontextmenu="qCartRowMenu(event,${i})">
-        <td class="qm-h" style="padding:8px 6px;text-align:center;color:#9ca3af;font-size:12px">${i+1}</td><td class="qm-h" style="padding:6px 2px;text-align:center">${cInfo}</td><td class="qm-h qc-once" style="padding:6px 2px;text-align:center">${cOnce}</td>${_qColsRowAt(c,i,'no')}
+        <td class="qm-h" style="padding:8px 6px;text-align:center;color:#9ca3af;font-size:12px">${i+1}</td><td class="qm-h" style="padding:6px 2px;text-align:center;overflow:hidden;white-space:nowrap">${cInfo}</td><td class="qm-h qc-once" style="padding:6px 2px;text-align:center">${cOnce}</td>${_qColsRowAt(c,i,'no')}
         <td class="cw-name" title="${esc(c.name||'')}" style="padding:8px 10px;text-align:center;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cName}</td>${_qColsRowAt(c,i,'name')}
         <td class="qm-spec" title="${esc(c.spec)}" style="padding:8px 10px;text-align:center;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cSpec}</td>${_qColsRowAt(c,i,'spec')}
         <td style="padding:0;text-align:center"><input type="text" inputmode="numeric" class="qCartQtyInput qc-in" value="${qtyDisp}" oninput="_qNumInput(this)" onkeydown="qCartQtyTab(event,${i})" onchange="qCartQty(${i}, this.value)" style="text-align:center"></td>${_qColsRowAt(c,i,'qty')}
@@ -12984,7 +12999,7 @@ function reloadState() {
     var _qVenName=(_qCart.length&&_qCart[0].vname)?_qCart[0].vname:((typeof quoteVendors!=='undefined'&&quoteVendors)?(function(){var v=quoteVendors.find(function(x){return x.id===_qCurId;});return v?v.name:'';})():'');
     var _qColHdr='<tr style="background:#eef2f8;color:#14305c"><th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'no_col\')" style="padding:8px 6px;text-align:center">No.</th><th class="qm-h" style="padding:8px 2px;text-align:center;white-space:nowrap;color:#8a94a6;font-size:11px">ℹ️</th><th class="qm-h qc-once" style="padding:8px 2px;text-align:center;white-space:nowrap;font-size:10.5px;color:#8a94a6" title="켜면 이 견적에만 적용 (원장 미갱신) · 제목 체크로 전체 적용">일회성<br><input type="checkbox" '+((_qCart.length&&_qCart.every(function(c){return c.once;}))?'checked':'')+' onchange="qCartOnceAll(this.checked)" title="전체 일회성 켜기/끄기" style="width:13px;height:13px;margin:3px 0 0;cursor:pointer"></th>'+_qColsHdrAt('no')+'<th class="cw-name" oncontextmenu="qColHeaderMenu(event,\'name_col\')" style="padding:8px 10px;text-align:center">품목</th>'+_qColsHdrAt('name')+'<th class="cw-spec" oncontextmenu="qColHeaderMenu(event,\'spec_col\')" style="padding:8px 10px;text-align:center">규격</th>'+_qColsHdrAt('spec')+'<th class="cw-qty" oncontextmenu="qColHeaderMenu(event,\'qty_col\')" style="padding:8px 10px;text-align:center">수량</th>'+_qColsHdrAt('qty')+'<th class="cw-sell" oncontextmenu="qColHeaderMenu(event,\'unit_col\')" style="padding:8px 10px;text-align:center">판매가</th>'+_qColsHdrAt('unit')+'<th class="cw-amt" oncontextmenu="qColHeaderMenu(event,\'amt_col\')" style="padding:8px 10px;text-align:center">금액</th>'+_qColsHdrAt('amt')+'<th class="qm-h qc-etadiv" oncontextmenu="qColHeaderMenu(event,\'eta_col\')" style="padding:8px 10px;text-align:center;white-space:nowrap">예상납기</th>'+_qColsHdrAt('eta')+'<th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'e_col\')" style="padding:8px 10px;text-align:center">E가</th>'+_qColsHdrAt('e')+'<th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'dc_col\')" style="padding:8px 10px;text-align:center">DC율</th>'+_qColsHdrAt('dc')+'<th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'small_col\')" style="padding:8px 10px;text-align:center">소물가</th>'+_qColsHdrAt('small')+'<th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'buy_col\')" style="padding:8px 10px;text-align:center;white-space:nowrap">구매가 (확판가)</th>'+_qColsHdrAt('buy')+'<th class="qm-h" oncontextmenu="qColHeaderMenu(event,\'margin_col\')" style="padding:8px 10px;text-align:center">마진율</th>'+_qColsHdrAt('margin')+'<th class="cw-act" style="padding:6px 2px;text-align:center;white-space:nowrap;font-size:11px">이동</th></tr>';
     el.innerHTML=`<div style="margin-top:12px">
-      <div class="qcart-wrap" style="border-top:1px solid #d3dce6;border-bottom:1px solid #d3dce6"><table class="qcart-tbl" style="width:100%;border-collapse:collapse;font-size:13px;min-width:${1100+_nameW+_etaW+90*_nC}px;table-layout:fixed"><colgroup><col class="qm-h" style="width:46px"><col class="qm-h" style="width:26px"><col class="qm-h" style="width:44px">${_qColsColAt('no')}<col class="qm-h" style="width:${_nameW}px">${_qColsColAt('name')}<col>${_qColsColAt('spec')}<col style="width:70px">${_qColsColAt('qty')}<col style="width:120px">${_qColsColAt('unit')}<col style="width:120px">${_qColsColAt('amt')}<col class="qm-h" style="width:${_etaW}px">${_qColsColAt('eta')}<col style="width:110px">${_qColsColAt('e')}<col style="width:70px">${_qColsColAt('dc')}<col style="width:110px">${_qColsColAt('small')}<col style="width:110px">${_qColsColAt('buy')}<col style="width:70px">${_qColsColAt('margin')}<col style="width:46px"></colgroup>
+      <div class="qcart-wrap" style="border-top:1px solid #d3dce6;border-bottom:1px solid #d3dce6"><table class="qcart-tbl" style="width:100%;border-collapse:collapse;font-size:13px;min-width:${1136+_nameW+_etaW+90*_nC}px;table-layout:fixed"><colgroup><col class="qm-h" style="width:46px"><col class="qm-h" style="width:62px"><col class="qm-h" style="width:44px">${_qColsColAt('no')}<col class="qm-h" style="width:${_nameW}px">${_qColsColAt('name')}<col>${_qColsColAt('spec')}<col style="width:70px">${_qColsColAt('qty')}<col style="width:120px">${_qColsColAt('unit')}<col style="width:120px">${_qColsColAt('amt')}<col class="qm-h" style="width:${_etaW}px">${_qColsColAt('eta')}<col style="width:110px">${_qColsColAt('e')}<col style="width:70px">${_qColsColAt('dc')}<col style="width:110px">${_qColsColAt('small')}<col style="width:110px">${_qColsColAt('buy')}<col style="width:70px">${_qColsColAt('margin')}<col style="width:46px"></colgroup>
         <thead>${_qColHdr}</thead>
         <tbody>${rows}</tbody>
         <tfoot>
