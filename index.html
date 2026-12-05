@@ -2714,7 +2714,6 @@
 <nav class="sub-nav" id="acctSubNav" style="display:none">
   <button class="sub-tab" data-page="fxsum">집계</button>
   <button class="sub-tab" data-page="fx">미수현황</button>
-  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 -->
   <button class="sub-tab" data-page="fxfind">입금확인</button><!-- r254 · r301·r302 이름 변경 -->
   <button class="sub-tab" data-page="cardsales">카드매출</button>
   <button class="sub-tab" data-page="carduse" style="display:none">카드사용</button><!-- r224 · r296 숨김 -->
@@ -2732,6 +2731,7 @@
   <button class="sub-tab" data-page="weekly">주간</button>
   <button class="sub-tab" data-page="personal">달력</button>
   <button class="sub-tab" data-page="clients">업체</button>
+  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 · r308 회계 → 일정 -->
   <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->
 </nav>
 <nav class="sub-nav" id="fileGroupTabs" style="display:none">
@@ -17784,9 +17784,9 @@ function reloadState() {
     if(!page) return;   // 실제 페이지가 없는 바로가기 버튼 등의 오작동 방지
     // 견적 작성 중 다른 카테고리로 이동 → 저장 여부 확인 (저장 안 하면 비움)
     try{ if(typeof _qLeaveGuard==='function' && _qLeaveGuard(page)) return; }catch(_e){}
-    var _SCHED=['personal','weekly','biz','project','clients','memo','done','meeting'];   // r179·r184·r187
+    var _SCHED=['personal','weekly','biz','project','clients','memo','done','meeting','trend'];   // r308 업체동향   // r179·r184·r187
     var _ETC=['links','purchase','inventory','audit'];   // r278 · r279 매입처 · r282 재고를 업무 아래로
-    var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse','trend'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
+    var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
     document.querySelectorAll('.page-tab').forEach(t => t.classList.remove('active'));
     if(_SCHED.indexOf(page)>=0){ var _ts=document.getElementById('tabSchedule'); if(_ts) _ts.classList.add('active'); _lastSched=page; }
     else if(_ETC.indexOf(page)>=0){ var _te=document.getElementById('tabEtc'); if(_te) _te.classList.add('active'); }
