@@ -12515,6 +12515,20 @@ function reloadState() {
   var _QH_CV_STORE=_QH_CV_API+'/storage/v1/object/public/';
   var _QH_CV_PDF_MAIN=_QH_CV_STORE+'catalogs/pdfs/1775023892314_PRODCUT_SELETION_2026_260211_____.pdf';
   var _QH_CV_PDF_SER={ 'CVD':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVL':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVG':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVZ':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','MC':'catalogs/pdfs/1775023872882_30_35_BMC22.pdf','MPV':'catalogs/pdfs/1775023551677_BMPV42.pdf' };
+  // ─── r304: 견적 작성 표의 브랜드 칩 ───
+  var _qBdWarm=false;
+  function _qBrandChip(c, rest){
+    try{
+      if(!c || !String(c.spec||'').trim()) return rest;
+      var mk='', key=_qRowKey(c.spec);
+      var r=(_qRows||[]).find(function(x){ return x && x.info && x.info.maker && _qRowKey(x.spec)===key; }); if(r) mk=String(r.info.maker).trim();
+      var o=_qhMakerOf(mk?{spec:c.spec, info:{maker:mk}}:c);
+      if(!o.name){ if(!_qPriceIdx && !_qBdWarm && typeof _qBuildPriceIdx==='function' && _fbDbUrl){ _qBdWarm=true; _qBuildPriceIdx().then(function(){ try{ renderQCart(); }catch(_e){} }).catch(function(){}); } return rest; }
+      var bg={SMC:'#1B3A6B',CONVUM:'#c0392b',NITTA:'#d97706',CDC:'#6d28d9'}[o.cls]||'#64748b';
+      var chip='<span class="q-bd" title="브랜드: '+esc(o.name)+'" style="display:inline-block;max-width:92px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;color:#fff;background:'+bg+';white-space:nowrap">'+esc(o.name)+'</span>';
+      return chip+(/qShowInfoSpec/.test(rest)?rest:'');
+    }catch(_e){ return rest; }
+  }
   function _qhMakerOf(c){
     var mk=String((c&&c.info&&c.info.maker)||'').trim();
     var key=_qNorm(c&&c.spec);
@@ -12820,6 +12834,7 @@ function reloadState() {
       var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+esc(c.eta||'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
       var cOnce='<label title="켜면 이 견적에만 적용됩니다 (원장을 바꾸지 않음)" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><input type="checkbox" '+(c.once?'checked':'')+' onchange="qCartOnce('+i+',this.checked)" style="width:13px;height:13px;margin:0;cursor:pointer"></label>';
       var cInfo=_cartInfo[_qRowKey(c.spec)]?('<button onclick="qShowInfoSpec('+i+')" title="추가 정보 (브랜드·구매처·구매링크·비고)" style="border:none;background:none;color:#1B3A6B;font-size:11px;line-height:1;padding:2px 3px;cursor:pointer">ℹ️</button>'):'<span style="color:#d5dbe3">·</span>';
+      cInfo=_qBrandChip(c, cInfo);   // r304 브랜드
       var cE=_m?('<input class="qc-in" value="'+(c.e!=null?_qFmt(c.e):'')+'" inputmode="numeric" oninput="_qNumInput(this)" onchange="qCartField('+i+',\'e\',this.value)" onkeydown="qCartGridKey(event,this)" style="'+_iR+'">'):_qFmt(c.e);
       var cDc=c.pl
         ? ('<input class="qc-in" value="'+_lmPct(_qDcOf(c.e,c.buy))+'" readonly tabindex="-1" onkeydown="qCartGridKey(event,this)" style="'+_iR+';color:#0d9488;background:#f6f7f9">')
