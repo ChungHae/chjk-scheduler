@@ -7025,7 +7025,7 @@ function reloadState() {
         var vals=_qPriceVals(r, mkName);
         if(vals.blocked) return;
         if(vals.e==null && vals.buy==null && !vals.hasSmcPrice) return;   // 값이 없으면 제외
-        var meta={ spec:r.spec, name:r.name||'', maker:mkName, e:vals.e, buy:vals.buy, small:vals.small, isSMC:vals.isSMC, hasSmcPrice:vals.hasSmcPrice, pl:vals.pl };
+        var meta={ spec:r.spec, name:r.name||'', maker:mkName, src:(r.src||''), e:vals.e, buy:vals.buy, small:vals.small, isSMC:vals.isSMC, hasSmcPrice:vals.hasSmcPrice, pl:vals.pl };
         var ex=pidx[k];
         if(!ex){ pidx[k]=meta; }
         else if((meta.isSMC&&meta.hasSmcPrice&&!(ex.isSMC&&ex.hasSmcPrice)) || (meta.buy!=null&&ex.buy==null)){ pidx[k]=meta; }
@@ -7072,7 +7072,7 @@ function reloadState() {
 
   // 가격표 색인 → 합성 행 (원장에 없는 규격을 견적에 담을 수 있게)
   function _qMakePriceRow(k, p){
-    var r={ _rid:'p'+(_qRidSeq++), spec:p.spec||k, name:p.name||'', e:(p.e!=null?p.e:null), buy:(p.buy!=null?p.buy:null), small:(p.small!=null?p.small:null), pl:p.pl?true:false, sell:null, disc:'', eta:'', info:(p.maker?{maker:p.maker}:null), _fromPrice:true };
+    var r={ _rid:'p'+(_qRidSeq++), spec:p.spec||k, name:p.name||'', e:(p.e!=null?p.e:null), buy:(p.buy!=null?p.buy:null), small:(p.small!=null?p.small:null), pl:p.pl?true:false, sell:null, disc:'', eta:'', info:(p.maker?(p.src?{maker:p.maker, src:p.src}:{maker:p.maker}):null), _fromPrice:true };
     _qForeignRows.push(r);
     return r;
   }
@@ -7450,7 +7450,7 @@ function reloadState() {
         var _dcOf=function(price){ var p=(price==null||price==='')?null:Number(price); if(p==null||isNaN(p)||!(_egaP>0)) return ''; return Math.round((1-p/_egaP)*100)+'%'; };  // DC율 역산 = (1 − 확판/소물가 ÷ 대리점가)×100, 정수
         var _boxCell=(function(){ var _bx=(r.box==null)?'':String(r.box).trim(); if(_bx===''||_bx==='0'||/^0\s*pcs$/i.test(_bx)) return ''; return isNaN(Number(_bx))?esc(_bx):fmt(_bx); })();
         var _lead=td(String(_pp*20+_ix+1),0,'text-align:center','pc-h')
-          +td('<span title="'+esc(r.spec)+'">'+esc(r.spec)+'</span>')
+          +td('<span title="'+esc(r.spec)+'">'+esc(r.spec)+'</span>'+(r.src?(' <span title="매입처" style="margin-left:6px;font-size:11px;color:#6b7280;border:1px solid #d9dee6;padding:0 5px">매입 '+esc(r.src)+'</span>'):''))
           +td(egaCell,1)
           +(_isSMC?'':td(buyCell,1))
           +td(r.unit?esc(r.unit):'',0,'text-align:center','pc-h')
@@ -7513,18 +7513,21 @@ function reloadState() {
     var cMk=col(['메이커','브랜드','maker']), cSp=col(['규격']), cE=col(['E가','대리점가','단가','정상가']), cU=col(['단위']), cQ=col(['수량']), cS=col(['상태']);
     var cCode=col(['품번','품목코드','바코드','barcode','코드']), cBox=col(['박스','포장단위']), cGrade=col(['재고등급','등급']), cCat=col(['품목분류','분류']);
     var cBuy=col(['매입가','매입단가','매입원가','매입']);
+    var cSrc=-1, cNm=-1; for(var _hi=0;_hi<hdr.length;_hi++){ var _hn0=hdr[_hi].replace(/\s/g,''); if(cSrc<0 && /^(매입처|구매처|구입처|공급사|공급처)$/.test(_hn0)) cSrc=_hi; if(cNm<0 && /^(품명|품목|품목명)$/.test(_hn0)) cNm=_hi; }   // r307
+    if(cBuy>=0 && cBuy===cSrc){ cBuy=-1; for(var _bi=0;_bi<hdr.length;_bi++){ if(_bi!==cSrc && /매입가|매입단가|매입원가/.test(hdr[_bi])){ cBuy=_bi; break; } } }   // r307: '매입처' 열을 매입가로 읽지 않는다
     if(cBuy>=0&&(cBuy===cE||cBuy===cSp||cBuy===cMk)) cBuy=-1;
     if(cU>=0&&cU===cBox) cU=-1;
     if(cSp<0||cE<0) throw new Error('규격/E가(대리점가) 열이 필요합니다');
     var num=function(x){ if(x==null||x==='') return 0; var v=Number(String(x).replace(/[,\s]/g,'')); return isNaN(v)?0:v; };
     var ov=(makerOverride||'').trim();
     var byMaker={};
-    var _knownCol={}; [cMk,cSp,cE,cBuy,cU,cQ,cS,cCode,cBox,cGrade,cCat].forEach(function(ci){ if(ci>=0) _knownCol[ci]=1; });
+    var _knownCol={}; [cMk,cSp,cE,cBuy,cU,cQ,cS,cCode,cBox,cGrade,cCat,cSrc,cNm].forEach(function(ci){ if(ci>=0) _knownCol[ci]=1; });
     for(var rr2=hi+1; rr2<aoa.length; rr2++){ var row=aoa[rr2]; if(!row) continue; var sp=row[cSp]; if(sp==null||String(sp).trim()==='') continue;
       var mk=ov||(cMk>=0?String(row[cMk]||'').trim():'')||'';
       if(!mk) continue;
       var o={spec:String(sp).trim(), ega:num(row[cE])};
       var bp=(cBuy>=0&&row[cBuy]!=null)?num(row[cBuy]):0; if(bp>0) o.buy=bp;
+      var _sc=(cSrc>=0&&row[cSrc]!=null)?String(row[cSrc]).trim():''; if(_sc) o.src=_sc; var _pn=(cNm>=0&&row[cNm]!=null)?String(row[cNm]).trim():''; if(_pn) o.name=_pn;   // r307
       var u=(cU>=0&&row[cU]!=null)?String(row[cU]).trim():''; if(u) o.unit=u;
       var qr=(cQ>=0&&row[cQ]!=null)?String(row[cQ]).trim():''; if(qr) o.qr=qr;
       var st=(cS>=0&&row[cS]!=null)?String(row[cS]).trim():''; if(st) o.st=st;
@@ -7581,10 +7584,12 @@ function reloadState() {
   };
   async function _priceExportXlsx(m, rows){
     await _ensureXlsxLib();
-    var has={unit:false,qr:false,st:false,code:false,box:false,grade:false,cat:false,buy:false};
+    var has={unit:false,qr:false,st:false,code:false,box:false,grade:false,cat:false,buy:false,src:false,name:false};
     rows.forEach(function(r){ Object.keys(has).forEach(function(k){ if(r[k]!=null&&r[k]!=='') has[k]=true; }); });
     var hdr=['메이커','규격','대리점가 (E가)'], fields=['__mk','spec','ega'], numIdx={2:1}, colw=[{wch:16},{wch:24},{wch:14}];
+    if(has.name){ hdr.push('품명'); fields.push('name'); colw.push({wch:22}); }
     if(has.buy){ numIdx[fields.length]=1; hdr.push('매입가'); fields.push('buy'); colw.push({wch:14}); }
+    if(has.src){ hdr.push('매입처'); fields.push('src'); colw.push({wch:14}); }
     if(has.unit){ hdr.push('단위'); fields.push('unit'); colw.push({wch:8}); }
     if(has.qr){ hdr.push('수량범위'); fields.push('qr'); colw.push({wch:13}); }
     if(has.st){ hdr.push('상태'); fields.push('st'); colw.push({wch:12}); }
@@ -11982,6 +11987,15 @@ function reloadState() {
   var _QH_CV_PDF_SER={ 'CVD':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVL':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVG':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','CVZ':'catalogs/pdfs/1775023871808_24_29_BCVZ.pdf','MC':'catalogs/pdfs/1775023872882_30_35_BMC22.pdf','MPV':'catalogs/pdfs/1775023551677_BMPV42.pdf' };
   // ─── r304: 견적 작성 표의 브랜드 칩 ───
   var _qBdWarm=false;
+  // ─── r307: 매입처(화면 전용) ───
+  function _qSrcOf(c, key){
+    try{ var r=(_qRows||[]).find(function(x){ return x && x.info && x.info.src && _qRowKey(x.spec)===key; }); if(r) return String(r.info.src).trim();
+      var p=(typeof _qPriceIdx!=='undefined' && _qPriceIdx)?_qPriceIdx[_qNorm(c.spec)]:null; return p?String(p.src||'').trim():''; }catch(_e){ return ''; }
+  }
+  function _qSrcLine(c, key, mk){
+    var sv=_qSrcOf(c, key); if(!sv || sv===mk) return '';
+    return '<div class="q-src" title="매입처: '+esc(sv)+' — 이 화면에서만 보입니다. 견적서(인쇄·PDF·메일)에는 나오지 않습니다." style="font-size:10px;color:#6b7280;max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px auto 0;line-height:1.25">'+esc(sv)+'</div>';
+  }
   function _qBrandChip(c, rest){
     try{
       if(!c || !String(c.spec||'').trim()) return rest;
@@ -11991,7 +12005,7 @@ function reloadState() {
       if(!o.name){ if(!_qPriceIdx && !_qBdWarm && typeof _qBuildPriceIdx==='function' && _fbDbUrl){ _qBdWarm=true; _qBuildPriceIdx().then(function(){ try{ renderQCart(); }catch(_e){} }).catch(function(){}); } return rest; }
       var bg={SMC:'#1B3A6B',CONVUM:'#c0392b',NITTA:'#d97706',CDC:'#6d28d9'}[o.cls]||'#64748b';
       var chip='<span class="q-bd" title="브랜드: '+esc(o.name)+'" style="display:inline-block;max-width:56px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:1px 4px;border-radius:4px;font-size:10.5px;font-weight:700;color:#fff;background:'+bg+';white-space:nowrap">'+esc(o.name)+'</span>';
-      return chip+(/qShowInfoSpec/.test(rest)?rest:'');
+      return chip+(/qShowInfoSpec/.test(rest)?rest:'')+_qSrcLine(c, key, o.name);
     }catch(_e){ return rest; }
   }
   function _qhMakerOf(c){
