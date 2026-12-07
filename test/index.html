@@ -7508,7 +7508,16 @@ function reloadState() {
       +'</div>';
     ov.style.display='flex';
   };
-  window.qCartQty = function(i,val){ if(!_qCart[i]) return; _qCart[i].qty=Math.max(1,Math.round(Number(String(val).replace(/[^\d]/g,''))||1)); _qCartSave(); renderQCart(); };
+  // ─── r315: 견적 줄 단위 ───
+  function _qUnitOf(c){ var u=String((c&&c.unit)||'').trim(); return u?u:'EA'; }
+  function _qUnitSfx(c){ var u=_qUnitOf(c); return (u.toUpperCase()==='EA')?'':(' '+u); }   // EA 는 붙이지 않는다
+  function _qUnitNorm(u){ u=String(u||'').trim().replace(/^[\s.,·/]+|[\s.,·/]+$/g,''); if(!u) return ''; if(/^[a-z0-9]+$/i.test(u)) u=u.toUpperCase(); if(u==='EA'||u==='개') return ''; return u.slice(0,8); }
+  function _qQtyParse(val){   // "10M" · "1,000 m" · "3롤" → { qty, unit(없으면 undefined = 그대로) }
+    var t=String(val==null?'':val).trim(); var m=t.match(/^([\d,.\s]*)(.*)$/); var num=String(m?m[1]:'').replace(/[^\d]/g,''); var rest=String(m?m[2]:'').trim();
+    var o={ qty:Math.max(1, Math.round(Number(num)||1)) }; if(rest) o.unit=_qUnitNorm(rest); return o;
+  }
+  function _qUnitAll(){ var u=null, mixed=false; (_qCart||[]).forEach(function(c){ if(!c || !String(c.spec||'').trim()) return; var x=_qUnitOf(c); if(u==null) u=x; else if(u!==x) mixed=true; }); return mixed?'':(u||'EA'); }
+  window.qCartQty = function(i,val){ if(!_qCart[i]) return; var _p=_qQtyParse(val); _qCart[i].qty=_p.qty; if(_p.unit!==undefined){ if(_p.unit) _qCart[i].unit=_p.unit; else delete _qCart[i].unit; } _qCartSave(); renderQCart(); };   // r315 단위
   window.qCartQtyTab = function(e,i){
     qCartGridKey(e, e.target);   // 탭 → 오른쪽 칸 (다른 칸들과 동일하게 동작)
   };
@@ -7990,7 +7999,7 @@ function reloadState() {
       // 단가·금액이 없을 때: 단종/변경 값이 있으면 그 문구를, 없으면 빈칸
       var _dc=(c.disc!=null&&String(c.disc).trim()!=='')
         ? '<span style="color:#dc2626;font-weight:700;white-space:nowrap">'+_qDiscLabel(c.disc)+'</span>' : '';
-      return `<tr>${_cxTd('start',c)}<td class="c">${i+1}</td>${_cxTd('no',c)}<td class="c">${esc(c.name||'')}</td>${_cxTd('name',c)}<td class="spec">${esc(c.spec||'')}</td>${_cxTd('spec',c)}<td class="r">${_hasSpec?qty.toLocaleString():''}</td>${_cxTd('qty',c)}<td class="r">${unit!=null?fmt(unit):''}</td>${_cxTd('unit',c)}<td class="${amt!=null?'r':'c'}">${amt!=null?fmt(amt):_dc}</td>${_cxTd('amt',c)}<td class="c eta" style="white-space:nowrap;padding-left:3px;padding-right:3px">${esc(c.eta||'')}</td>${_cxTd('eta',c)}</tr>`;
+      return `<tr>${_cxTd('start',c)}<td class="c">${i+1}</td>${_cxTd('no',c)}<td class="c">${esc(c.name||'')}</td>${_cxTd('name',c)}<td class="spec">${esc(c.spec||'')}</td>${_cxTd('spec',c)}<td class="r">${_hasSpec?(qty.toLocaleString()+esc(_qUnitSfx(c))):''}</td>${_cxTd('qty',c)}<td class="r">${unit!=null?fmt(unit):''}</td>${_cxTd('unit',c)}<td class="${amt!=null?'r':'c'}">${amt!=null?fmt(amt):_dc}</td>${_cxTd('amt',c)}<td class="c eta" style="white-space:nowrap;padding-left:3px;padding-right:3px">${esc(c.eta||'')}</td>${_cxTd('eta',c)}</tr>`;
     }).join('');
     var _nego=(typeof _qNego!=='undefined'&&_qNego!=null)?Number(_qNego):0;
     if(_nego){
@@ -8248,7 +8257,7 @@ function reloadState() {
         if(col.k==='no') put(rowIdx,k,i+1,S.tdC);
         else if(col.k==='name') put(rowIdx,k,c.name||'',S.tdC);
         else if(col.k==='spec') put(rowIdx,k,c.spec||'',S.tdL);
-        else if(col.k==='qty') put(rowIdx,k,_hasSpec?qty:'',S.tdN);
+        else if(col.k==='qty') put(rowIdx,k,_hasSpec?(_qUnitSfx(c)?(qty.toLocaleString()+_qUnitSfx(c)):qty):'',S.tdN);
         else if(col.k==='unit') put(rowIdx,k,unit!=null?unit:'',S.tdN);
         else if(col.k==='amt'){ var xr=rowIdx+1; if(_dcTxt) put(rowIdx,k,_dcTxt,S.tdDisc); else put(rowIdx,k,'',S.tdN,{t:'n',f:'IF(OR('+unitL+xr+'="",'+qtyL+xr+'=""),"",'+unitL+xr+'*'+qtyL+xr+')'}); }
         else if(col.k==='eta') put(rowIdx,k,c.eta||'',S.tdC);
@@ -8368,7 +8377,7 @@ function reloadState() {
         _cxTdCells('start',c), [_c(i+1,{alignment:'center'})], _cxTdCells('no',c),
         [_c(c.name||'',{alignment:'center'})], _cxTdCells('name',c),
         [_c(c.spec||'',{alignment:'left',margin:[2.25,0,2.25,0]})], _cxTdCells('spec',c),   // 규격 padding 8px = 5px+3px
-        [_c(_hasSpec?qty.toLocaleString():'',{alignment:'right'})], _cxTdCells('qty',c),
+        [_c(_hasSpec?(qty.toLocaleString()+_qUnitSfx(c)):'',{alignment:'right'})], _cxTdCells('qty',c),
         [_c(unit!=null?fmt(unit):'',{alignment:'right'})], _cxTdCells('unit',c),
         [amtCell], _cxTdCells('amt',c),
         [_c(c.eta||'',{alignment:'center'})], _cxTdCells('eta',c)));                        // eta 본문도 12px→9pt (인쇄판 동일)
@@ -12756,7 +12765,7 @@ function reloadState() {
         var _dtx=_qDiscText(c.disc);                    // 단종/변경 문구 → 금액 칸에만
         var amt=hasSell?Number(c.sell)*qty:_dtx;
         var sellCell=hasSell?Number(c.sell):'';
-        var row=[ c.name||'', c.spec||'', (_hasSpec?qty:''), 'EA', sellCell, amt ];
+        var row=[ c.name||'', c.spec||'', (_hasSpec?qty:''), _qUnitOf(c), sellCell, amt ];
         if(hasBigo){ row.push((c.cx&&c.cx[col.id]!=null)?c.cx[col.id]:''); }
         aoa.push(row);
       });
@@ -12892,7 +12901,7 @@ function reloadState() {
       rows+='<tr><td class="c no">'+(i+1)+'</td>'
         +'<td class="pn"><div class="pnrow"><span class="thumb" data-pn="'+esc(c.spec||'')+'"></span><div><b>'+esc(c.spec||'')+'</b>'+(c.name?'<div class="nm">'+esc(c.name)+'</div>':'')+(cx?'<div class="cxs">'+cx+'</div>':'')+'</div></div></td>'
         +'<td class="c"><span class="mk '+esc(mk.cls||'x')+'">'+esc(mk.name||'-')+'</span></td>'
-        +'<td class="r">'+(_hasSpec?qty.toLocaleString()+' <small>EA</small>':'')+'</td>'
+        +'<td class="r">'+(_hasSpec?qty.toLocaleString()+' <small>'+esc(_qUnitOf(c))+'</small>':'')+'</td>'
         +'<td class="c links">'+_qhLinks(c, mk)+'</td>'
         +'<td class="r">'+(unit!=null?fmt(unit):'')+'</td>'
         +'<td class="r amt">'+(amt!=null?fmt(amt):_dc)+'</td>'
@@ -12903,7 +12912,7 @@ function reloadState() {
     var finalSupply=supply-_nego, vat=Math.round(finalSupply*0.1), total=finalSupply+vat;
     var mkList=Object.keys(makers); var head=(mkList.length?mkList.join(' · ')+' ':'')+_qCart.length+'품목';
     var notes=[
-      '상기 금액은 <b>부가가치세 별도</b>이며, 합계 수량 <b>'+qtySum.toLocaleString()+' EA</b> 기준입니다.',
+      '상기 금액은 <b>부가가치세 별도</b>이며, 합계 수량 <b>'+qtySum.toLocaleString()+(_qUnitAll()?(' '+esc(_qUnitAll())):'')+'</b> 기준입니다.',
       '유효기간은 발행일로부터 <b>30일</b>입니다. 납기는 발주 확정 후 안내드리며, 결제 조건은 협의에 따릅니다.',
       '품목표의 <b>자료</b> 칸을 누르면 메이커 카탈로그·제품 페이지·2D/3D 도면으로 바로 연결됩니다. (인터넷 연결 필요)',
       '표기 품번 외 옵션(오토스위치·포트 나사·스트로크 등) 변경이 필요하시면 알려주십시오. 추가 견적드리겠습니다.',
@@ -13123,7 +13132,7 @@ function reloadState() {
       try{ _qpbApplyRow(c); }catch(_e){}   // r226 업체 기준(확판/소물)
       var qty=Number(c.qty)||1;
       var _hasSpec=(c.spec!=null&&String(c.spec).trim()!=='');   // 규격 없으면 수량칸 빈칸
-      var qtyDisp=_hasSpec?qty.toLocaleString():'';
+      var qtyDisp=_hasSpec?(qty.toLocaleString()+_qUnitSfx(c)):'';   // r315
       var _hasDisc=(c.disc!=null&&String(c.disc).trim()!=='');
       var hasSell=(c.sell!=null&&c.sell!=='' && !_hasDisc);   // 단종/변경이면 판매가·금액 계산 제외
       var amt=hasSell?Number(c.sell)*qty:null; if(amt!=null) totalSell+=amt;
@@ -13161,7 +13170,7 @@ function reloadState() {
         <td class="qm-h" style="padding:8px 6px;text-align:center;color:#9ca3af;font-size:12px">${i+1}</td><td class="qm-h" style="padding:6px 2px;text-align:center">${cInfo}</td><td class="qm-h qc-once" style="padding:6px 2px;text-align:center">${cOnce}</td>${_qColsRowAt(c,i,'no')}
         <td class="cw-name" title="${esc(c.name||'')}" style="padding:8px 10px;text-align:center;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cName}</td>${_qColsRowAt(c,i,'name')}
         <td class="qm-spec" title="${esc(c.spec)}" style="padding:8px 10px;text-align:center;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cSpec}</td>${_qColsRowAt(c,i,'spec')}
-        <td style="padding:0;text-align:center"><input type="text" inputmode="numeric" class="qCartQtyInput qc-in" value="${qtyDisp}" oninput="_qNumInput(this)" onkeydown="qCartQtyTab(event,${i})" onchange="qCartQty(${i}, this.value)" style="text-align:center"></td>${_qColsRowAt(c,i,'qty')}
+        <td style="padding:0;text-align:center"><input type="text" inputmode="text" class="qCartQtyInput qc-in" value="${esc(qtyDisp)}" title="단위가 EA 가 아니면 수량 뒤에 같이 적으세요 — 예) 10M · 3롤 · 5SET (10EA 로 적으면 기본으로)" onkeydown="qCartQtyTab(event,${i})" onchange="qCartQty(${i}, this.value)" style="text-align:center"></td>${_qColsRowAt(c,i,'qty')}
         <td style="padding:8px 10px;text-align:right;font-weight:700;color:#1a1a1a">${cSell}</td>${_qColsRowAt(c,i,'unit')}
         <td style="padding:8px 10px;text-align:${amt!=null?'right':'center'};font-weight:700;color:#1a1a1a;white-space:nowrap">${amt!=null?_qFmt(amt):''}</td>${_qColsRowAt(c,i,'amt')}
         <td class="qm-h qc-etadiv" title="${esc(c.eta||'')}" style="padding:8px 10px;text-align:center;color:#1a1a1a;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cEta}</td>${_qColsRowAt(c,i,'eta')}
@@ -14275,6 +14284,7 @@ function reloadState() {
       row.sell=(c.sell!=null&&c.sell!=='')?Number(c.sell):null;
       if(!c.altOff){ if(c.disc!=null&&String(c.disc).trim()!=='') row.disc=c.disc; else delete row.disc; }   // 단종/변경 동기화 (숫자 판매가로 바꾸면 해제) · r262: 변경 제안 표시는 이 견적에만
       if(!c.altOf) row.eta =c.eta||'';   // r262: '변경 제안 · 사유' 는 원장 납기에 남기지 않음
+      if(c.unit && String(c.unit).trim()) row.unit=String(c.unit).trim(); else if(row.unit && String(row.unit).toUpperCase()!=='EA') delete row.unit;   // r315: 단위도 원장에
       if(c.mk && String(c.mk).trim()){ row.info=row.info||{}; row.info.maker=String(c.mk).trim(); }   // r309: 직접 입력한 브랜드를 원장에도
       changed=true;
     });
@@ -14506,6 +14516,7 @@ function reloadState() {
     c.buy =(r.buy!=null&&r.buy!=='')?Number(r.buy):null;
     c.small=(r.small!=null&&r.small!=='')?Number(r.small):null;
     c.pl  =r.pl?true:false;
+    if(r.unit && String(r.unit).trim() && String(r.unit).trim().toUpperCase()!=='EA') c.unit=String(r.unit).trim(); else delete c.unit;   // r315: 원장에 적힌 단위
     c.sell=(r.sell!=null&&r.sell!=='')?Number(r.sell):null;
     c.disc=r.disc||''; c.eta=r.eta||'';
     if(!_qOwnRow(r)){ c.sell=null; c.eta=''; }   // r260: 이 거래처 이력이 아니면 판매가 없음
@@ -14809,6 +14820,7 @@ function reloadState() {
     c.buy =(r.buy!=null&&r.buy!=='')?Number(r.buy):null;
     c.small=(r.small!=null&&r.small!=='')?Number(r.small):null;
     c.pl  =r.pl?true:false;
+    if(r.unit && String(r.unit).trim() && String(r.unit).trim().toUpperCase()!=='EA') c.unit=String(r.unit).trim(); else delete c.unit;   // r315: 원장에 적힌 단위
     c.sell=(r.sell!=null&&r.sell!=='')?Number(r.sell):null;
     c.disc=r.disc||''; c.eta=r.eta||'';
     if(!_qOwnRow(r)){ c.sell=null; c.eta=''; }   // r260
