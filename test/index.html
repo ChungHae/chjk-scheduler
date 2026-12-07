@@ -1915,6 +1915,8 @@
     .mt-badge.draft { background:#fef3c7; color:#92400e; }
     .mt-badge.fin { background:#dcfce7; color:#166534; }
     .mt-badge.prog { background:#dbeafe; color:#1e40af; }
+    .mt-it .mt-dot { flex:0 0 16px; width:16px; height:16px; margin-top:2px; display:inline-flex; align-items:center; justify-content:center; }
+    .mt-it .mt-dot::before { content:''; width:5px; height:5px; border-radius:50%; background:#94a3b8; }
     .mt-badge.late { background:#fee2e2; color:#b91c1c; }
     .mt-badge .ic { display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:5px; vertical-align:1px; }
     .mt-badge.prog .ic, .mt-badge.late .ic { animation:mtPulse 1.6s ease-in-out infinite; }
@@ -11962,8 +11964,10 @@ function reloadState() {
   }
   function _mtItemHtml(m, it, isAgenda, print){
     var h=_mtItemHtml0(m, it, isAgenda, print), logs=_mtLogsHtml(it);
+    if(isAgenda) h=h.replace(/<span class="mt-chk"[^>]*>[^<]*<\/span>/, '<span class="mt-dot"></span>').replace('class="mt-it done"', 'class="mt-it"');   // r312: 공동 내용은 체크칸 없이
     if(print){ var _pp=_mtPerPrint(it), _pi=h.lastIndexOf('</div>'); return (_pp?(h.slice(0,_pi)+_pp+'</div>'):h)+logs; }   // r310 인쇄본에 기간
     var ex=_mtDueHtmlOf(m, it, isAgenda)+'<button type="button" class="mt-logbtn" onclick="mtLog(\''+m.id+'\',\''+it.id+'\')" title="진행·이수 내역 남기기">내역'+((it.logs&&it.logs.length)?(' '+it.logs.length):'')+'</button>';
+    if(isAgenda) ex='';   // r312
     var i=h.lastIndexOf('</div>'); return h.slice(0,i)+ex+'</div>'+logs;
   }
   // 안 끝난 일 모아보기 — 회의가 끝난 뒤에도 계속 지켜볼 것들
@@ -11973,7 +11977,6 @@ function reloadState() {
     (meetings||[]).forEach(function(m){ var f=function(i){ if(i && i.from) carried[i.from+'|'+(i.text||'')]=1; }; (m.agenda||[]).forEach(f); (m.reports||[]).forEach(function(r){ (r.items||[]).forEach(f); }); });
     (meetings||[]).forEach(function(m){
       (m.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ if(i && !i.done && !carried[m.id+'|'+(i.text||'')]) out.push({ m:m, it:i, name:r.name }); }); });
-      (m.agenda||[]).forEach(function(a){ if(a && !a.done && !carried[m.id+'|'+(a.text||'')]) out.push({ m:m, it:a, name:'' }); });
     });
     var t=_mmToday();
     out.forEach(function(o){ var d=String(o.m.date||''); var days=0; try{ if(d){ var p=d.split('-'); days=Math.round((new Date(t.replace(/-/g,'/'))-new Date(+p[0],+p[1]-1,+p[2]))/86400000); } }catch(_e){} o.days=days; o.over=!!(o.it.due && o.it.due<t); });
@@ -19387,7 +19390,7 @@ function reloadState() {
   function _mtEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function _mtFmtD(ds){ if(!ds) return ''; var p=String(ds).split('-'); if(p.length!==3) return ds; var d=new Date(+p[0],+p[1]-1,+p[2]); var w=['일','월','화','수','목','금','토'][d.getDay()]||''; return p[0]+'. '+String(+p[1]).padStart(2,'0')+'. '+String(+p[2]).padStart(2,'0')+' ('+w+')'; }
   function _mtFmtShort(ts){ if(!ts) return ''; var d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate(); }
-  function _mtProg(m){ var t=0, d=0; (m.agenda||[]).forEach(function(a){ t++; if(a.done) d++; }); (m.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ t++; if(i.done) d++; }); }); return {t:t, d:d}; }
+  function _mtProg(m){ var t=0, d=0; /* r312: 공동 회의 내용(agenda)은 할 일이 아니라 세지 않는다 */ (m.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ t++; if(i.done) d++; }); }); return {t:t, d:d}; }
   function _mtDefaults(place){
     var pl=(place==='화성')?'화성':'서울';
     var att=(members||[]).filter(function(x){ return (x.group||'서울')===pl; }).map(function(x){ return x.name; });
@@ -19438,7 +19441,7 @@ function reloadState() {
     // 직전 회의(같은 장소)의 미완료 항목 가져오기
     var prev=(meetings||[]).filter(function(x){ return x.place===m.place; }).sort(function(a,b){ return (b.date||'')<(a.date||'')?-1:1; })[0];
     var carry=[];
-    if(prev){ (prev.agenda||[]).forEach(function(a){ if(!a.done) carry.push({sec:'agenda', a:a}); }); (prev.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ if(!i.done) carry.push({sec:'rep', name:r.name, a:i}); }); }); }
+    if(prev){ /* r312: 공동 내용은 이월하지 않는다 */ (prev.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ if(!i.done) carry.push({sec:'rep', name:r.name, a:i}); }); }); }
     var finish=function(withCarry){
       if(withCarry){ carry.forEach(function(c){ if(c.sec==='agenda'){ m.agenda.push({ id:_mtId('ma'), title:c.a.title||'', text:c.a.text||'', done:false, from:prev.id }); } else { var r=m.reports.find(function(x){ return x.name===c.name; }); if(!r){ r={ name:c.name, items:[] }; m.reports.push(r); if(m.attendees.indexOf(c.name)<0) m.attendees.push(c.name); } r.items.push({ id:_mtId('mi'), text:c.a.text||'', done:false, from:prev.id }); } }); }
       meetings.push(m); _mtSave(); _mtOpen=m.id; renderMeetingPage(true);
@@ -19567,7 +19570,7 @@ function reloadState() {
     });
     m.updatedAt=Date.now(); _mtSave(); el.value=''; try{ mtDraftKeep(el, id); }catch(_e){}
     renderMeetingPage(true);
-    _mtToast((na+nr)+'줄 저장'+(na?(' — '+na+'줄은 이름을 눌러 담당을 정하세요'):'')+(nr?(' · 담당 지정 '+Object.keys(cnt).map(function(k){ return k+' '+cnt[k]; }).join(' · ')):''));
+    _mtToast((na+nr)+'줄 저장'+(na?(' — '+na+'줄은 공동 내용으로 남겼습니다(할 일이면 이름을 눌러 담당 지정)'):'')+(nr?(' · 담당 지정 '+Object.keys(cnt).map(function(k){ return k+' '+cnt[k]; }).join(' · ')):''));
     setTimeout(function(){ var e2=document.getElementById('mtAgIn'); if(e2) e2.focus(); }, 30);
   };
   // 줄 앞의 이름 → 담당자. "함현식 …" / "함현식: …" / "[함현식] …" 모두 인식. 이름만 있는 줄은 그 아래 줄들의 담당자를 정한다.
@@ -19667,7 +19670,7 @@ function reloadState() {
         +'<div class="k">참석자</div><div class="w">'+(members||[]).map(function(x){ var on=(m.attendees||[]).indexOf(x.name)>=0; return '<span class="mt-att'+(on?' on':'')+'" onclick="mtAttToggle(\''+id+'\',\''+_mtEsc(x.name)+'\')">'+_mtEsc(x.name)+'</span>'; }).join(' ')+'</div>'
         +'</div>';
     }
-    h+='<div class="mt-sec"><h3>1. 회의 내용'+((!print && m.status!=='final' && (m.agenda||[]).length)?' <span class="mt-goal-hint">— 이름을 누르면 그 사람 담당이 됩니다</span>':'')+'</h3>';
+    h+='<div class="mt-sec"><h3>1. 회의 내용 <span class="mt-goal-hint">공동</span>'+((!print && m.status!=='final' && (m.agenda||[]).length)?' <span class="mt-goal-hint">— 그대로 두면 공동 내용, 할 일이면 이름을 눌러 담당을 정하세요</span>':'')+'</h3>';
     if(!print && m.status!=='final'){   // r275: 작성란 하나 — 막 적고 저장
       h+='<div class="mt-write mt-quick"><textarea id="mtAgIn" data-dk="ag" data-mid="'+id+'" rows="5" placeholder="회의 내용을 편하게 적으세요. 한 줄에 하나씩.\n담당은 저장한 뒤 이름만 누르면 됩니다." oninput="mtTaInput(this)" onkeydown="mtTaKey(event,this)"></textarea>'
         +'<div class="mt-write-bar"><span class="mt-hint">Enter 는 다음 줄 · 다 쓰면 [저장] (Ctrl+Enter)</span><button class="mt-btn pri" onclick="mtSaveAgenda(\''+id+'\')">저장</button></div></div>'; }
