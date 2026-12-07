@@ -1915,6 +1915,11 @@
     .mt-badge.draft { background:#fef3c7; color:#92400e; }
     .mt-badge.fin { background:#dcfce7; color:#166534; }
     .mt-badge.prog { background:#dbeafe; color:#1e40af; }
+    .mt-badge.late { background:#fee2e2; color:#b91c1c; }
+    .mt-badge .ic { display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:5px; vertical-align:1px; }
+    .mt-badge.prog .ic, .mt-badge.late .ic { animation:mtPulse 1.6s ease-in-out infinite; }
+    @keyframes mtPulse { 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
+    @media (prefers-reduced-motion: reduce){ .mt-badge .ic { animation:none !important; } }
     .mt-per { border:1px solid #cbd5e1; background:#fff; color:#334155; border-radius:4px; font-size:11px; padding:1px 7px; cursor:pointer; white-space:nowrap; }
     .mt-per:hover { border-color:#1B3A6B; color:#1B3A6B; background:#eef4fb; }
     .mt-per.none { color:#9aa5b5; border-style:dashed; }
@@ -11918,7 +11923,7 @@ function reloadState() {
       +(top.length?(' <span style="font-weight:400">· '+top.join(' / ')+'</span>'):'')+'</span><a>자세히 →</a></div>';
   }
   // ─── r305: 회의록 — 작성 완료 표시 · 이수 내역 · 기한 · 안 끝난 일 모아보기 ───
-  function _mtStat(m){ var p=_mtProg(m); if(!m || m.status!=='final') return { k:'draft', t:'작성중' }; if(p.t && p.d<p.t) return { k:'prog', t:'작성 완료 · 이수 '+p.d+'/'+p.t }; return { k:'fin', t:(p.t?'완료 · 모두 이수':'작성 완료') }; }
+  function _mtStat(m){ var p=_mtProg(m); if(!m || m.status!=='final') return { k:'draft', t:'작성중' }; if(p.t && p.d<p.t){ var _ov=0; try{ if(typeof _mtOverDays==='function'){ (m.agenda||[]).forEach(function(a){ if(_mtOverDays(a)) _ov++; }); (m.reports||[]).forEach(function(r){ (r.items||[]).forEach(function(i){ if(_mtOverDays(i)) _ov++; }); }); } }catch(_e){} return { k:(_ov?'late':'prog'), t:'<span class="ic"></span>업무 진행중 '+p.d+'/'+p.t+(_ov?(' · 기한 지남 '+_ov):'') }; } return { k:'fin', t:(p.t?'완료 · 모두 이수':'작성 완료') }; }   // r311
   function _mtBadge(m, long){ var s=_mtStat(m); return '<span class="mt-badge '+s.k+'">'+s.t+((long && m.status==='final' && m.finalBy)?(' · '+_mtEsc(m.finalBy)+' '+_mtFmtShort(m.finalAt)):'')+'</span>'; }
   function _mtLogsOf(it){
     var a=((it&&it.logs)||[]).slice(), seen={}; a.forEach(function(g){ seen[(g.at||0)+'|'+(g.text||'')]=1; });
@@ -19394,8 +19399,12 @@ function reloadState() {
   function _mtLocked(m){ if(m && m.status==='final'){ try{ showInfoModal('회의록','작성 완료된 회의록입니다.\n글을 고치려면 위의 [다시 수정] 을 누르세요.'); }catch(_e){} return true; } return false; }
   window.mtSaveNow = function(id){
     var m=_mtFind(id); if(!m) return; if(typeof _guardW==='function' && !_guardW()) return;
-    m.savedAt=Date.now(); m.updatedAt=m.savedAt; _mtSave();
+    try{ var _ta=document.getElementById('mtAgIn'); if(_ta && String(_ta.value||'').trim() && m.status!=='final'){ mtSaveAgenda(id); m=_mtFind(id)||m; } }catch(_e){}   // r311: 적다 만 글도 같이 저장
+    m.savedAt=Date.now(); m.updatedAt=m.savedAt;
+    if(m.status!=='final'){ m.status='final'; m.finalAt=m.savedAt; m.finalBy=_mtMe(); }   // r311: 저장 = 작성 완료
+    _mtSave();
     try{ doFbSave(); }catch(_e){}
+    try{ renderMeetingPage(true); var _p=_mtProg(m); _mtToast('저장했습니다 — '+((_p.t && _p.d<_p.t)?('할 일 '+(_p.t-_p.d)+'건이 남아 업무 진행중으로 표시합니다'):'작성 완료')+' · 글을 고치려면 [다시 수정]'); }catch(_e){}
     var el=document.getElementById('mtSaved');
     if(el){ el.textContent='저장됨 '+_mtFmtTime(m.savedAt); el.classList.add('ok'); setTimeout(function(){ try{ el.classList.remove('ok'); }catch(_e2){} }, 2500); }
   };
@@ -19747,8 +19756,8 @@ function reloadState() {
           +_mtBadge(m, true)
           +'<span class="mt-saved" id="mtSaved">'+(_sv?('저장됨 '+_mtFmtTime(_sv)):'')+'</span>'
           +'<span style="flex:1"></span>'
-          +(_lk?'':'<button class="mt-btn" onclick="mtSaveNow(\''+m.id+'\')">저장</button>')
-          +(_lk?('<button class="mt-btn" onclick="mtUnfinal(\''+m.id+'\')">다시 수정</button>'):('<button class="mt-btn pri" onclick="mtFinal(\''+m.id+'\')" title="다 적었으면 누르세요 — 그 뒤로는 이수 여부만 챙깁니다">작성 완료</button>'))
+          +(_lk?'':'<button class="mt-btn pri" onclick="mtSaveNow(\''+m.id+'\')" title="다 적었으면 누르세요 — 저장하면 작성 완료로 처리되고, 그 뒤로는 할 일의 진행만 챙깁니다">저장</button>')
+          +(_lk?('<button class="mt-btn" onclick="mtUnfinal(\''+m.id+'\')">다시 수정</button>'):'')
           +'<button class="mt-btn" onclick="mtPrint(\''+m.id+'\')">인쇄 / PDF</button><button class="mt-btn danger" onclick="mtDelete(\''+m.id+'\')">삭제</button></div>'+_mtDocHtml(m, false);
         try{ _mtDraftRestore(m.id); }catch(_e){}
         return;
