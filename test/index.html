@@ -9732,7 +9732,7 @@ function reloadState() {
     '#pageOrder table.po-tbl tr > *:first-child{ border-left:none; } #pageOrder table.po-tbl tr > *:last-child{ border-right:none; }',
     '#pageOrder table.po-tbl tbody tr:last-child td{ border-bottom:none; }',
     '#pageOrder table.po-tbl tbody tr:hover td{ background:#f7f9fc; }',
-    '#pageOrder table.po-tbl tr.po-cur td{ background:#eaf1fb; }',
+    '#pageOrder table.po-tbl tr.po-cur td{ background:#fff7ed; }',   // r322 주황
     '#pageOrder table.po-tbl tr.po-off td{ color:#9ca3af; } #pageOrder table.po-tbl tr.po-off td *{ opacity:.85; }',
     '#pageOrder table.po-tbl td.r{ text-align:right; white-space:nowrap; } #pageOrder table.po-tbl td.c{ text-align:center; }',
     '#pageOrder .po-scroll table.po-tbl td{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',   // r321
@@ -9744,10 +9744,10 @@ function reloadState() {
     '#pageOrder table.po-form th{ background:#fafafa; color:#14305c; font-weight:700; font-size:12.5px; padding:0 12px; text-align:left; white-space:nowrap; width:110px; border-color:#d3dce6; }',
     '#pageOrder table.po-form td{ padding:0; }',
     '#pageOrder .po-seg{ display:flex; } #pageOrder .po-seg button{ flex:0 0 auto; min-width:72px; margin:0; border:none; border-right:1px solid #e4e9f0; background:#fff; color:#475569; padding:7px 14px; font-size:13px; font-family:inherit; cursor:pointer; }',
-    '#pageOrder .po-seg button.on{ background:#1B3A6B; color:#fff; font-weight:700; }',
+    '#pageOrder .po-seg button.on{ background:#c2410c; color:#fff; font-weight:700; }',
     '#pageOrder .po-foot{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px var(--mpx); border-bottom:1px solid #d3dce6; background:#fafafa; }',
-    '#pageOrder .po-go{ background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; padding:7px 18px; }',
-    '#pageOrder .po-go:hover{ background:#14305c; border-color:#14305c; }',
+    '#pageOrder .po-go{ background:#c2410c; border-color:#c2410c; color:#fff; font-weight:700; padding:7px 18px; }',
+    '#pageOrder .po-go:hover{ background:#9a3412; border-color:#9a3412; }',
     '#pageOrder .po-go:disabled, #pageOrder .btn:disabled{ opacity:.45; cursor:not-allowed; }',
     '#pageOrder .po-msg{ padding:6px var(--mpx); font-size:12px; min-height:18px; }',
     '#pageOrder .po-none{ padding:8px var(--mpx) 10px; font-size:12px; color:#9ca3af; border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; }'
@@ -9770,14 +9770,14 @@ function reloadState() {
         +'<td class="r">'+(x.count||0)+'</td>'
         +'<td class="r">'+_dsFmt(x.total||0)+'</td>'
         +'<td class="c">'+esc(x.savedBy||'')+'</td>'
-        +'<td class="c">'+(ds?'<span class="po-chip" style="color:#2f5288;background:#eaf1fb" title="'+_poA((x.dsOrders||[]).map(function(o){ return _poYmd(o.at)+' '+(o.no||'')+' '+(o.n||0)+'품목'; }).join('\n'))+'">대성 발주 '+ds+'</span>':'')+'</td>'
+        +'<td class="c">'+(ds?'<span class="po-chip" style="color:#c2410c;background:#fff7ed;border:1px solid #fed7aa" title="'+_poA((x.dsOrders||[]).map(function(o){ return _poYmd(o.at)+' '+(o.no||'')+' '+(o.n||0)+'품목'; }).join('\n'))+'">대성 발주 '+ds+'</span>':'')+'</td>'
         +'<td class="c" style="padding:4px 8px"><button class="btn" onclick="poLoadQuote(\''+_poA(x.id)+'\')" style="padding:3px 12px;font-size:12px">'+(x.id===d.qid?'다시 불러오기':'불러오기')+'</button></td></tr>';
     }).join('');
     var top='<div class="po-toolbar"><span class="po-lb">업체명</span>'
       +'<input id="poVendor" class="po-flat" list="poVendorList" value="'+esc(d.vname)+'" placeholder="업체명 검색 (견적을 저장한 업체)…" autocomplete="off" oninput="poVendorInput(this.value)">'
       +'<datalist id="poVendorList">'+vlist.slice(0,300).map(function(v){ return '<option value="'+_poA(v)+'">'; }).join('')+'</datalist>'
       +'<span class="po-cnt">'+(ql?('견적 '+quotes.length+'건'):'최근 견적 15건')+'</span>'
-      +'<span style="flex:1"></span><span class="po-sub">대성산업 발주 · WMIS · SMC · 저장하면 바로 접수</span>'
+      +'<span style="flex:1"></span><span class="po-sub"><b style="font-size:13px;color:#c2410c">대성산업 발주</b> · WMIS · SMC · 저장하면 바로 접수</span>'
       +((d.lines.length||_isAdmin())?'<span class="po-div"></span>':'')
       +(d.lines.length?'<button class="btn po-tbtn" onclick="poReset()">새 발주</button>':'')+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button>':'')+'</div>';
     var sec1='<div class="po-sec"><div class="po-sh">① 업체 · 견적 선택</div>'
@@ -9799,7 +9799,7 @@ function reloadState() {
         +'<td class="r">'+_dsFmt(l.buy)+'</td>'
         +'<td class="r">'+dcTxt+'</td>'
         +'<td class="r">'+_dsFmt(l.sell)+'</td>'
-        +'<td class="r" style="color:#1B3A6B;font-weight:700" title="대리점가 '+_dsFmt(l.price||l.e)+' × (1−'+dsRate+'%)">'+_dsFmt(dsP)+(gain!=null&&gain!==0?'<div style="font-size:10.5px;font-weight:400;color:'+(gain>0?'#15803d':'#dc2626')+'">구매가보다 '+_dsFmt(Math.abs(gain))+(gain>0?' 싸게':' 비싸게')+'</div>':'')+'</td>'
+        +'<td class="r" style="color:#c2410c;font-weight:700" title="대리점가 '+_dsFmt(l.price||l.e)+' × (1−'+dsRate+'%)">'+_dsFmt(dsP)+(gain!=null&&gain!==0?'<div style="font-size:10.5px;font-weight:400;color:'+(gain>0?'#15803d':'#dc2626')+'">구매가보다 '+_dsFmt(Math.abs(gain))+(gain>0?' 싸게':' 비싸게')+'</div>':'')+'</td>'
         +'<td style="font-size:11.5px;color:#374151">'+_dsStockTxt(l.stock)+'</td>'
         +'<td style="font-size:12px">'+st+'</td>'
         +'<td class="c" style="padding:4px"><button class="btn po-del" onclick="dsDel('+k+')" title="이 줄 빼기" style="padding:1px 8px;color:#dc2626;border-color:#fecaca">×</button></td></tr>';
@@ -9833,7 +9833,7 @@ function reloadState() {
     hist.sort(function(a,b){ return (b.o.at||0)-(a.o.at||0); });
     var sec4='<div class="po-sec" style="margin-bottom:24px"><div class="po-sh">최근 대성 발주</div>'
       +(hist.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:96px">날짜</th><th>대성 주문번호</th><th>업체</th><th>견적번호</th><th style="width:60px">품목</th><th style="width:130px">대리점가 합계</th><th style="width:70px">배송</th><th style="width:80px">담당</th></tr></thead><tbody>'
-        +hist.slice(0,20).map(function(h){ var o=h.o; return '<tr><td class="c">'+esc(_poYmd(o.at))+'</td><td style="font-weight:700;color:#1B3A6B">'+esc(o.no||'')+'</td><td>'+esc(h.q.vname||'')+'</td><td>'+esc(h.q.title||'')+'</td><td class="r" title="'+_poA((o.items||[]).join('\n'))+'">'+(o.n||0)+'</td><td class="r">'+_dsFmt(o.sum||0)+'</td><td class="c">'+esc(o.branch||'')+'</td><td class="c">'+esc(o.by||'')+'</td></tr>'; }).join('')
+        +hist.slice(0,20).map(function(h){ var o=h.o; return '<tr><td class="c">'+esc(_poYmd(o.at))+'</td><td style="font-weight:700;color:#c2410c">'+esc(o.no||'')+'</td><td>'+esc(h.q.vname||'')+'</td><td>'+esc(h.q.title||'')+'</td><td class="r" title="'+_poA((o.items||[]).join('\n'))+'">'+(o.n||0)+'</td><td class="r">'+_dsFmt(o.sum||0)+'</td><td class="c">'+esc(o.branch||'')+'</td><td class="c">'+esc(o.by||'')+'</td></tr>'; }).join('')
         +'</tbody></table></div>'):'<div class="po-none">아직 없습니다.</div>')+'</div>';
     var keep=document.activeElement&&document.activeElement.id==='poVendor'?document.activeElement.selectionStart:null;
     pg.innerHTML='<div class="po-wrap">'+top+sec1+sec2+sec3+sec4+'</div>';
