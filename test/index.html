@@ -13155,6 +13155,8 @@ function reloadState() {
       var _hasBuy=(c.buy!=null&&c.buy!=='');   // r316 경고: DC율 40% 초과 · 마진율 5% 이하
       var _wDc=(function(){ if(!_hasBuy) return false; var d=_qDcOf(c.e,c.buy); return d!=null && !isNaN(d) && Math.round(d*1000)>400; })();
       var _wMg=(function(){ if(!_hasBuy||!hasSell) return false; var m=_qMarginOf(c.buy,c.sell); return m!=null && !isNaN(m) && Math.round(m*1000)<=50; })();
+      var _wDcSm=_wDc && c.small!=null && c.small!=='';   // r318: 소물류는 DC 가 높은 게 보통 — 숫자만 굵게
+      if(_wDcSm) _wDc=false;
       if(_wDc) _wN.dc++; if(_wMg) _wN.mg++;
       var _wSt=';background:#fde047;color:#b91c1c;font-weight:800';
       var cE=_m?('<input class="qc-in" value="'+(c.e!=null?_qFmt(c.e):'')+'" inputmode="numeric" oninput="_qNumInput(this)" onchange="qCartField('+i+',\'e\',this.value)" onkeydown="qCartGridKey(event,this)" style="'+_iR+'">'):_qFmt(c.e);
@@ -13166,6 +13168,7 @@ function reloadState() {
         ? ('<input class="qc-in" value="'+(c.buy!=null?_qFmt(c.buy):'')+'" readonly tabindex="-1" onkeydown="qCartGridKey(event,this)" title="'+(_pbSm?'소물가 기준':'확판가 기준')+'" style="'+_iR+';background:'+(_pbSm?'#f0fdfa;color:#0f766e':'#f6f7f9')+'">')
         : ('<input class="qc-in" value="'+(c.buy!=null?_qFmt(c.buy):'')+'" inputmode="numeric" oninput="_qNumInput(this)" onchange="qCartField('+i+',\'buy\',this.value)" onkeydown="qCartGridKey(event,this)" style="'+_iR+'">');
       if(_wDc) cDc=cDc.replace('<input ','<input title="DC율 40% 초과 — 확인 필요" ').slice(0,-2)+_wSt+'">';   // r316
+      if(_wDcSm) cDc=cDc.slice(0,-2)+';font-weight:800">';   // r318
       if(_wDc) cSpec=cSpec.replace('style="'+_iC+'"','style="'+_iC+';color:#b91c1c;font-weight:800"');
       var cSmall='<input class="qc-in" value="'+(c.small!=null?_qFmt(c.small):'')+'" readonly tabindex="-1" onkeydown="qCartGridKey(event,this)" style="'+_iR+';background:#f6f7f9">';
       var cMg=_m?('<input class="qc-in" value="'+(c.disc?'':(hasSell?_lmPct(_qMarginOf(c.buy,c.sell)):''))+'" onchange="qCartField('+i+',\'margin\',this.value)" onkeydown="qCartGridKey(event,this)" style="'+_iR+';color:#0d9488">'):(c.disc?'-':(hasSell?_qPct(_qMarginOf(c.buy,c.sell)):'-'));
