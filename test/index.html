@@ -9735,6 +9735,7 @@ function reloadState() {
     '#pageOrder table.po-tbl tr.po-cur td{ background:#eaf1fb; }',
     '#pageOrder table.po-tbl tr.po-off td{ color:#9ca3af; } #pageOrder table.po-tbl tr.po-off td *{ opacity:.85; }',
     '#pageOrder table.po-tbl td.r{ text-align:right; white-space:nowrap; } #pageOrder table.po-tbl td.c{ text-align:center; }',
+    '#pageOrder .po-scroll table.po-tbl td{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',   // r321
     '#pageOrder table.po-tbl td.po-emp{ padding:22px; text-align:center; color:#9ca3af; font-size:12.5px; }',
     '#pageOrder table.po-tbl td.po-inc{ padding:0; }',
     '#pageOrder .po-in{ width:100%; box-sizing:border-box; padding:7px 8px; margin:0; border:none; background:transparent; outline:none; font-size:13px; font-family:inherit; color:#1a1a1a; border-radius:0; }',
@@ -9780,7 +9781,7 @@ function reloadState() {
       +((d.lines.length||_isAdmin())?'<span class="po-div"></span>':'')
       +(d.lines.length?'<button class="btn po-tbtn" onclick="poReset()">새 발주</button>':'')+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button>':'')+'</div>';
     var sec1='<div class="po-sec"><div class="po-sh">① 업체 · 견적 선택</div>'
-      +'<div class="po-tw po-scroll"><table class="po-tbl"><thead><tr><th style="width:96px">날짜</th><th>견적번호</th><th>업체</th><th style="width:60px">품목</th><th style="width:120px">공급가</th><th style="width:80px">작성</th><th style="width:100px">대성 발주</th><th style="width:120px"></th></tr></thead><tbody>'
+      +'<div class="po-tw po-scroll"><table class="po-tbl" style="table-layout:fixed"><thead><tr><th style="width:10%">날짜</th><th style="width:19%">견적번호</th><th style="width:17%">업체</th><th style="width:6%">품목</th><th style="width:13%">공급가</th><th style="width:10%">작성</th><th style="width:12%">대성 발주</th><th style="width:13%">불러오기</th></tr></thead><tbody>'
       +(qrows||'<tr><td colspan="8" class="po-emp">'+(ql?'이 업체의 저장된 견적이 없습니다.':'저장된 견적이 없습니다.')+'</td></tr>')+'</tbody></table></div></div>';
     // ② 발주 품목
     var dsRate=_poDsRate(), thr=_poThr();
