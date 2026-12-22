@@ -135,11 +135,27 @@ async def _last_visible_anywhere(page, selectors, timeout=8000):
 
 
 async def login(page):
-    await page.goto(LOGIN_URL, wait_until="domcontentloaded")
-
-    id_field = await _find_first(page, ID_FIELD_CANDIDATES)
-    pw_field = await _find_first(page, PW_FIELD_CANDIDATES)
+    # 2026-12-15·12-22: 로그인 화면이 가끔 입력칸 없이 뜨고(사이트 쪽 일시 문제), 같은 날 다시
+    # 돌리면 정상이었다. 그래서 입력칸이 안 보이면 최대 3번까지 잠깐 쉬었다가 다시 연다.
+    id_field = pw_field = None
+    for attempt in range(1, 4):
+        try:
+            await page.goto(LOGIN_URL, wait_until="domcontentloaded")
+            try:
+                await page.wait_for_load_state("networkidle", timeout=10000)
+            except Exception:
+                pass
+        except Exception as e:
+            print(f"[경고] 머니온 로그인 화면 열기 {attempt}회차 실패: {e}")
+        id_field = await _find_first(page, ID_FIELD_CANDIDATES, timeout=6000)
+        pw_field = await _find_first(page, PW_FIELD_CANDIDATES, timeout=6000)
+        if id_field and pw_field:
+            break
+        if attempt < 3:
+            print(f"[경고] 머니온 로그인 입력칸이 안 보입니다 ({attempt}회차) - 20초 후 다시 엽니다.")
+            await page.wait_for_timeout(20000)
     if not id_field or not pw_field:
+        await _save_debug(page)
         raise RuntimeError(
             "로그인 입력칸을 찾지 못했습니다. 사이트 마크업이 바뀌었을 수 있습니다 - "
             "ID_FIELD_CANDIDATES/PW_FIELD_CANDIDATES를 실제 화면에 맞게 갱신하세요."
