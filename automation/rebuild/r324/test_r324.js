@@ -33,6 +33,11 @@ const FILE=process.argv[2];
  ledger[1].e=2222; ledger.push({spec:'DDD-4',name:'남이추가',e:4000});
  await pg.locator('#qlmTable tbody tr[data-i="0"] input.qlm-in').nth(1).click(); await pg.keyboard.type('Y');
  await closeSave(); ok(/Y$/.test(L('AAA-1').name) && L('BBB-2').e===2222 && !!L('DDD-4'), '원장 관리 저장이 남의 변경을 되돌리지 않음');
+ // 2b) 같은 줄의 다른 칸: 다른 사람이 AAA 비고를 고친 뒤 내가 AAA 판매가를 고쳐 저장 → 둘 다 유지
+ ledger=base(); await openLm();
+ ledger[0].memo='남의비고';
+ await T(`(function(){ var i=_lmRows.findIndex(function(r){return r.spec==='AAA-1';}); _lmRows[i].sell=999; _lmSave(); })()`);
+ await closeSave(); ok(L('AAA-1').sell===999 && L('AAA-1').memo==='남의비고', '같은 줄 다른 칸 변경도 유지 (칸 단위 합치기)');
  // 3) 원장 관리: 줄 추가 · 선택 삭제
  ledger=base(); await openLm(); await T(`qLedgerAddRow()`); await pg.waitForTimeout(200);
  await pg.keyboard.type('NEW-9'); await pg.keyboard.press('Tab'); await pg.keyboard.type('새품목'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(200);
