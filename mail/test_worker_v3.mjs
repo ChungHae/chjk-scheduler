@@ -43,4 +43,11 @@ saved=null; [st,j]=await call('/order',{deli:{},deliDate:'2026-11-13',items:[{co
 [st,j]=await call('/order',{deli:{},deliDate:'2026-11-13',items:[{code:'SMC000216197',qty:1}],remk:''}); ok(j.ok&&saved.deliType==='충해전기'&&saved.deliCmpy==='구로정기배송','배송지 비우면 대성 기본값');
 [st,j]=await call('/ping',null,'k1',{id:'',pw:''}); ok(st===400&&/아이디/.test(j.error),'아이디 없으면 안내'); loginOk=false; [st,j]=await call('/ping'); ok(st===502&&/로그인 실패/.test(j.error),'로그인 실패 안내');
 ok(log.filter(x=>x.p==='/a09/w/login/process').length>=5,'요청마다 새로 로그인'); { const r=await W.fetch(new Request('https://w.test/ping'),{MAIL_KEY:'k1',SMTP_USER:'chjk@chjk.co.kr'}); const jj=await r.json(); ok(jj.ok&&jj.user==='ch***@chjk.co.kr','기존 메일 /ping 그대로'); } loginOk=true; { const r=await W.fetch(new Request('https://w.test/wmis/ping',{method:'POST',headers:{'X-Mail-Key':'k1'},body:JSON.stringify({cred:{id:'x',pw:'y'}})}),{MAIL_KEY:'k1',WMIS_ID:'S0757',WMIS_PW:'pw'}); const jj=await r.json(); ok(jj.ok,'Worker 변수 WMIS_ID/PW 가 있으면 그것 우선'); }
+// v4: 임시품번
+saved=null; [st,j]=await call('/order',{deli:{},deliDate:'2026-12-22',items:[{code:'SMC000216197',qty:1},{code:'',tmp:true,pn:'CDQ2B32-20DZ',qty:2},{code:'',tmp:true,pn:'ZZ-9',qty:1}],remk:''});
+ok(j.ok&&j.ver===4&&j.tmp===2&&saved.grid.length===3,'v4: 코드 없는 줄 2개가 임시품번 줄로 같이 저장 '+JSON.stringify([j.ok,j.tmp,saved&&saved.grid.length]));
+{ const t=saved.grid[1]; ok(t.ITEM_CD==='임시1'&&t.ITEM_NAME==='CDQ2B32-20DZ'&&t.ORDR_QTY==='2'&&t.UNIT_PRICE==='0'&&t.SUM_PRICE==='0'&&saved.grid[2].ITEM_CD==='임시2','v4: 임시 줄 = 화면 [신규상품추가] 줄(임시N·품명=품번·금액 0)'); }
+saved=null; [st,j]=await call('/order',{deli:{},deliDate:'2026-12-22',items:[{code:'',tmp:true,pn:'ONLY-1',qty:3}]}); ok(j.ok&&saved&&saved.grid.length===1&&saved.grid[0].ITEM_CD==='임시1','v4: 임시 줄만으로도 발주');
+saved=null; [st,j]=await call('/order',{deli:{},deliDate:'2026-12-22',items:[{code:'',pn:'NOFLAG',qty:1}]}); ok(!j.ok&&!saved,'v4: tmp 표시 없는 빈 코드는 그대로 거부');
+[st,j]=await call('/lookup',{items:[{pn:'SY5120-5LZD-01',qty:1}]}); ok(j.ver===4,'v4: 조회 응답에 ver 4');
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail?1:0);

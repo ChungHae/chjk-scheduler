@@ -1,4 +1,4 @@
-// 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v3 (2026-11-13: /wmis/* 추가)
+// 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -276,7 +276,7 @@ async function doLookup(s, body) {
     else out.push({ pn, found: false, cands: rows.slice(0, 5).map(conv) });
   }
   const deliv = await getDeliv(s).catch(() => null);
-  return { ok: true, items: out, deliv };
+  return { ok: true, ver: 4, items: out, deliv };   // v4: 임시품번 발주 지원 표시
 }
 async function getDeliv(s) {
   return getJson(s, '/a09/w/agt/saleOrdE/getCustDeliveryInfo', { custId: s.sess.userId });
@@ -286,10 +286,10 @@ function todayKst() { const d = new Date(Date.now() + 9 * 3600000); return d.toI
 // 발주 저장 — WMIS 주문등록 화면의 addMain(신규) → popRefGoodsCallback(상품 추가) → calcAmount(금액 계산) → saveMain(저장) 과 같은 값을 만든다.
 async function doOrder(s, body) {
   const cust = s.sess.userId;
-  const items = (Array.isArray(body.items) ? body.items : []).filter(x => x && x.code && Number(x.qty) > 0);
+  const items = (Array.isArray(body.items) ? body.items : []).filter(x => x && (x.code || (x.tmp && String(x.pn || '').trim())) && Number(x.qty) > 0);   // v4: 코드 없는 줄 = 임시품번(tmp)
   if (!items.length) throw new Error('발주할 품목이 없습니다');
   if (items.length > 60) throw new Error('한 번에 60품목까지만 발주할 수 있습니다');
-  const seen = {}; for (const x of items) { if (seen[x.code]) throw new Error('같은 상품코드가 두 번 있습니다: ' + x.code); seen[x.code] = 1; }
+  const seen = {}; for (const x of items) { if (!x.code) continue; if (seen[x.code]) throw new Error('같은 상품코드가 두 번 있습니다: ' + x.code); seen[x.code] = 1; }
   const deliDate = ymd(body.deliDate); if (deliDate.length !== 8) throw new Error('납품요청일이 이상합니다');
   const def = await getDeliv(s).catch(() => ({}));
   const d = body.deli || {};
@@ -297,9 +297,16 @@ async function doOrder(s, body) {
   const store = (await storeR.text()).trim();
   let cred = {};
   try { const c = await getJson(s, '/a09/w/agt/saleOrdE/WSP_QR_WCA01MP_7', { custId: cust }); if (Array.isArray(c) && c.length === 1) cred = c[0]; } catch (e) {}
-  const grid = []; let sumAmt = 0;
+  const grid = []; let sumAmt = 0, tmpN = 0;
   for (const x of items) {
     const qty = Math.floor(Number(x.qty));
+    if (!x.code) {   // v4: 화면 [신규상품추가] 줄과 같은 모양 — ITEM_CD '임시N', 품명에 품번, 금액 0 (calcAmount 가 임시 줄에 넣는 값)
+      tmpN++;
+      grid.push({ check: 'false', ITEM_CD: '임시' + tmpN, ITEM_NAME: String(x.pn).trim().slice(0, 100), ORDR_QTY: String(qty), LIMIT_QTY: '',
+        CUST_TYPE_UNIT_PRICE: '0', STD_PRICE: '0', CONT_PRICE: '0', UNIT_PRICE: '0', SALE_PRICE: '0', VAT_AMT: '0', STOCK: '', BEFR_OUT_QTY: '0',
+        AVAIL_QTY: '0', EXPT_UNIT_PRICE: '0', SALE_RATE: '0', SUM_PRICE: '0', CUST_RQST_NO: '', CUST_RQST_YN: '' });
+      continue;
+    }
     const r5 = await getJson(s, '/a09/w/agt/saleOrdE/WSP_QR_WZA01MP_5', { p_CUST_ID: cust, p_ITEM_CD: x.code, p_STORE_CD: store });
     const b = Array.isArray(r5) ? r5[0] : null;
     if (!b || !b.ITEM_NAME) throw new Error('대성에서 상품을 찾지 못했습니다: ' + (x.pn || x.code));
@@ -332,10 +339,10 @@ async function doOrder(s, body) {
     orderDate: todayKst(), deliDate,
     grid,
   };
-  if (body.dryRun) return { ok: true, dryRun: true, payload: form, overLimit: over > 0 };
+  if (body.dryRun) return { ok: true, ver: 4, tmp: tmpN, dryRun: true, payload: form, overLimit: over > 0 };
   const res = await postJson(s, '/a09/w/agt/saleOrdE/saveCustOrderInfo', form);
   const ec = res && res.errChk;
-  if (ec === 'OK') return { ok: true, orderNo: res.CUST_ORDER_NO || '', seq: res.CUST_ORDER_NO_SEQ || '', sum: sumAmt, overLimit: over > 0 };
+  if (ec === 'OK') return { ok: true, ver: 4, tmp: tmpN, orderNo: res.CUST_ORDER_NO || '', seq: res.CUST_ORDER_NO_SEQ || '', sum: sumAmt, overLimit: over > 0 };
   if (ec === 'EMPTY') throw new Error('대성: 등록된 영업담당자가 없습니다 — 대성 영업담당자에게 문의');
   throw new Error('대성 저장 응답: ' + (ec || JSON.stringify(res).slice(0, 200)));
 }
