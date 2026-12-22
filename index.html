@@ -9431,14 +9431,14 @@ function reloadState() {
       +(qrows||'<tr><td colspan="8" class="po-emp">'+(ql?'이 업체의 저장된 견적이 없습니다.':'저장된 견적이 없습니다.')+'</td></tr>')+'</tbody></table></div></div>';
     // ② 발주 품목
     var dsRate=_poDsRate(), thr=_poThr();
-    var sum=0, sumDs=0, cnt=0; d.lines.forEach(function(l){ if(l.on&&l.st==='ok'){ cnt++; sum+=(Number(l.price)||0)*l.qty; sumDs+=(_poDsPrice(l)||0)*l.qty; } });
+    var sum=0, sumDs=0, cnt=0, cntNo=0; d.lines.forEach(function(l){ if(l.on&&l.st==='none'&&d.tmpOk) cntNo++; if(l.on&&l.st==='ok'){ cnt++; sum+=(Number(l.price)||0)*l.qty; sumDs+=(_poDsPrice(l)||0)*l.qty; } });
     var rows=d.lines.map(function(l,k){
-      var st=l.st==='ok'?'<span style="color:#15803d">✔ '+esc(l.code||'')+'</span>'+(l.pnUsed?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':''):l.st==='none'?'<span style="color:#dc2626">대성에 없음</span>'+((l.cands&&l.cands.length)?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.slice(0,3).map(function(c){ return '<a href="javascript:;" onclick="dsPickCand('+k+',\''+_poA(c.code)+'\')" style="color:#1B3A6B">'+esc(c.pn||c.code)+'</a>'; }).join(', ')+'</div>':''):l.st==='err'?'<span style="color:#9ca3af">대성 미확인</span>':'<span style="color:#9ca3af">확인 중…</span>';
+      var st=l.st==='ok'?'<span style="color:#15803d">✔ '+esc(l.code||'')+'</span>'+(l.pnUsed?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':''):l.st==='none'?'<span style="color:#dc2626">대성에 없음</span>'+((l.on&&_ds.tmpOk)?'<div style="font-size:10.5px;color:#b45309;font-weight:700">임시품번으로 발주</div>':'')+((l.cands&&l.cands.length)?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.slice(0,3).map(function(c){ return '<a href="javascript:;" onclick="dsPickCand('+k+',\''+_poA(c.code)+'\')" style="color:#1B3A6B">'+esc(c.pn||c.code)+'</a>'; }).join(', ')+'</div>':''):l.st==='err'?'<span style="color:#9ca3af">대성 미확인</span>':'<span style="color:#9ca3af">확인 중…</span>';
       var dc=_poDc(l), dsP=_poDsPrice(l), hi=(dc!=null&&dc>=thr);
       var dcTxt=dc==null?'<span style="color:#cbd5e1">-</span>':'<span class="po-chip" style="'+(hi?'background:#dcfce7;color:#15803d':'background:#f1f5f9;color:#64748b')+'">'+dc+'%</span>';
       var gain=(dsP!=null&&l.buy>0)?(l.buy-dsP):null;
       return '<tr'+(l.on?'':' class="po-off"')+'>'
-        +'<td class="c"><input type="checkbox" '+(l.on?'checked':'')+(l.st==='ok'?'':' disabled')+' onchange="dsToggle('+k+',this.checked)"></td>'
+        +'<td class="c"><input type="checkbox" '+(l.on?'checked':'')+((l.st==='ok'||(l.st==='none'&&_ds.tmpOk))?'':' disabled')+' onchange="dsToggle('+k+',this.checked)"></td>'
         +'<td style="font-weight:700;color:#14305c">'+esc(l.pn)+(l.alt?' <span style="font-size:10.5px;font-weight:400;color:#7c3aed">변경 제안</span>':'')+(l.small?' <span style="font-size:10.5px;font-weight:400;color:#b45309">소물</span>':'')+'</td>'
         +'<td class="po-inc"><input type="number" class="po-in" min="1" value="'+l.qty+'" onchange="dsQty('+k+',this.value)" style="text-align:right"></td>'
         +'<td class="r">'+_dsFmt(l.e)+'</td>'
@@ -9471,8 +9471,8 @@ function reloadState() {
       +'<tr><th>기타요청사항</th><td colspan="3">'+FI('dsRemk',d.remk,'_ds.remk=this.value')+'</td></tr>'
       +'</tbody></table></div>'
       +'<div id="dsMsg" class="po-msg">'+(d.msg||'')+'</div>'
-      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+cnt+'</b>품목 · 대성가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
-      +'<span><button class="btn" onclick="_dsLookup()" '+(d.busy?'disabled':'')+'>대성 다시 확인</button> <button class="btn po-go" id="dsGo" onclick="dsSubmit()" '+((d.busy||!cnt||d.done)?'disabled':'')+'>'+(d.done?'발주 완료':'대성에 발주')+'</button></span></div>'
+      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+(cnt+cntNo)+'</b>품목'+(cntNo?' <span style="color:#b45309">(임시품번 '+cntNo+' 포함 · 합계 제외)</span>':'')+' · 대성가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
+      +'<span><button class="btn" onclick="_dsLookup()" '+(d.busy?'disabled':'')+'>대성 다시 확인</button> <button class="btn po-go" id="dsGo" onclick="dsSubmit()" '+((d.busy||!(cnt||cntNo)||d.done)?'disabled':'')+'>'+(d.done?'발주 완료':'대성에 발주')+'</button></span></div>'
       +'</div>');
     // ④ 최근 대성 발주
     var hist=[]; _poQuotes().forEach(function(x){ (x.dsOrders||[]).forEach(function(o){ hist.push({o:o, q:x}); }); });
@@ -9508,12 +9508,13 @@ function reloadState() {
     if(!_ds||!_ds.lines.length) return; _ds.busy=true; _ds.msg='대성에서 품번 확인 중…'; renderOrderPage();
     try{
       var j=await _dsCall('/lookup', {items:_ds.lines.map(function(l){ return {pn:l.pn, qty:l.qty}; })});
+      _ds.tmpOk=Number(j.ver||0)>=4;   // r323: 서버 v4 = 임시품번 발주 가능
       (j.items||[]).forEach(function(it, k){ var l=_ds.lines[k]; if(!l) return;
         if(it.found){ l.st='ok'; l.code=it.code; l.name=it.name||''; l.price=it.price; l.stock=it.stock||null; l.cands=null; l.pnUsed=''; }
-        else { l.st='none'; l.on=false; l.cands=it.cands||[]; } });
+        else { l.st='none'; l.on=!!_ds.tmpOk; l.code=''; l.cands=it.cands||[]; } });   // r323: 임시품번으로 기본 포함
       if(j.deliv&&j.deliv.deliPlace){ _ds.def=j.deliv; if(_ds.deli.branch==='서울'&&!_ds.deliEdited) _ds.deli=_dsDeliOf('서울', j.deliv); }
       var nf=_ds.lines.filter(function(l){ return l.st==='none'; }).length;
-      _ds.msg=nf?('<span style="color:#b45309">대성에서 못 찾은 품번 '+nf+'개는 빼고 발주합니다. (비슷한 품번을 누르면 포함)</span>'):'<span style="color:#15803d">모든 품번을 대성에서 찾았습니다.</span>';
+      _ds.msg=nf?(_ds.tmpOk?('<span style="color:#b45309">대성 코드가 없는 품번 '+nf+'개는 <b>임시품번</b>(신규상품)으로 같이 발주합니다. 단가는 대성에서 정합니다. (비슷한 품번을 누르면 대성 코드로 · 체크를 끄면 뺌)</span>'):('<span style="color:#dc2626">대성 코드가 없는 품번 '+nf+'개 — 임시품번 발주는 서버 갱신(v4) 뒤에 됩니다. 지금은 빼고 발주합니다.</span>')):'<span style="color:#15803d">모든 품번을 대성에서 찾았습니다.</span>';
     }catch(e){ var em=String(e&&e.message||e); _ds.msg='<span style="color:#dc2626">대성 확인 실패: '+esc(em)+'</span>'+(/설정|아이디|로그인/.test(em)?' <span style="color:#6b7280">— 관리자가 [대성 설정]에 대성 아이디·비밀번호를 넣은 뒤 [대성 다시 확인]. 견적의 E가·구매가·판매가는 그대로 볼 수 있습니다.</span>':''); _ds.lines.forEach(function(l){ if(l.st==='wait') l.st='err'; }); }
     _ds.busy=false; renderOrderPage();
   }
@@ -9526,16 +9527,18 @@ function reloadState() {
   window.dsSubmit=async function(){
     if(!_ds||_ds.busy||_ds.done) return; var d=_ds;
     var items=d.lines.filter(function(l){ return l.on&&l.st==='ok'; }).map(function(l){ return {code:l.code, qty:l.qty, pn:l.pnUsed||l.pn}; });
-    if(!items.length) return;
+    var noc=d.tmpOk?d.lines.filter(function(l){ return l.on&&l.st==='none'; }).map(function(l){ return {code:'', tmp:true, qty:l.qty, pn:l.pn}; }):[];   // r323 임시품번 줄
+    if(!items.length && !noc.length) return;
     var codes={}; for(var i=0;i<items.length;i++){ if(codes[items[i].code]){ d.msg='<span style="color:#dc2626">같은 대성 코드가 두 줄 있습니다 ('+esc(items[i].pn)+'). 한 줄로 합쳐 주세요.</span>'; renderOrderPage(); return; } codes[items[i].code]=1; }
     if(!d.deli.addr||!d.deli.tel){ d.msg='<span style="color:#dc2626">도착지와 전화번호를 넣어 주세요.</span>'; renderOrderPage(); return; }
     var sum=0; d.lines.forEach(function(l){ if(l.on&&l.st==='ok') sum+=(Number(l.price)||0)*l.qty; });
-    if(!confirm('대성산업에 발주합니다. 저장하면 바로 대성에 접수됩니다.\n\n'+items.length+'품목 · 대리점가 합계 '+_dsFmt(sum)+'원 (부가세 별도) · 대성가 '+_dsFmt(d.lines.reduce(function(a,l){ return a+((l.on&&l.st==='ok')?(_poDsPrice(l)||0)*l.qty:0); },0))+'원\n납품처: '+d.deli.type+' / '+d.deli.cmpy+'\n도착지: '+d.deli.addr+'\n납품요청일: '+d.deliDate+'\n\n발주할까요?')) return;
+    if(!confirm('대성산업에 발주합니다. 저장하면 바로 대성에 접수됩니다.\n\n'+items.length+'품목'+(noc.length?(' + 임시품번 '+noc.length+'품목('+noc.map(function(x){ return x.pn+'×'+x.qty; }).join(', ')+')'):'')+' · 대리점가 합계 '+_dsFmt(sum)+'원 (부가세 별도) · 대성가 '+_dsFmt(d.lines.reduce(function(a,l){ return a+((l.on&&l.st==='ok')?(_poDsPrice(l)||0)*l.qty:0); },0))+'원\n납품처: '+d.deli.type+' / '+d.deli.cmpy+'\n도착지: '+d.deli.addr+'\n납품요청일: '+d.deliDate+'\n\n발주할까요?')) return;
     d.busy=true; d.msg='대성에 저장 중…'; renderOrderPage();
     try{
-      var j=await _dsCall('/order', {deli:{type:d.deli.type, cmpy:d.deli.cmpy, addr:d.deli.addr, tel:d.deli.tel}, deliDate:d.deliDate, remk:d.remk, items:items});
-      _dsLog(d.qid, j.orderNo||'', items, sum, d.deli.branch);
-      d.done=true; d.msg='<span style="color:#15803d;font-weight:700">대성에 발주했습니다'+(j.orderNo?' — 주문번호 '+esc(j.orderNo):'')+'.</span> <span style="color:#6b7280">대성 사이트 주문현황에서 확인할 수 있습니다.</span>';
+      var j=await _dsCall('/order', {deli:{type:d.deli.type, cmpy:d.deli.cmpy, addr:d.deli.addr, tel:d.deli.tel}, deliDate:d.deliDate, remk:d.remk, items:items.concat(noc)});
+      var _tmpBad=(noc.length && Number(j.tmp||0)!==noc.length);   // r323: 옛 서버면 임시 줄이 빠진다
+      _dsLog(d.qid, j.orderNo||'', items.concat(noc.map(function(x){ return {code:'', qty:x.qty, pn:x.pn+'(임시)'}; })), sum, d.deli.branch);
+      d.done=true; d.msg='<span style="color:#15803d;font-weight:700">대성에 발주했습니다'+(j.orderNo?' — 주문번호 '+esc(j.orderNo):'')+'.</span> <span style="color:#6b7280">대성 사이트 주문현황에서 확인할 수 있습니다.</span>'+(_tmpBad?'<div style="color:#dc2626;font-weight:700">⚠ 임시품번 줄이 대성 주문에 들어가지 않았습니다 — 대성 주문현황에서 확인하고, 서버를 v4 로 갱신해 주세요.</div>':'');
       try{ _mtToast('대성 발주 완료'+(j.orderNo?' · '+j.orderNo:'')); }catch(_e2){}
     }catch(e){ d.msg='<span style="color:#dc2626">발주 실패: '+esc(e.message||String(e))+'</span>'; }
     d.busy=false; renderOrderPage();
