@@ -6499,6 +6499,30 @@ function reloadState() {
   function _applyPriceSyncToRows(rows){ if(!_priceSyncMap||!Array.isArray(rows)) return; rows.forEach(function(r){ if(!r||r.spec==null) return; var v=_priceSyncMap[_pKey(r.spec)]; if(v==null){ return; } if(typeof v==='object'){ r.e=v.e; r.buy=v.buy; r.small=v.small; r.pl=true; if('dc' in r) delete r.dc; } else { r.e=v; if('dc' in r) delete r.dc; if(r.pl){ delete r.pl; delete r.small; } } }); }
   async function _qBlobPut(id, rows){ if(_isViewer()) return; if(!_fbDbUrl) throw new Error('동기화 연결 필요'); await _fbPutOk(`${_fbDbUrl}/${_FB_PATH}_quote/${id}.json`, rows, '원장'); try{ _qBlobCache[id] = JSON.parse(JSON.stringify(rows)); }catch(e){ delete _qBlobCache[id]; } try{ _qInvalidateAllIdx(); }catch(e){} }
   async function _qBlobGet(id){ if(!_fbDbUrl) return null; if(id in _qBlobCache){ try{ return JSON.parse(JSON.stringify(_qBlobCache[id])); }catch(e){} } try{ const r=await _fbFetch(`${_fbDbUrl}/${_FB_PATH}_quote/${id}.json`); if(!r.ok) return null; const d=await r.json(); if(d!=null){ try{ _qBlobCache[id]=JSON.parse(JSON.stringify(d)); }catch(e){} } return d; }catch(e){ return null; } }
+  // ─── r324: 원장 저장 = 서버 최신본 + 내가 바꾼 줄만 ───
+  var _qBase={};   // 견적 화면 _qRows 의 기준(불러온 시점) — _rid → 줄
+  async function _qBlobGetFresh(id){ if(!_fbDbUrl) throw new Error('동기화 연결 필요'); var r=await _fbFetch(`${_fbDbUrl}/${_FB_PATH}_quote/${id}.json`); if(!r||!r.ok) throw new Error('원장 최신본 읽기 실패 (HTTP '+(r?r.status:'네트워크')+')'); var d=await r.json(); var a=(d==null)?[]:(Array.isArray(d)?d:(typeof d==='object'?Object.keys(d).map(function(k){ return d[k]; }):[])); a=a.filter(function(x){ return x!=null; }); try{ _qBlobCache[id]=JSON.parse(JSON.stringify(a)); }catch(e){} return a; }
+  function _qRowSig(r){ var o={}; Object.keys(r||{}).sort().forEach(function(k){ if(k!=='_rid') o[k]=r[k]; }); return JSON.stringify(o); }
+  function _qBaseOf(rows){ var m={}; (rows||[]).forEach(function(r){ if(r){ if(!r._rid) r._rid='q'+(_qRidSeq++); m[r._rid]=JSON.parse(JSON.stringify(r)); } }); return m; }
+  async function _qLedgerSaveMerged(vid, base, cur){
+    if(_isViewer()) return (cur||[]).map(function(r){ var o=Object.assign({},r); delete o._rid; return o; });
+    var fresh=await _qBlobGetFresh(vid);
+    var del={}, mod=[], add=[], seen={};
+    (cur||[]).forEach(function(c){ if(!c) return; var b=(c._rid&&base)?base[c._rid]:null; if(c._rid) seen[c._rid]=1; if(!b){ add.push(c); return; } if(_qRowSig(b)!==_qRowSig(c)) mod.push({k:_qNorm(b.spec), r:c}); });
+    Object.keys(base||{}).forEach(function(rid){ if(!seen[rid]){ var k=_qNorm(base[rid]&&base[rid].spec); if(k) del[k]=1; } });
+    var out=fresh.filter(function(r){ return !(r && del[_qNorm(r.spec)]); });
+    function cl(r){ var o=Object.assign({},r); delete o._rid; return o; }
+    function idx(k){ for(var i=0;i<out.length;i++){ if(out[i] && _qNorm(out[i].spec)===k) return i; } return -1; }
+    function put(k, r){ var i=idx(k); if(i>=0) out[i]=cl(r); else out.push(cl(r)); }
+    mod.forEach(function(m){ var nk=_qNorm(m.r.spec); if(m.k!==nk){ var i=idx(m.k); if(i>=0) out.splice(i,1); } if(nk) put(nk, m.r); });
+    add.forEach(function(c){ var k=_qNorm(c.spec); if(k) put(k, c); });
+    out=out.filter(function(r){ return r && String(r.spec||'').trim()!==''; });
+    var pos={}; (cur||[]).forEach(function(c,i){ var k=c&&_qNorm(c.spec); if(k && !(k in pos)) pos[k]=i; });   // 내 화면 순서를 지키고, 남이 새로 넣은 줄은 뒤에
+    out=out.map(function(r,i){ return {r:r,i:i}; }).sort(function(a,b){ var pa=pos[_qNorm(a.r.spec)], pb=pos[_qNorm(b.r.spec)]; if(pa!=null&&pb!=null) return pa-pb; if(pa!=null) return -1; if(pb!=null) return 1; return a.i-b.i; }).map(function(x){ return x.r; });
+    await _qBlobPut(vid, out);
+    return JSON.parse(JSON.stringify(out));
+  }
+  function _qAdoptRows(vid, out){ if(_qCurId!==vid) return; _qRows=JSON.parse(JSON.stringify(out||[])); try{ _applyPriceSyncToRows(_qRows); }catch(e){} _qBase=_qBaseOf(_qRows); }
   async function _qBlobDel(id){ if(_isViewer()) return; delete _qBlobCache[id]; if(!_fbDbUrl) return; try{ await _fbFetch(`${_fbDbUrl}/${_FB_PATH}_quote/${id}.json`, {method:'DELETE'}); }catch(e){} }
   function _qFmt(n){ return (n==null||n==='')?'-':Math.round(Number(n)).toLocaleString(); }
   function _qPct(v){ return (v==null||isNaN(v))?'-':(v*100).toFixed(1)+'%'; }
@@ -6807,7 +6831,7 @@ function reloadState() {
         delete clientInfo[_vk]; delete clientInfo[v.name]; _ciVer++;
         save('sched_client_info', clientInfo);
       }
-      if(_qCurId===id){ _qCurId=''; _qRows=[]; var inp=document.getElementById('qVendorSearch'); if(inp) inp.value=''; }
+      if(_qCurId===id){ _qCurId=''; _qRows=[]; _qBase={}; var inp=document.getElementById('qVendorSearch'); if(inp) inp.value=''; }
       saveAll(); if(typeof doFbSave==='function') doFbSave(); renderEstimatePage();
       if(_vMulti) showInfoModal('거래처 삭제', '견적 원장은 삭제했습니다.\n다만 "'+esc(v.name)+'" 은(는) 지점별로 '+_vRows.length+'곳 등록되어 있어\n업체 목록에서는 지우지 않았습니다. 필요하면 일정 > 업체에서 해당 지점을 지워 주세요.');
     }, '삭제', '#dc2626');
@@ -7117,7 +7141,7 @@ function reloadState() {
       _qCart=[]; _qQuoteNo=null; _qLoadedId=null; _qNego=null; _qMemo=''; _qNote=''; _qCols=[]; _qQuoteYmd=''; _qCartSave(); _qSyncNoteInput();
       _qMgr=''; var _mgc=document.getElementById('qManager'); if(_mgc) _mgc.value='';
     }
-    _qCurId=id; _qRows=[];
+    _qCurId=id; _qRows=[]; _qBase={};
     var v=quoteVendors.find(x=>x.id===id);
     var inp=document.getElementById('qVendorSearch'); if(inp&&v) inp.value=v.name;
     // 거래처를 고르면 날짜(기본 오늘)로 견적번호를 바로 확정한다
@@ -7129,6 +7153,7 @@ function reloadState() {
     var res=document.getElementById('qResults'); res.innerHTML='<div style="text-align:center;padding:40px;color:#888;font-size:13px">불러오는 중…</div>';
     var rows=await _qBlobGet(id); _qRows=Array.isArray(rows)?rows:[];
     try{ await _ensurePriceSyncMap(); _applyPriceSyncToRows(_qRows); }catch(_e){}
+    _qBase=_qBaseOf(_qRows);   // r324
     var sp=document.getElementById('qSpec'); if(sp) sp.value='';
 
     renderQResults(); renderQCart();
@@ -10953,7 +10978,7 @@ function reloadState() {
   // 새로 적은 품목을 그 업체 원장에 등록 (없는 규격만 추가, 있는 건 품목만 채움)
   async function _asPushLedger(vid, pairs){
     if(!vid || !pairs.length || _isViewer() || !_fbDbUrl) return 0;
-    var rows = (await _qBlobGet(vid)) || [];
+    var rows = await _qBlobGetFresh(vid);   // r324: 최신본
     var ix={}; rows.forEach(function(r,i){ var k=_qNorm(r && r.spec); if(k && !(k in ix)) ix[k]=i; });
     var n=0;
     pairs.forEach(function(p){
@@ -13359,9 +13384,8 @@ function reloadState() {
   };
   window.qResearch = function(spec){ var sp=document.getElementById('qSpec'); if(sp) sp.value=spec; renderQResults(); var el=document.getElementById('qResults'); if(el) el.scrollIntoView({block:'start'}); };
   function _qSaveRows(){
-    var clean=_qRows.map(function(r){ var o=Object.assign({},r); delete o._rid; return o; });
-    var idx=quoteVendors.find(function(v){ return v.id===_qCurId; }); if(idx) idx.count=clean.length;
-    return _qBlobPut(_qCurId, clean).then(function(){ saveAll(); });
+    var _vid=_qCurId;   // r324: 서버 최신본에 바뀐 줄만 합쳐 저장
+    return _qLedgerSaveMerged(_vid, _qBase, _qRows).then(function(out){ _qAdoptRows(_vid, out); var idx=quoteVendors.find(function(v){ return v.id===_vid; }); if(idx) idx.count=out.length; saveAll(); });
   }
   window.qDelRow = function(rid){ if(!_guardW()) return;
     var i=_qRows.findIndex(function(r){ return r._rid===rid; }); if(i<0) return;
@@ -13375,7 +13399,7 @@ function reloadState() {
 
   // ═══ 원장 관리 (거래처별 규격 수정·추가·삭제) ═══════════════════════
   // 저장 경로는 견적 저장 때 갱신되는 원장(_qBlobPut)과 완전히 같다 → 자동 연동.
-  var _lmVid='', _lmRows=[], _lmSel={}, _lmTimer=null, _lmBusy=false;
+  var _lmVid='', _lmRows=[], _lmSel={}, _lmTimer=null, _lmBusy=false, _lmBase={};
   function _lmOverlay(){
     var ov=document.getElementById('qLedgerOverlay');
     if(!ov){
@@ -13584,9 +13608,10 @@ function reloadState() {
     _lmVid=vid; _lmSel={}; _lmUndo=[]; _lmRedo=[]; _lmNew=[]; _lmDirty=false;   // 거래처를 바꾸면 이력·고정·변경표시 초기화
     b.innerHTML='<div style="padding:50px;text-align:center;color:#888;font-size:13px">원장 불러오는 중…</div>';
     var rows=null;
-    try{ rows=await _qBlobGet(vid); }catch(e){}
+    try{ rows=await _qBlobGetFresh(vid); }catch(e){ try{ rows=await _qBlobGet(vid); }catch(_e){} }   // r324: 서버 최신본
     _lmRows=Array.isArray(rows)?JSON.parse(JSON.stringify(rows)):[];
-    try{ await _ensurePriceSyncMap(); _applyPriceSyncToRows(_lmRows); }catch(_e){}   // 가격표 SMC 확판/소물 → 구매가=확판가 강제 반영
+    try{ await _ensurePriceSyncMap(); _applyPriceSyncToRows(_lmRows); }catch(_e){}
+    _lmBase=_qBaseOf(_lmRows);   // 가격표 SMC 확판/소물 → 구매가=확판가 강제 반영
     var BT='padding:5px 11px;font-size:12px;font-family:inherit;background:#fff;border:1px solid #c8d2de;border-radius:0;cursor:pointer;white-space:nowrap';
     b.innerHTML='<div style="padding:8px 14px;border-bottom:1px solid #dde3ea;background:#fbfcfd;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
         +'<button onclick="qLedgerBack()" style="'+BT+';color:#4b5563">← 거래처</button>'
@@ -14017,15 +14042,15 @@ function reloadState() {
     if(_isViewer() || !_lmVid){ if(cb) cb(); return; }
     if(_lmBusy){ setTimeout(function(){ _lmPersistNow(cb); }, 200); return; }
     _lmBusy=true; _lmStatus('저장 중…','#9ca3af');
-    var clean=_lmRows.filter(function(r){ return String(r.spec||'').trim()!==''; })
-                     .map(function(r){ var o=Object.assign({},r); delete o._rid; return o; });
-    _qBlobPut(_lmVid, clean).then(function(){
+    _qLedgerSaveMerged(_lmVid, _lmBase, _lmRows).then(function(clean){   // r324: 최신본 + 바뀐 줄만
+      _lmRows=JSON.parse(JSON.stringify(clean)); try{ _applyPriceSyncToRows(_lmRows); }catch(_e){} _lmBase=_qBaseOf(_lmRows); _lmSel={}; _lmNew=[];
       var v=quoteVendors.find(function(x){ return x.id===_lmVid; });
       if(v){ v.count=clean.length; saveAll(); }
       if(_qCurId===_lmVid){   // 견적 화면에서 같은 거래처를 보고 있으면 즉시 반영
         _qRows=JSON.parse(JSON.stringify(clean));
         _qRows.forEach(function(r){ if(!r._rid) r._rid='q'+(_qRidSeq++); });
         try{ _applyPriceSyncToRows(_qRows); }catch(e){}
+        _qBase=_qBaseOf(_qRows);   // r324
         try{ renderQResults(); }catch(e){}
       }
       _lmBusy=false; _lmDirty=false; _lmStatus('저장됨','#16a34a');
@@ -14374,9 +14399,9 @@ function reloadState() {
     });
     if(!changed) return;
     try{
-      await _qBlobPut(_qCurId, _qRows);
-      var v=quoteVendors.find(function(x){ return x.id===_qCurId; });
-      if(v){ v.count=_qRows.length; saveAll(); }
+      var _fv=_qCurId, _fo=await _qLedgerSaveMerged(_fv, _qBase, _qRows); _qAdoptRows(_fv, _fo);   // r324
+      var v=quoteVendors.find(function(x){ return x.id===_fv; });
+      if(v){ v.count=_fo.length; saveAll(); }
     }catch(e){ showInfoModal('원장 저장 실패', (e&&e.message||String(e))+'\n\n견적 자체는 저장됩니다.'); }
   }
 
@@ -15133,7 +15158,7 @@ function reloadState() {
     // r263: 링크 칸을 비우고 저장했으면 엑셀 칸 링크(makerUrl·srcUrl)도 가져오지 않는다 — 그래야 실제로 지워진다.
     if(_lk && _qsMode==='edit'&&_qsRid){ var _pr=_qRows.find(function(x){return x._rid===_qsRid;}); if(_pr&&_pr.info){ if(_pr.info.makerUrl&&_info.maker===_pr.info.maker) _info.makerUrl=_pr.info.makerUrl; if(_pr.info.srcUrl&&_info.src===_pr.info.src) _info.srcUrl=_pr.info.srcUrl; } }
     if(Object.keys(_info).length) row.info=_info;
-    var _commit=function(oldSpec){ _qBlobPut(_qCurId,_qRows).then(function(){ var idx=quoteVendors.find(function(v){return v.id===_qCurId;}); if(idx) idx.count=_qRows.length; saveAll(); var ov=document.getElementById('qSpecOverlay'); if(ov) ov.style.display='none'; renderQResults(); if(oldSpec){ var rr=_qRows.find(function(x){return x._rid===_qsRid;}); if(rr) _qSyncCartFromRow(oldSpec, rr); } }).catch(function(err){ showInfoModal('알림', '저장 실패: '+err.message); }); };
+    var _commit=function(oldSpec){ _qLedgerSaveMerged(_qCurId,_qBase,_qRows).then(function(_o){ _qAdoptRows(_qCurId,_o); var idx=quoteVendors.find(function(v){return v.id===_qCurId;}); if(idx) idx.count=_qRows.length; saveAll(); var ov=document.getElementById('qSpecOverlay'); if(ov) ov.style.display='none'; renderQResults(); if(oldSpec){ var rr=_qRows.find(function(x){return x._rid===_qsRid;}); if(rr) _qSyncCartFromRow(oldSpec, rr); } }).catch(function(err){ showInfoModal('알림', '저장 실패: '+err.message); }); };
     if(_qsMode==='edit'&&_qsRid){ var r=_qRows.find(function(x){return x._rid===_qsRid;}); if(!r) return; var _old=r.spec; Object.keys(r).forEach(function(k){ if(k!=='_rid') delete r[k]; }); Object.assign(r,row); _commit(_old); }
     else { var key=_qNorm(spec); var exIdx=_qRows.findIndex(function(x){ return _qNorm(x.spec)===key; }); if(exIdx>=0){ showConfirmModal('이미 등록된 규격', '"'+esc(spec)+'" 규격이 이미 등록되어 있습니다.\n현재 정보로 덮어쓸까요?\n(메이커·구매처·구매링크·비고를 비워 두면 기존 값이 그대로 남습니다)', function(){ _qRows[exIdx]=_qMergeLedgerRow(_qRows[exIdx], row); _commit(null); }, '덮어쓰기', '#dc2626'); } else { _qRows.unshift(row); _commit(null); } }
   };
@@ -15173,7 +15198,7 @@ function reloadState() {
     var _exIdx=_qRows.findIndex(function(r){ return _qNorm(r.spec)===_key; });
     var _commit=function(replace){
       if(replace && _exIdx>=0){ _qRows[_exIdx]=row; } else { _qRows.unshift(row); }
-      _qBlobPut(_qCurId, _qRows).then(function(){
+      _qLedgerSaveMerged(_qCurId, _qBase, _qRows).then(function(_o){ _qAdoptRows(_qCurId,_o);
         var idx=quoteVendors.find(v=>v.id===_qCurId); if(idx) idx.count=_qRows.length;
         saveAll();
         var _ov=document.getElementById('qAddOverlay'); if(_ov) _ov.style.display='none';
@@ -15395,7 +15420,9 @@ function reloadState() {
         var rows=await _quParseToCart(_quFile, vn, vid);
         if(!rows.length){ showInfoModal('견적 업로드','불러올 행이 없습니다.'); return; }
         _qCart=rows; _qLoadedId=null; _qQuoteNo=null; _qNego=null; _qMemo=''; _qNote=''; _qSyncNoteInput(); _qCols=(typeof _quExtraCols!=='undefined'&&_quExtraCols)?_quExtraCols:[]; _qCartSave();
-        _qCurId=vid; renderQCart();
+        _qCurId=vid; _qRows=[]; _qBase={};   // r324: 이전 업체 원장 사본이 남지 않게 그 업체 원장을 읽어 둔다
+        if(vid){ try{ var _ur=await _qBlobGet(vid); _qRows=Array.isArray(_ur)?_ur:[]; try{ await _ensurePriceSyncMap(); _applyPriceSyncToRows(_qRows); }catch(_e){} _qBase=_qBaseOf(_qRows); }catch(_e){} }
+        renderQCart();
         var mCnt=rows.filter(function(r){return !r.manual;}).length; var uCnt=rows.length-mCnt;
         var ov=document.getElementById('qQUpOverlay'); if(ov) ov.style.display='none';
         showInfoModal('견적 업로드 완료', '총 '+rows.length+'개 · 자동매칭 '+mCnt+'개 · 직접입력 '+uCnt+'개\n직접입력 항목은 견적 목록에서 바로 수정할 수 있습니다.');
@@ -15513,7 +15540,7 @@ function reloadState() {
       if(!allClients().some(function(c){ return c[0]===nm; })){ clientList.push(_cliMake(nm,'')); customClients.push(_cliMake(nm,'')); }
       var ex=quoteVendors.find(function(v){return v.name===nm;});
       var id=ex?ex.id:('q_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-      var existing=[]; if(ex){ try{ var eb=await _qBlobGet(id); if(Array.isArray(eb)) existing=eb; }catch(e){} }
+      var existing=[]; if(ex){ var eb=await _qBlobGetFresh(id); if(Array.isArray(eb)) existing=eb; }   // r324: 최신본 (읽기 실패면 저장하지 않는다)
       // 병합: 기존 유지, 같은 규격은 새 값으로 교체, 없는 규격은 추가
       var upMap={}; norm.forEach(function(r){ upMap[_qRowKey(r.spec)]=r; });
       var used={}, added=[], changed=[], same=0;
@@ -15525,7 +15552,7 @@ function reloadState() {
       norm.forEach(function(r){ var k=_qRowKey(r.spec); if(!used[k]){ merged.push(r); added.push(r); } });
       try{ await _ensurePriceSyncMap(); _applyPriceSyncToRows(merged); }catch(_pe){}
       await _qBlobPut(id, merged);
-      if(_qCurId===id){ _qRows=merged; }
+      if(_qCurId===id){ _qRows=merged; _qBase=_qBaseOf(_qRows); }
       if(ex){ ex.count=merged.length; } else { quoteVendors.push({id:id, name:nm, count:merged.length}); }
       try{ ensureClientList(); }catch(e){}
       save('sched_client_list', clientList); save('sched_clients_added', customClients);
@@ -18803,7 +18830,7 @@ function reloadState() {
       renderFilesPage();
     }
     if (page === 'estimate'){
-      _qCurId=''; _qRows=[];
+      _qCurId=''; _qRows=[]; _qBase={};
       var _vs=document.getElementById('qVendorSearch'); if(_vs) _vs.value='';
       var _qs=document.getElementById('qSpec'); if(_qs) _qs.value='';
       // r114: 전체 원장 색인 선구축 — 거래처 고르는 동안 미리 로드해 규격 첫 검색/붙여넣기 즉시 반응
