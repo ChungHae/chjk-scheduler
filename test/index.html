@@ -2966,10 +2966,12 @@
   <div id="pageWeekly" class="page-section">
     <div class="q-toolbar inv-toolbar">
       <span class="inv-flat-label">주간 일정표</span>
-      <button class="qic" onclick="wkMove(-1)" data-tip="지난 주" aria-label="지난 주" style="border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <span id="wkTitle" style="font-size:13px;font-weight:700;color:#1a1a1a;min-width:190px;text-align:center"></span>
-      <button class="qic" onclick="wkMove(1)" data-tip="다음 주" aria-label="다음 주" style="border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-      <button class="qic" onclick="wkMove(0)" data-tip="이번 주" aria-label="이번 주" style="border-color:#1B3A6B;color:#1B3A6B;width:auto !important;padding:0 8px;font-size:11.5px;font-weight:700">오늘</button>
+      <div class="week-nav wk-nav331"><!-- r331: 연차 달력과 같은 모양 -->
+        <button class="wknav-arrow" onclick="wkMove(-1)" title="지난 주" aria-label="지난 주">←</button>
+        <span class="week-label" id="wkTitle"></span>
+        <button class="wknav-arrow" onclick="wkMove(1)" title="다음 주" aria-label="다음 주">→</button>
+        <button class="wknav-today" onclick="wkMove(0)" title="이번 주">오늘</button>
+      </div>
       <span style="flex:1"></span>
     </div>
     <div style="overflow-x:auto"><table class="wk-tbl" id="wkTable"></table></div>
@@ -9784,6 +9786,13 @@ function reloadState() {
     "#pageRules *{ border-radius:0 !important; }",
     "@media (max-width:700px){ #pageDone .dn-tb, #pageMeeting .mt-tb, #pageRules > .q-toolbar, #pagePersonal > div:first-child{ margin-left:-8px; margin-right:-8px; } #pageMemo .mm-pad, #pageWeekly > div:nth-child(2), #personalWeekView, #rlBody{ margin-left:-8px !important; margin-right:-8px !important; } #pageDone .dn-tb input{ min-width:0; width:160px; } }"
   ].join('\n'); document.head.appendChild(st); })();   // r330 사내 화면 디자인 통일
+  (function(){ if(document.getElementById('sanCss2')) return; var st=document.createElement('style'); st.id='sanCss2'; st.textContent=[
+    "#pagePersonal > div:first-child, #pageWeekly > .q-toolbar{ min-height:42px !important; margin-bottom:12px !important; position:sticky !important; }",
+    "#pageWeekly > .q-toolbar .wk-nav331{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:6px; }",
+    "#pageWeekly > .q-toolbar .wk-nav331 .week-label{ min-width:190px; }",
+    "@media (max-width:900px){ #pageMemo > .q-toolbar, #pageDone .dn-tb, #pageWeekly > .q-toolbar, #pagePersonal > div:first-child, #pageMeeting .mt-tb, #pageRules > .q-toolbar{ position:relative !important; top:auto !important; } }",
+    "@media (max-width:900px){ #pageWeekly > .q-toolbar .wk-nav331{ position:static; transform:none; margin:0 auto; } #pageWeekly .wk-nav331 .week-label{ width:auto !important; min-width:150px !important; } }"
+  ].join('\n'); document.head.appendChild(st); })();   // r331 연차·주간 윗줄
   (function(){ if(document.getElementById('poCss')) return; var st=document.createElement('style'); st.id='poCss'; st.textContent=[
     '.main:has(#pageOrder.active){ overflow-x:visible !important; }',
     '#pageOrder .po-wrap{ width:100%; }',
