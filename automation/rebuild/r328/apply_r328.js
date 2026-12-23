@@ -20,7 +20,7 @@ function r328Apply(s){
           est, ord].concat(stmt?[stmt]:[]).concat([acct, etc, files]).join('\n')+'\n';
   s=s.slice(0,i)+nw+s.slice(j+Z.length);
   // 2) 사내 하위 탭: 업체·업체동향 빼고 내규 넣기 · 거래처 하위 탭 새로
-  var CL='  <button class="sub-tab" data-page="clients">업체</button>\n  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 · r308 회계 → 일정 -->\n';
+  var CL='  <button class="sub-tab" data-page="clients">업체정보</button>\n  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 · r308 회계 → 일정 -->\n';
   s=rep(s, CL, '', 1, "SUBCL");
   s=rep(s, '  <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->\n</nav>\n',
     '  <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->\n  <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->\n</nav>\n'

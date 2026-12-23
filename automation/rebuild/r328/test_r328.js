@@ -13,7 +13,7 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const f
  const vis=id=>pg.evaluate(i=>{ const e=document.getElementById(i); return !!e && getComputedStyle(e).display!=='none'; }, id);
  const subs=id=>pg.evaluate(i=>[...document.querySelectorAll('#'+i+' .sub-tab')].map(t=>t.textContent.trim()), id);
  ok(JSON.stringify(await subs('scheduleSubNav'))===JSON.stringify(['일정','완료','주간','연차','회의','내규']), '사내 하위 탭');
- ok(JSON.stringify(await subs('clientsSubNav'))===JSON.stringify(['업체','업체동향']), '거래처 하위 탭');
+ ok(JSON.stringify(await subs('clientsSubNav'))===JSON.stringify(['업체정보','업체동향']), '거래처 하위 탭');
  await pg.click('#tabClients'); await pg.waitForTimeout(400);
  ok(await vis('clientsSubNav') && !(await vis('scheduleSubNav')) && await pg.evaluate(()=>document.getElementById('tabClients').classList.contains('active') && document.getElementById('pageClients').classList.contains('active')), '거래처 → 업체 화면');
  await pg.click('#clientsSubNav .sub-tab[data-page="trend"]'); await pg.waitForTimeout(400);

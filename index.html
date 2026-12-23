@@ -2732,13 +2732,13 @@
 
 <!-- ─── 페이지 탭 ─────────────────────────────────────── -->
 <nav class="page-nav">
-  <button class="page-tab active" id="tabSchedule">일정</button>
+  <button class="page-tab active" id="tabSchedule">사내</button><!-- r328: 일정 → 사내 (내규 포함) -->
+  <button class="page-tab" id="tabClients">거래처</button><!-- r328: 업체 · 업체동향 -->
   <button class="page-tab" data-page="estimate">견적</button>
   <button class="page-tab" data-page="order">발주</button><!-- r267 -->
-  <button class="page-tab" id="tabEtc">업무</button><!-- r252: 구 '기타' · r276: 이름 정리 · r279: 매입처가 이 아래로 -->
   <button class="page-tab" id="tabAccounting">회계</button>
+  <button class="page-tab" id="tabEtc">업무</button><!-- r252: 구 '기타' · r276: 이름 정리 · r279: 매입처가 이 아래로 -->
   <button class="page-tab" data-page="files">자료실</button>
-  <button class="page-tab" data-page="rules">내규</button><!-- r247 -->
 </nav>
 <nav class="sub-nav" id="acctSubNav" style="display:none">
   <button class="sub-tab" data-page="fxsum">집계</button>
@@ -2758,10 +2758,13 @@
   <button class="sub-tab active" data-page="memo">일정</button>
   <button class="sub-tab" data-page="done">완료</button><!-- r184 -->
   <button class="sub-tab" data-page="weekly">주간</button>
-  <button class="sub-tab" data-page="personal">달력</button>
-  <button class="sub-tab" data-page="clients">업체</button>
-  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 · r308 회계 → 일정 -->
+  <button class="sub-tab" data-page="personal">연차</button><!-- r328: 달력 → 연차 -->
   <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->
+  <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->
+</nav>
+<nav class="sub-nav" id="clientsSubNav" style="display:none"><!-- r328 거래처 -->
+  <button class="sub-tab" data-page="clients">업체정보</button>
+  <button class="sub-tab" data-page="trend">업체동향</button><!-- r294 · r302 이름 변경 · r308 회계 → 일정 -->
 </nav>
 <nav class="sub-nav" id="fileGroupTabs" style="display:none">
   <button class="file-grp-tab active" data-grp="충해전기" onclick="setFileGroup('충해전기')">충해전기</button>
@@ -2795,10 +2798,12 @@
   <div id="pageWeekly" class="page-section">
     <div class="q-toolbar inv-toolbar">
       <span class="inv-flat-label">주간 일정표</span>
-      <button class="qic" onclick="wkMove(-1)" data-tip="지난 주" aria-label="지난 주" style="border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <span id="wkTitle" style="font-size:13px;font-weight:700;color:#1a1a1a;min-width:190px;text-align:center"></span>
-      <button class="qic" onclick="wkMove(1)" data-tip="다음 주" aria-label="다음 주" style="border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-      <button class="qic" onclick="wkMove(0)" data-tip="이번 주" aria-label="이번 주" style="border-color:#1B3A6B;color:#1B3A6B;width:auto !important;padding:0 8px;font-size:11.5px;font-weight:700">오늘</button>
+      <div class="week-nav wk-nav331"><!-- r331: 연차 달력과 같은 모양 -->
+        <button class="wknav-arrow" onclick="wkMove(-1)" title="지난 주" aria-label="지난 주">←</button>
+        <span class="week-label" id="wkTitle"></span>
+        <button class="wknav-arrow" onclick="wkMove(1)" title="다음 주" aria-label="다음 주">→</button>
+        <button class="wknav-today" onclick="wkMove(0)" title="이번 주">오늘</button>
+      </div>
       <span style="flex:1"></span>
     </div>
     <div style="overflow-x:auto"><table class="wk-tbl" id="wkTable"></table></div>
@@ -9377,6 +9382,66 @@ function reloadState() {
     _ds={ vname:'', qid:'', qno:'', lines:[], deli:_dsDeliOf(br), deliDate:_dsTomorrow(), remk:'', busy:false, msg:'', done:false, def:null, deliEdited:false };
   }
   // r320: 발주 화면 디자인을 견적 화면과 통일 — 가로 전체 사용 · 둥근 모서리 없앰 · 견적 툴바처럼 위에 붙는 업체 입력줄 · 견적 표와 같은 칸선·머리줄
+  (function(){ if(document.getElementById('sanCss')) return; var st=document.createElement('style'); st.id='sanCss'; st.textContent=[
+    "@media (min-width:901px){ .main:has(#pageMemo.active), .main:has(#pageDone.active), .main:has(#pageWeekly.active), .main:has(#pagePersonal.active), .main:has(#pageMeeting.active), .main:has(#pageRules.active){ overflow-x:visible !important; } }",
+    "#pageMemo > .q-toolbar, #pageWeekly > .q-toolbar{ position:sticky; top:var(--tfh,140px); z-index:60; }",
+    "#pageDone .dn-tb, #pageMeeting .mt-tb, #pageRules > .q-toolbar, #pagePersonal > div:first-child{ position:sticky; top:var(--tfh,140px); z-index:60; display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; min-height:var(--snh,36px); height:auto; padding:4px var(--mpx); background:#fff; border:0; border-bottom:1px solid #e5e5e5; border-radius:0; box-shadow:0 2px 6px rgba(15,23,42,.06); box-sizing:border-box; }",
+    "#pageDone .dn-tb .dn-title, #pageMeeting .mt-tb .mt-title, #pageRules > .q-toolbar .inv-flat-label{ font-size:12.5px; font-weight:700; color:#14305c; white-space:nowrap; }",
+    "#pageDone .dn-tb select, #pageDone .dn-tb input, #pageMeeting .mt-tb select, #pageMeeting .mt-tb input{ box-sizing:border-box; height:26px; padding:4px 6px; margin:0; border:none; border-radius:0; background:transparent; outline:none; font-size:13px; font-family:inherit; color:#14305c; }",
+    "#pageDone .dn-tb select:hover, #pageDone .dn-tb input:hover, #pageMeeting .mt-tb select:hover, #pageMeeting .mt-tb input:hover{ background:rgba(27,58,107,.045); }",
+    "#pageDone .dn-tb select:focus, #pageDone .dn-tb input:focus, #pageMeeting .mt-tb select:focus, #pageMeeting .mt-tb input:focus{ background:#f2f4f7; }",
+    "#pageDone .dn-tb input::placeholder, #pageMeeting .mt-tb input::placeholder{ color:#aab4c2; }",
+    "#pageDone .dn-tb input{ min-width:260px; }",
+    "#pageMeeting .mt-btn, #pageRules .btn, #pageRules .rl-sec button, #pagePersonal .btn{ border-radius:0 !important; }",
+    "#pageMeeting .mt-tb .mt-btn, #pageRules > .q-toolbar .btn{ height:26px; padding:0 10px; font-size:12px; box-sizing:border-box; }",
+    "#pageMemo .mm-pad{ width:auto; margin:0 calc(var(--mpx) * -1); border-left:none; border-right:none; border-color:#e4e9f0; }",
+    "#pageMemo .mm-hint{ margin-top:8px; }",
+    "#pageMemo .mm-smc, #pageMemo input, #pageMemo .mm-banners-bottom *{ border-radius:0 !important; }",
+    "#dnList{ padding:6px 0 40px; }",
+    "#pageDone .dn-undo, #pageDone .mm-chip{ border-radius:0 !important; }",
+    "#pageWeekly > div:nth-child(2){ margin:0 calc(var(--mpx) * -1); border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; }",
+    "#pageWeekly .wk-tbl th, #pageWeekly .wk-tbl td{ border-color:#e4e9f0; }",
+    "#pageWeekly .wk-tbl thead th, #pageWeekly .wk-tbl tr:first-child > th{ background:#fafafa; color:#888; font-weight:500; font-size:12px; border-top:none; border-color:#d3dce6; }",
+    "#pageWeekly .wk-tbl th.wk-today{ background:#eaf1fb; color:#1B3A6B; font-weight:700; }",
+    "#pageWeekly .wk-tbl tr > *:first-child{ border-left:none; } #pageWeekly .wk-tbl tr > *:last-child{ border-right:none; }",
+    "#pageWeekly .wk-tbl tr:last-child > td{ border-bottom:none; }",
+    "#pageWeekly .wk-tbl *{ border-radius:0 !important; }",
+    "#pagePersonal > div:first-child{ margin-bottom:0 !important; position:sticky !important; min-height:var(--snh,36px) !important; }",
+    "#pagePersonal #vacRemainBadge, #pagePersonal #personalVacBadge, #pagePersonal button{ border-radius:0 !important; }",
+    "#pagePersonal #vacRemainBadge, #pagePersonal #btnVacationApply{ height:26px; box-sizing:border-box; padding:0 10px; font-size:12px; }",
+    "#personalWeekView{ margin:0 calc(var(--mpx) * -1); gap:0 !important; }",
+    "#personalWeekView > div{ height:calc(100vh - 222px) !important; }",
+    "#personalWeekView > div > div{ gap:0 !important; margin:0 !important; }",
+    "#personalWeekView > div > div:first-child{ background:#fafafa; border-bottom:1px solid #d3dce6; }",
+    "#personalWeekView > div > div:first-child > div{ font-size:12px !important; font-weight:500 !important; padding:8px 0 !important; }",
+    "#personalWeekView > div > div:first-child > div:not(:first-child):not(:last-child){ color:#888 !important; }",
+    "#personalWeekView > div > div:nth-child(2) > div{ border:none !important; border-right:1px solid #e4e9f0 !important; border-bottom:1px solid #e4e9f0 !important; border-radius:0 !important; }",
+    "#personalWeekView > div > div:nth-child(2) > div:nth-child(7n){ border-right:none !important; }",
+    "#personalWeekView > div > div:nth-child(2) > div[style*=\"2px solid\"]{ box-shadow:inset 0 0 0 2px #1B3A6B; }",
+    "#personalWeekView > div > div:nth-child(2) > div:nth-last-child(-n+7){ border-bottom:1px solid #d3dce6 !important; }",
+    "#personalWeekView span{ border-radius:0 !important; }",
+    "#mtBody{ padding:12px 0 60px; }",
+    "#pageMeeting .mt-due{ margin:10px 0 0; }",
+    "#pageMeeting *{ border-radius:0 !important; }",
+    "#pageRules > .q-toolbar .inv-flat-label{ margin-right:4px; }",
+    "#rlBody.rl-wrap, #rlBody{ max-width:none; margin:0 calc(var(--mpx) * -1); padding:0 0 40px; }",
+    "#pageRules .rl-toc{ margin:0; padding:9px var(--mpx); border-bottom:1px solid #d3dce6; background:#fff; }",
+    "#pageRules .rl-toc a{ border-radius:0; }",
+    "#pageRules .rl-sec{ margin:0; border:none; border-bottom:1px solid #e4e9f0; padding:14px var(--mpx); }",
+    "#pageRules .rl-empty{ padding:40px var(--mpx); }",
+    "#pageRules *{ border-radius:0 !important; }",
+    "@media (max-width:700px){ #pageDone .dn-tb, #pageMeeting .mt-tb, #pageRules > .q-toolbar, #pagePersonal > div:first-child{ margin-left:-8px; margin-right:-8px; } #pageMemo .mm-pad, #pageWeekly > div:nth-child(2), #personalWeekView, #rlBody{ margin-left:-8px !important; margin-right:-8px !important; } #pageDone .dn-tb input{ min-width:0; width:160px; } }"
+  ].join('\n'); document.head.appendChild(st); })();   // r330 사내 화면 디자인 통일
+  (function(){ if(document.getElementById('sanCss2')) return; var st=document.createElement('style'); st.id='sanCss2'; st.textContent=[
+    "#pagePersonal > div:first-child, #pageWeekly > .q-toolbar{ min-height:42px !important; margin-bottom:24px !important; position:sticky !important; }",
+    "#pageWeekly > .q-toolbar .wk-nav331{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:6px; }",
+    "#pageWeekly > .q-toolbar .wk-nav331 .week-label{ min-width:190px; }",
+    "@media (max-width:900px){ #pageMemo > .q-toolbar, #pageDone .dn-tb, #pageWeekly > .q-toolbar, #pagePersonal > div:first-child, #pageMeeting .mt-tb, #pageRules > .q-toolbar{ position:relative !important; top:auto !important; } }",
+    "@media (max-width:900px){ #pageWeekly > .q-toolbar .wk-nav331{ position:static; transform:none; margin:0 auto; } #pageWeekly .wk-nav331 .week-label{ width:auto !important; min-width:150px !important; } }"
+  ].join('\n'); document.head.appendChild(st); })();   // r331 연차·주간 윗줄
+  (function(){ if(document.getElementById('csWarnCss')) return; var st=document.createElement('style'); st.id='csWarnCss'; st.textContent=[
+    "#csSyncStatus{ border-radius:0 !important; border-width:1px !important; padding:10px 14px !important; font-size:13px !important; line-height:1.5; }"
+  ].join('\n'); document.head.appendChild(st); })();   // r332 카드매출 안내 띠
   (function(){ if(document.getElementById('poCss')) return; var st=document.createElement('style'); st.id='poCss'; st.textContent=[
     '.main:has(#pageOrder.active){ overflow-x:visible !important; }',
     '#pageOrder .po-wrap{ width:100%; }',
@@ -18082,11 +18147,13 @@ function reloadState() {
     if(!page) return;   // 실제 페이지가 없는 바로가기 버튼 등의 오작동 방지
     // 견적 작성 중 다른 카테고리로 이동 → 저장 여부 확인 (저장 안 하면 비움)
     try{ if(typeof _qLeaveGuard==='function' && _qLeaveGuard(page)) return; }catch(_e){}
-    var _SCHED=['personal','weekly','biz','project','clients','memo','done','meeting','trend'];   // r308 업체동향   // r179·r184·r187
+    var _SCHED=['personal','weekly','biz','project','memo','done','meeting','rules'];   // r328: 사내 (업체·업체동향은 거래처로, 내규는 여기로)
+    var _CLI=['clients','trend'];   // r328: 거래처   // r308 업체동향   // r179·r184·r187
     var _ETC=['links','purchase','inventory','audit'];   // r278 · r279 매입처 · r282 재고를 업무 아래로
     var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
     document.querySelectorAll('.page-tab').forEach(t => t.classList.remove('active'));
     if(_SCHED.indexOf(page)>=0){ var _ts=document.getElementById('tabSchedule'); if(_ts) _ts.classList.add('active'); _lastSched=page; }
+    else if(_CLI.indexOf(page)>=0){ var _tc=document.getElementById('tabClients'); if(_tc) _tc.classList.add('active'); }   // r328
     else if(_ETC.indexOf(page)>=0){ var _te=document.getElementById('tabEtc'); if(_te) _te.classList.add('active'); }
     else if(_ACCT.indexOf(page)>=0){ var _ta=document.getElementById('tabAccounting'); if(_ta) _ta.classList.add('active');
       try{ if(typeof _tdLoadNews==='function') _tdLoadNews(); }catch(_e){}   // r300: 동향 소식 미리 받기
@@ -18096,6 +18163,7 @@ function reloadState() {
     var _fnav=document.getElementById('fileGroupTabs'); if(_fnav) _fnav.style.display = (page==='files') ? 'flex' : 'none';
     var _enav=document.getElementById('estimateSubNav'); if(_enav) _enav.style.display = (page==='estimate') ? 'flex' : 'none';
     var _etcnav=document.getElementById('etcSubNav'); if(_etcnav) _etcnav.style.display = _ETC.indexOf(page)>=0 ? 'flex' : 'none';
+    var _clinav=document.getElementById('clientsSubNav'); if(_clinav) _clinav.style.display = _CLI.indexOf(page)>=0 ? 'flex' : 'none';   // r328
     var _acctnav=document.getElementById('acctSubNav'); if(_acctnav) _acctnav.style.display = _ACCT.indexOf(page)>=0 ? 'flex' : 'none';
     try{ _fxSyncAcctNav(); }catch(_e){}   // r214: '자료 업로드' 는 마스터만
     document.querySelectorAll('.sub-tab').forEach(t => t.classList.toggle('active', t.dataset.page === page));
@@ -18174,6 +18242,7 @@ function reloadState() {
   });
   (function(){ var ts=document.getElementById('tabSchedule'); if(ts) ts.addEventListener('click', function(){ switchPage('memo', true); }); })();
   (function(){ var te=document.getElementById('tabEtc'); if(te) te.addEventListener('click', function(){ switchPage('links', true); }); })();
+  (function(){ var tc=document.getElementById('tabClients'); if(tc) tc.addEventListener('click', function(){ switchPage('clients', true); }); })();   // r328
   (function(){ var ta=document.getElementById('tabAccounting'); if(ta) ta.addEventListener('click', function(){ switchPage('fxsum', true); }); })();   // r221: 입출금 삭제 → 집계가 기본
   (function(){ var lg=document.querySelector('.brand-logo'); if(lg){ lg.style.cursor='pointer'; lg.title='처음 화면'; lg.addEventListener('click', function(){ switchPage('memo'); }); } })();
 
