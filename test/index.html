@@ -310,7 +310,7 @@
     #pageClients .inv-toolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin: calc(var(--mpy)*-1) calc(var(--mpx)*-1) 14px; min-height:var(--snh,36px); padding:4px var(--mpx); background:#fff; border:0; border-bottom:1px solid #e5e5e5; box-shadow:0 2px 6px rgba(15,23,42,.06); box-sizing:border-box; }
     #pageClients .inv-flat-label { font-size:12.5px; font-weight:700; color:#14305c; white-space:nowrap; flex-shrink:0; }
     #pageClients .q-flat { box-sizing:border-box; height:26px; padding:4px 6px; margin:0; border:none !important; border-radius:0 !important; background:transparent; outline:none; font-size:13px; font-family:inherit; color:#14305c; }
-    #pageClients input.q-flat { width:260px; max-width:100%; }
+    #pageClients input.q-flat { width:300px; max-width:100%; }   /* r336: 업체동향과 같게 */
     #pageClients .q-flat:hover { background:rgba(27,58,107,.045); }
     #pageClients .q-flat:focus { background:#f2f4f7; }
     #pageClients .q-flat::placeholder { color:#aab4c2; }
@@ -3045,7 +3045,7 @@
   <!-- ─── 업체 관리 페이지 ─────────────────────────────── -->
   <div id="pageClients" class="page-section">
     <div class="q-toolbar inv-toolbar">
-      <span class="inv-flat-label">업체 관리</span>
+      <span class="inv-flat-label">업체관리</span>
       <input type="text" id="clxSearch" class="q-flat" placeholder="업체명·대표자·주소·전화·메일 검색…" autocomplete="off" oninput="clxSearchInput(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault();clxSearchEnd(this.value);}">
       <span class="inv-flat-div"></span>
       <div id="clxBrBtns" style="display:flex;gap:4px"></div>
