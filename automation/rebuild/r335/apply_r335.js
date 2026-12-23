@@ -17,7 +17,7 @@ var NEW_CHIP=`window._cliClosedChip=function(name, biz, withDate){ var d=window.
 var OLD_CSS=`st.textContent='.cli-closed{ display:inline-block; font-size:10.5px; font-weight:700; color:#6b7280; border:1px solid #9ca3af; background:#f3f4f6; padding:0 5px; margin-left:4px; border-radius:0; white-space:nowrap; vertical-align:1px; text-decoration:none; }'
       +' tr.clx-closed td{ color:#9ca3af !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; }';`;
 var NEW_CSS=`st.textContent='.cli-closed{ display:inline-block; font-size:10.5px; font-weight:700; color:#991b1b; border:1px solid #991b1b; background:#fef2f2; padding:0 5px; margin-left:4px; border-radius:0; white-space:nowrap; vertical-align:1px; text-decoration:none; }'
-      +' tr.clx-closed td{ color:#991b1b !important; background:#f3f4f6; } tr.clx-closed td *{ color:#991b1b !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; } tr.clx-closed td .clx-mail-btn{ opacity:.5; }';   // r335: 흐린 바탕 + 진한 적색 글씨`;
+      +' tr.clx-closed td{ color:#991b1b !important; background:#f3f4f6; } tr.clx-closed td *{ color:#991b1b !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; } tr.clx-closed td .clx-mail-btn{ opacity:.5; } tr.clx-closed > td:nth-child(2), tr.clx-closed > td:nth-child(4), tr.clx-closed > td:nth-child(5), tr.clx-closed > td:nth-child(6), tr.clx-closed > td:nth-child(7){ text-decoration:line-through; }';   // r335: 흐린 바탕 + 진한 적색 글씨`;
 var OLD_ROWCHIP=`(_cd?(' <span class="cli-closed">폐업 '+esc(_cd)+'</span>'):'')`;
 var NEW_ROWCHIP=`(_cd?(' <span class="cli-closed">폐업'+(/^\\d{4}-/.test(_cd)?(' '+esc(_cd)):'')+'</span>'):'')`;
 var OLD_TITLE=`title="'+esc(nm)+(_cd?(' · '+esc(_cd)+' 폐업'):'')+'"`;

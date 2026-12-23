@@ -6500,14 +6500,14 @@ function reloadState() {
       var _vi=_ni++; window._qVenNav.push({t:'v',id:v.id});
       var actions=('<span style="display:flex;gap:3px;flex-shrink:0"><button onclick="event.stopPropagation();qVendorEdit(\''+v.id+'\')" title="수정" style="border:1px solid #e5e5e5;background:#fff;border-radius:5px;font-size:10px;padding:2px 5px;cursor:pointer">✏️</button><button onclick="event.stopPropagation();qVendorDel(\''+v.id+'\')" title="삭제" style="border:1px solid #fecaca;background:#fff5f5;border-radius:5px;font-size:10px;padding:2px 5px;cursor:pointer;color:#dc2626">🗑</button></span>');
       return '<div data-qvi="'+_vi+'" class="qvd-item" style="padding:9px 14px;border-bottom:1px solid #edf1f5;display:flex;align-items:center;justify-content:space-between;gap:10px" onmouseover="this.style.background=\'#f4f6f9\'" onmouseout="this.style.background=\'#fff\'">'
-        +'<span onclick="selectQVendor(\''+v.id+'\')" style="flex:1;min-width:0;cursor:pointer;display:flex;align-items:baseline;gap:6px"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.name)+'</span>'+((_bzMap[_qNorm(v.name)])?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(_bzMap[_qNorm(v.name)])+'</span>':'')+'</span>'
+        +'<span onclick="selectQVendor(\''+v.id+'\')" style="flex:1;min-width:0;cursor:pointer;display:flex;align-items:baseline;gap:6px"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.name)+'</span>'+window._cliClosedChip(v.name)+''+((_bzMap[_qNorm(v.name)])?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(_bzMap[_qNorm(v.name)])+'</span>':'')+'</span>'
         +'<span style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:11px;color:#6b7280;white-space:nowrap">규격 '+(v.count||0)+'</span>'+actions+'</span></div>';
     }).join('');
     var extraHtml=extra.map(function(c){
       var _ei=_ni++; window._qVenNav.push({t:'e',name:c.name});
       var r=String(c.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
       return '<div data-qvi="'+_ei+'" class="qvd-item" style="padding:9px 14px;border-bottom:1px solid #edf1f5;display:flex;align-items:center;justify-content:space-between;gap:10px" onmouseover="this.style.background=\'#f4f6f9\'" onmouseout="this.style.background=\'#fff\'">'
-        +'<span onclick="qPickClient(\''+r+'\')" style="flex:1;min-width:0;cursor:pointer;display:flex;align-items:baseline;gap:6px"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</span>'+(c.bz?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(c.bz)+'</span>':'')+'</span>'
+        +'<span onclick="qPickClient(\''+r+'\')" style="flex:1;min-width:0;cursor:pointer;display:flex;align-items:baseline;gap:6px"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</span>'+window._cliClosedChip(c.name, c.bz)+''+(c.bz?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(c.bz)+'</span>':'')+'</span>'
         +'<span style="color:#9ca3af;font-size:11px;white-space:nowrap;flex-shrink:0">원장 없음</span></div>';
     }).join('');
     var addHtml='';
@@ -11392,7 +11392,7 @@ function reloadState() {
       var sig=r.bad.concat(r.good.map(function(g){ return '↑ '+g; }));
       var h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
         +'<td style="'+TD+';text-align:center">'+_tdChip(r.st)+'</td>'
-        +'<td style="'+TD+';font-weight:700;color:#14305c">'+esc(r.name)+' <span style="font-size:11px;font-weight:400;color:#6b7280">'+esc(r.rgn)+'</span></td>'
+        +'<td style="'+TD+';font-weight:700;color:#14305c">'+esc(r.name)+window._cliClosedChip(r.name, r.vbiz)+' <span style="font-size:11px;font-weight:400;color:#6b7280">'+esc(r.rgn)+'</span></td>'
         +'<td style="'+TD+';font-size:12px;color:'+(r.bad.length?'#b91c1c':(r.good.length?'#15803d':'#9ca3af'))+'" title="'+_tdA(sig.join(' · '))+'">'+(sig.length?esc(sig.slice(0,2).join(' · '))+(sig.length>2?(' 외 '+(sig.length-2)):''):'특이 신호 없음')+'</td>'
         +'<td style="'+TD+';text-align:right;white-space:nowrap">'+_tdF(r.s3)+'</td><td style="'+TD+';text-align:right;white-space:nowrap">'+_tdPct(r.s3,r.y3)+'</td>'
         +'<td style="'+TD+';text-align:right;white-space:nowrap;font-weight:700'+(r.bal>0?'':';color:#9ca3af')+'">'+_tdF(r.bal)+'</td>'
@@ -13004,7 +13004,7 @@ function reloadState() {
       var _li=window._lmVNav.length; window._lmVNav.push(v.id);
       var bz=_bz[_qNorm(v.name)]||'';
       return '<div data-lvi="'+_li+'" class="lmv-item" onclick="qLedgerOpenVendor(\''+v.id+'\')" style="padding:9px 14px;border-bottom:1px solid #edf1f5;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer" onmouseover="this.style.background=\'#f4f6f9\'" onmouseout="this.style.background=\'#fff\'">'
-        +'<span style="display:flex;align-items:baseline;gap:6px;min-width:0;flex:1"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.name)+'</span>'+(bz?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(bz)+'</span>':'')+'</span>'
+        +'<span style="display:flex;align-items:baseline;gap:6px;min-width:0;flex:1"><span style="font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.name)+'</span>'+window._cliClosedChip(v.name)+''+(bz?'<span style="font-size:11px;color:#9ca3af;white-space:nowrap;flex-shrink:0">'+esc(bz)+'</span>':'')+'</span>'
         +'<span style="font-size:11px;color:#6b7280;white-space:nowrap;flex-shrink:0">'+(v.count||0)+'</span></div>';
     }).join('') : '<div style="padding:40px;text-align:center;color:#bbb;font-size:13px">'+((quoteVendors||[]).length?'일치하는 거래처가 없습니다.':'등록된 원장이 없습니다.')+'</div>';
     window._lmVSel=-1;
@@ -21759,6 +21759,26 @@ function reloadState() {
     return { one:one.sort(byName), many:many.sort(byName) };
   }
   function _clxSbCands(){ return _clxSbScan().one; }
+  // ─── r334: 폐업 업체 표시 ───
+  var _cliClosedCache=null, _cliClosedAt=0;
+  function _cliClosedMaps(){
+    var now=Date.now(); if(_cliClosedCache && now-_cliClosedAt<1500) return _cliClosedCache;
+    var byName={}, byBiz={};
+    try{ (allClients()||[]).forEach(function(c){ if(!c||!c[0]) return; var inf=clientInfo[_cliKey(c)]||clientInfo[c[0]]||{}; var d=String(inf.closed||'').trim(); if(!d) return;
+      byName[String(c[0]).trim()]=d; var bd=String(c[1]||'').replace(/\D/g,''); if(bd.length===10) byBiz[bd]=d; }); }catch(_e){}
+    _cliClosedCache={byName:byName, byBiz:byBiz}; _cliClosedAt=now; return _cliClosedCache;
+  }
+  window._cliClosedBump=function(){ _cliClosedCache=null; };
+  window._cliClosedOf=function(name, biz){ var m=_cliClosedMaps(); var bd=String(biz||'').replace(/\D/g,''); return (bd.length===10 && m.byBiz[bd]) || m.byName[String(name||'').trim()] || ''; };
+  window._cliClosedChip=function(name, biz, withDate){ var d=window._cliClosedOf(name, biz); if(!d) return ''; var dt=/^\d{4}-/.test(d)?d:''; return ' <span class="cli-closed" title="'+(dt?esc(dt)+' ':'')+'폐업">폐업'+(withDate&&dt?(' '+esc(dt)):'')+'</span>'; };
+  window.clxClosedChk=function(el){ var b=el.closest('.clx-closed-box'); if(!b) return; if(!el.checked){ var d=b.querySelector('.clx-f[data-k="closed"]'); if(d) d.value=''; } };   // r335
+  window.clxClosedDate=function(el){ var b=el.closest('.clx-closed-box'); if(!b) return; var c=b.querySelector('.clx-closed-on'); if(c && el.value) c.checked=true; };
+  var _clxClosedOnly=false;
+  window.clxClosedToggle=function(){ _clxClosedOnly=!_clxClosedOnly; _clxPage=1; _clxRender(); };
+  (function(){ if(document.getElementById('cliClosedCss')) return; var st=document.createElement('style'); st.id='cliClosedCss';
+    st.textContent='.cli-closed{ display:inline-block; font-size:10.5px; font-weight:700; color:#991b1b; border:1px solid #991b1b; background:#fef2f2; padding:0 5px; margin-left:4px; border-radius:0; white-space:nowrap; vertical-align:1px; text-decoration:none; }'
+      +' tr.clx-closed td{ color:#991b1b !important; background:#f3f4f6; } tr.clx-closed td *{ color:#991b1b !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; } tr.clx-closed td .clx-mail-btn{ opacity:.5; } tr.clx-closed > td:nth-child(2), tr.clx-closed > td:nth-child(4), tr.clx-closed > td:nth-child(5), tr.clx-closed > td:nth-child(6), tr.clx-closed > td:nth-child(7){ text-decoration:line-through; }';   // r335: 흐린 바탕 + 진한 적색 글씨
+    document.head.appendChild(st); })();
   // ─── r326: 업체 중복 정리 — 같은 이름 · 사업자번호 한쪽만 있음(또는 둘 다 없음) → 하나로 ───
   var _CLX_BIZTAIL=/\s*[\(\[]\s*(\d{3})\s*-?\s*(\d{2})\s*-?\s*(\d{5})\s*[\)\]]\s*$/;
   function _clxStripBiz(nm){ var s=String(nm==null?'':nm); var m=s.match(_CLX_BIZTAIL); if(!m) return {name:s.trim(), biz:''}; return {name:s.replace(_CLX_BIZTAIL,'').trim(), biz:m[1]+'-'+m[2]+'-'+m[3]}; }
@@ -22066,7 +22086,11 @@ function reloadState() {
       +   _clxFld('addr','주소 (도로명)',inf.addr,1,'oninput="clxAddrInput(this)"')
       +   _clxFld('addr2','상세주소',inf.addr2,1,(String(inf.addr||'').trim()?'':'disabled title="주소(도로명)를 먼저 입력해주세요"'))
       +   '<div id="clxPostWrap" style="grid-column:1/-1;display:none;height:468px;border:1px solid #c8d2de;position:relative"></div>'
-      +   _clxFld('uptae','업태',inf.uptae,1) + _clxFld('jongmok','종목',inf.jongmok,1) + '<div></div>'
+      +   _clxFld('uptae','업태',inf.uptae,1) + _clxFld('jongmok','종목',inf.jongmok,1) + '<div style="grid-column:span 1;display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:11px;font-weight:700;color:#5b7ba6">폐업 <span style="font-weight:400;color:#9ca3af">(날짜는 알 때만 입력)</span></span>'
+      + '<div class="clx-closed-box" style="display:flex;gap:6px;align-items:center">'
+      +   '<label style="display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;box-sizing:border-box;border:1px solid '+(inf.closed?'#991b1b':'#c8d2de')+';background:'+(inf.closed?'#fef2f2':'#fff')+';font-size:12.5px;font-weight:700;color:'+(inf.closed?'#991b1b':'#374151')+';cursor:pointer;white-space:nowrap"><input type="checkbox" class="clx-closed-on" '+(inf.closed?'checked':'')+' onchange="clxClosedChk(this)" style="width:14px;height:14px;margin:0;accent-color:#991b1b">폐업</label>'
+      +   '<input type="date" class="clx-f" data-k="closed" value="'+(/^\d{4}-\d{2}-\d{2}$/.test(String(inf.closed||''))?esc(inf.closed):'')+'" onchange="clxClosedDate(this)" title="폐업일 (모르면 비워 두세요)" style="flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 8px;border:1px solid #c8d2de;border-radius:0;font-size:12.5px;color:#374151;font-family:inherit;outline:none">'
+      + '</div></div>'
       +   _clxFld('tel','대표전화',inf.tel,1,'oninput="clxPhoneInput(this)" onchange="clxPhoneBlur(this)"') + _clxFld('fax','FAX',inf.fax,1,'oninput="clxPhoneInput(this)" onchange="clxPhoneBlur(this)"') + _clxFld('taxEmail','세금계산서 메일주소',inf.taxEmail,1,'oninput="clxEmailCheck(this)" onblur="clxEmailCheck(this)"')
       +   _clxFld('bank','거래은행',inf.bank,1) + _clxFld('account','계좌번호',inf.account,1) + _clxFld('holder','예금주',inf.holder,1)
       + '</div>'
@@ -22104,6 +22128,10 @@ function reloadState() {
       return _cliBr(c)===_clxBr;
     });
     var _brb=document.getElementById('clxBrBtns'); if(_brb) _brb.innerHTML=_clxBrBtnsHtml();
+    // r334: 폐업 업체 수 · 폐업만 보기
+    var _nClosed=all.filter(function(c){ return !!window._cliClosedOf(c[0], c[1]); }).length;
+    if(_brb && _nClosed) _brb.innerHTML += '<button type="button" class="btn" onclick="clxClosedToggle()" style="font-size:11.5px;padding:3px 11px;margin-left:6px;border:1px solid #6b7280;border-radius:0;background:'+(_clxClosedOnly?'#6b7280':'#fff')+';color:'+(_clxClosedOnly?'#fff':'#6b7280')+'">폐업 '+_nClosed+'</button>';
+    if(_clxClosedOnly) all=all.filter(function(c){ return !!window._cliClosedOf(c[0], c[1]) || (_clxExp!==null && _clxExp!=='' && _cliKey(c)===_clxExp); });
     // r160: 메모 기준 지점 정리 버튼 (후보가 없으면 사라진다)
     var _mw=document.getElementById('clxMigWrap');
     var _sw=document.getElementById('clxSbWrap');
@@ -22166,9 +22194,10 @@ function reloadState() {
           var exp=_clxExp===_key;
           var dim=_clxExp!==null && !exp;   // 다른 업체가 펼쳐져 있으면 나머지는 흐리게
           var addr=[inf.addr||'', inf.addr2||''].filter(Boolean).join(' ');
-          var tr='<tr data-nm="'+esc(nm)+'" data-key="'+esc(_key)+'" onclick="clxToggle(this.dataset.key)" style="cursor:pointer;'+(exp?'background:#f4f8fe;':'')+(dim?'opacity:.18;transition:opacity .12s;':'')+'"'
+          var _cd=String(inf.closed||'').trim();   // r334
+          var tr='<tr'+(_cd?' class="clx-closed"':'')+' data-nm="'+esc(nm)+'" data-key="'+esc(_key)+'" onclick="clxToggle(this.dataset.key)" style="cursor:pointer;'+(exp?'background:#f4f8fe;':'')+(dim?'opacity:.18;transition:opacity .12s;':'')+'"'
             + (dim?' onmouseover="this.style.opacity=\'.85\'" onmouseout="this.style.opacity=\'.18\'"':(exp?'':' onmouseover="this.style.background=\'#f7fafd\'" onmouseout="this.style.background=\'\'"'))+'>'
-            + '<td style="'+TD+';font-weight:700;color:#14305c" title="'+esc(nm)+'">'+esc(nm)
+            + '<td style="'+TD+';font-weight:700;color:#14305c" title="'+esc(nm)+(_cd?(' · '+(/^\d{4}-/.test(_cd)?esc(_cd)+' ':'')+'폐업'):'')+'"><span class="clx-nm">'+esc(nm)+'</span>'+(_cd?(' <span class="cli-closed">폐업'+(/^\d{4}-/.test(_cd)?(' '+esc(_cd)):'')+'</span>'):'')
             +   ((_clxHit[_key])   // r208: 목록에 없는 칸에서 걸렸으면 어디서 걸렸는지 보여준다
                   ? ('<div style="font-weight:400;font-size:11px;color:#8a94a6;overflow:hidden;text-overflow:ellipsis" title="'+esc(_clxHit[_key])+'">'+esc(_clxHit[_key])+'</div>')
                   : '')
@@ -22337,7 +22366,8 @@ function reloadState() {
     var _keepCc=(clientInfo[_ciKey(nm,_br)]||{}).ccMails;   // r303: 업체 정보를 고쳐도 저장된 참조 주소는 남긴다
     clientInfo[_ciKey(nm,_br)] = { ccMails:_keepCc, zip:get('zip'), addr:get('addr'), addr2:(get('addr')?get('addr2'):''), ceo:get('ceo'), uptae:get('uptae'), jongmok:get('jongmok'), taxEmail:get('taxEmail').toLowerCase(),
                        tel:_clxFmtPhone(get('tel')), fax:_clxFmtPhone(get('fax')), bank:get('bank'), account:get('account'), holder:get('holder'),
-                       memo:get('memo'), contacts:contacts };
+                       memo:get('memo'), contacts:contacts, closed:(get('closed') || ((box.querySelector('.clx-closed-on')||{}).checked ? 'Y' : '')) };   // r335: 날짜 모르면 'Y'   // r334 폐업일
+    try{ window._cliClosedBump(); }catch(_e){}
     _clxPersist();
     _clxExp=_newKey;   // r162
     _clxRender();
@@ -24958,7 +24988,7 @@ function reloadState() {
       var sc=_FX_STC[x.status]||'#6b7280';
       var tr='<tr onclick="fxExpand(\''+x.key.replace(/'/g,"\\'")+'\')" style="cursor:pointer;'+(exp?'background:#f4f8fe;':'')+'" onmouseover="this.style.background=\'#f7fafd\'" onmouseout="this.style.background=\''+(exp?'#f4f8fe':'')+'\'">'
         + '<td style="'+TD+';text-align:center"><span style="font-size:11px;font-weight:700;color:'+sc+';border:1px solid '+sc+';padding:1px 7px">'+x.status+'</span></td>'
-        + '<td style="'+TD+';font-weight:700;color:#14305c">'+(_fxRegion==='all'?_fxBizBadge(x.rgn):'')+esc(x.name)+(x.vbiz?' <span style="font-weight:400;color:#9ca3af;font-size:11px">'+x.vbiz+'</span>':'')+'</td>'
+        + '<td style="'+TD+';font-weight:700;color:#14305c">'+(_fxRegion==='all'?_fxBizBadge(x.rgn):'')+esc(x.name)+window._cliClosedChip(x.name, x.vbiz)+(x.vbiz?' <span style="font-weight:400;color:#9ca3af;font-size:11px">'+x.vbiz+'</span>':'')+'</td>'
         + '<td style="'+TD+';text-align:center">'+(x.status==='장기미수'? ('<button type="button" class="btn" onclick="fxNyOpen(\''+x.key.replace(/'/g,"\\'")+'\', event)" '+ 'style="font-size:11px;padding:2px 9px;border:1px solid #dc2626;color:#dc2626;background:#fff;white-space:nowrap" '+ 'title="내용증명 서류를 작성합니다">내용증명</button>'): '<span style="color:#d9dee6">-</span>')+'</td>'
         + '<td style="'+TD+';text-align:right;font-weight:700;color:'+(x.bal>0?'#1a1a1a':'#9ca3af')+'">'+_fxFmt(x.bal)+'</td>'
         + agCell(x.aging[0],false)+agCell(x.aging[1],false)+agCell(x.aging[2],false)+agCell(x.aging[3],false)+agCell(x.aging[4],true)

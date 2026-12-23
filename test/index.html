@@ -22464,7 +22464,7 @@ function reloadState() {
   window.clxClosedToggle=function(){ _clxClosedOnly=!_clxClosedOnly; _clxPage=1; _clxRender(); };
   (function(){ if(document.getElementById('cliClosedCss')) return; var st=document.createElement('style'); st.id='cliClosedCss';
     st.textContent='.cli-closed{ display:inline-block; font-size:10.5px; font-weight:700; color:#991b1b; border:1px solid #991b1b; background:#fef2f2; padding:0 5px; margin-left:4px; border-radius:0; white-space:nowrap; vertical-align:1px; text-decoration:none; }'
-      +' tr.clx-closed td{ color:#991b1b !important; background:#f3f4f6; } tr.clx-closed td *{ color:#991b1b !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; } tr.clx-closed td .clx-mail-btn{ opacity:.5; }';   // r335: 흐린 바탕 + 진한 적색 글씨
+      +' tr.clx-closed td{ color:#991b1b !important; background:#f3f4f6; } tr.clx-closed td *{ color:#991b1b !important; } tr.clx-closed td .clx-nm{ text-decoration:line-through; } tr.clx-closed td .clx-mail-btn{ opacity:.5; } tr.clx-closed > td:nth-child(2), tr.clx-closed > td:nth-child(4), tr.clx-closed > td:nth-child(5), tr.clx-closed > td:nth-child(6), tr.clx-closed > td:nth-child(7){ text-decoration:line-through; }';   // r335: 흐린 바탕 + 진한 적색 글씨
     document.head.appendChild(st); })();
   // ─── r326: 업체 중복 정리 — 같은 이름 · 사업자번호 한쪽만 있음(또는 둘 다 없음) → 하나로 ───
   var _CLX_BIZTAIL=/\s*[\(\[]\s*(\d{3})\s*-?\s*(\d{2})\s*-?\s*(\d{5})\s*[\)\]]\s*$/;
