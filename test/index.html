@@ -9793,6 +9793,9 @@ function reloadState() {
     "@media (max-width:900px){ #pageMemo > .q-toolbar, #pageDone .dn-tb, #pageWeekly > .q-toolbar, #pagePersonal > div:first-child, #pageMeeting .mt-tb, #pageRules > .q-toolbar{ position:relative !important; top:auto !important; } }",
     "@media (max-width:900px){ #pageWeekly > .q-toolbar .wk-nav331{ position:static; transform:none; margin:0 auto; } #pageWeekly .wk-nav331 .week-label{ width:auto !important; min-width:150px !important; } }"
   ].join('\n'); document.head.appendChild(st); })();   // r331 연차·주간 윗줄
+  (function(){ if(document.getElementById('csWarnCss')) return; var st=document.createElement('style'); st.id='csWarnCss'; st.textContent=[
+    "#csSyncStatus{ border-radius:0 !important; border-width:1px !important; padding:10px 14px !important; font-size:13px !important; line-height:1.5; }"
+  ].join('\n'); document.head.appendChild(st); })();   // r332 카드매출 안내 띠
   (function(){ if(document.getElementById('poCss')) return; var st=document.createElement('style'); st.id='poCss'; st.textContent=[
     '.main:has(#pageOrder.active){ overflow-x:visible !important; }',
     '#pageOrder .po-wrap{ width:100%; }',
