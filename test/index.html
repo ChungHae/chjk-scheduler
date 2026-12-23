@@ -6753,6 +6753,7 @@ function reloadState() {
   };
   function _pendTouchFromCart(){ try{ if(!_qCart||!_qCart.length) return; var p=_pendFind(_qCart[0].vname||''); if(p && _qQuoteNo && p.quoteNo!==_qQuoteNo){ p.quoteNo=_qQuoteNo; saveAll(); } }catch(_e){} }
   function _pendBanner(){
+    return '';   // r327: 안내 띠 숨김 (사용자 12-23)
     var n=_pendWaitCount(); if(!n) return '';
     return '<div class="mm-smc pend"><b>업체 정보 등록 대기 '+n+'건</b><span>견적에서 임시로 등록한 거래처 — 사업자번호·대표자·주소 등을 등록해 주세요</span><a onclick="pendOpen()">등록하러 가기 →</a></div>';
   }
