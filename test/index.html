@@ -9796,6 +9796,22 @@ function reloadState() {
   (function(){ if(document.getElementById('csWarnCss')) return; var st=document.createElement('style'); st.id='csWarnCss'; st.textContent=[
     "#csSyncStatus{ border-radius:0 !important; border-width:1px !important; padding:10px 14px !important; font-size:13px !important; line-height:1.5; }"
   ].join('\n'); document.head.appendChild(st); })();   // r332 카드매출 안내 띠
+  (function(){ if(document.getElementById('mtWideCss')) return; var st=document.createElement('style'); st.id='mtWideCss'; st.textContent=[
+    "#mtBody{ margin:0 calc(var(--mpx) * -1); padding:12px 0 60px !important; }",
+    "#pageMeeting .mt-due{ margin:0 var(--mpx) 12px !important; }",
+    "#pageMeeting .mt-empty{ padding:40px var(--mpx); }",
+    "#pageMeeting .mt-watch{ border-left:none; border-right:none; border-color:#d3dce6; margin:0 0 18px; }",
+    "#pageMeeting .mt-watch summary{ padding:8px var(--mpx); background:#fafafa; }",
+    "#pageMeeting .mt-watch th{ background:#fafafa; color:#888; font-weight:500; font-size:12px; border-bottom:1px solid #d3dce6; }",
+    "#pageMeeting .mt-watch td{ border-bottom-color:#e4e9f0; }",
+    "#pageMeeting .mt-watch tr > *:first-child{ padding-left:var(--mpx); } #pageMeeting .mt-watch tr > *:last-child{ padding-right:var(--mpx); }",
+    "#pageMeeting .mt-list{ border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; }",
+    "#pageMeeting .mt-list th, #pageMeeting .mt-list td{ border-color:#e4e9f0; }",
+    "#pageMeeting .mt-list th{ background:#fafafa; color:#888; font-weight:500; font-size:12px; border-top:none; border-bottom-color:#d3dce6; }",
+    "#pageMeeting .mt-list tr > *:first-child{ border-left:none; } #pageMeeting .mt-list tr > *:last-child{ border-right:none; }",
+    "#pageMeeting .mt-list tr:last-child > td{ border-bottom:none; }",
+    "@media (max-width:700px){ #mtBody{ margin-left:-8px !important; margin-right:-8px !important; } }"
+  ].join('\n'); document.head.appendChild(st); })();   // r333 회의 가로 전체
   (function(){ if(document.getElementById('poCss')) return; var st=document.createElement('style'); st.id='poCss'; st.textContent=[
     '.main:has(#pageOrder.active){ overflow-x:visible !important; }',
     '#pageOrder .po-wrap{ width:100%; }',
@@ -18838,7 +18854,7 @@ function reloadState() {
     var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
     document.querySelectorAll('.page-tab').forEach(t => t.classList.remove('active'));
     if(_SCHED.indexOf(page)>=0){ var _ts=document.getElementById('tabSchedule'); if(_ts) _ts.classList.add('active'); _lastSched=page; }
-    else if(_CLI.indexOf(page)>=0){ var _tc=document.getElementById('tabClients'); if(_tc) _tc.classList.add('active'); }   // r328
+    else if(_CLI.indexOf(page)>=0){ var _tc=document.getElementById('tabClients'); if(_tc) _tc.classList.add('active'); try{ _fxPrewarm(); }catch(_e){} }   // r328 · r333 업체동향 자료 미리
     else if(_ETC.indexOf(page)>=0){ var _te=document.getElementById('tabEtc'); if(_te) _te.classList.add('active'); }
     else if(_ACCT.indexOf(page)>=0){ var _ta=document.getElementById('tabAccounting'); if(_ta) _ta.classList.add('active');
       try{ if(typeof _tdLoadNews==='function') _tdLoadNews(); }catch(_e){}   // r300: 동향 소식 미리 받기
@@ -18930,6 +18946,10 @@ function reloadState() {
   (function(){ var ts=document.getElementById('tabSchedule'); if(ts) ts.addEventListener('click', function(){ switchPage('memo', true); }); })();
   (function(){ var te=document.getElementById('tabEtc'); if(te) te.addEventListener('click', function(){ switchPage('links', true); }); })();
   (function(){ var tc=document.getElementById('tabClients'); if(tc) tc.addEventListener('click', function(){ switchPage('clients', true); }); })();   // r328
+  // r333: 업체동향(매입매출 자료)을 미리 받아 두어 처음 열 때도 기다리지 않게
+  function _fxPrewarm(){ try{ if(!_fbDbUrl || typeof _authUser==='undefined' || !_authUser) return; if(!_fxLoaded && !_fxLoading) _fxEnsureData().catch(function(){}); if(typeof _tdLoadNews==='function') _tdLoadNews(); }catch(_e){} }
+  (function(){ var tc=document.getElementById('tabClients'); if(tc){ tc.addEventListener('mouseenter', _fxPrewarm); tc.addEventListener('touchstart', _fxPrewarm, {passive:true}); }
+    var n=0; setTimeout(function tick(){ n++; if(typeof _fxLoaded!=='undefined' && _fxLoaded) return; if(typeof _authUser!=='undefined' && _authUser && _fbDbUrl){ var go=function(){ _fxPrewarm(); }; if(window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else go(); return; } if(n<40) setTimeout(tick, 3000); }, 3000); })();   // 첫 확인은 3초 뒤(로그인 정보 변수가 아래쪽에서 만들어진다)
   (function(){ var ta=document.getElementById('tabAccounting'); if(ta) ta.addEventListener('click', function(){ switchPage('fxsum', true); }); })();   // r221: 입출금 삭제 → 집계가 기본
   (function(){ var lg=document.querySelector('.brand-logo'); if(lg){ lg.style.cursor='pointer'; lg.title='처음 화면'; lg.addEventListener('click', function(){ switchPage('memo'); }); } })();
 
@@ -22402,11 +22422,21 @@ function reloadState() {
   //  후보 = 업체에 종사업장번호가 비어 있고, 그 지점의 계산서에 '0000' 이 아닌 값이 있는 곳
   //  r164: 후보 = 계산서상 종사업장번호가 "하나로 확정되는" 업체만.
   //   여러 곳인 업체(본점+종사업장 여러 개)는 아무거나 채우면 틀린 값이 되므로 자동 대상에서 뺀다.
+  // r333: _fxVsbList 와 같은 결과를 색인으로 — 계산서를 한 번만 훑는다
+  function _fxVsbIndex(){
+    var byBd={}, byNm={};
+    function add(m,k,v){ var o=m[k]||(m[k]={}); o[v]=1; }
+    function scan(arr){ for(var i=0;i<(arr||[]).length;i++){ var e=arr[i]; if(!e||!e.vsb) continue; var v=_cliSbNorm(e.vsb); if(!v) continue;
+      var d=String(e.vbiz||'').replace(/\D/g,''); if(d) add(byBd, e.biz+'|'+d, v); add(byNm, e.biz+'|'+e.vendor, v); } }
+    scan(fxSalesInv); scan(fxPurchInv);
+    return function(biz, name, vbiz){ var bd=String(vbiz||'').replace(/\D/g,''); var o=bd ? byBd[biz+'|'+bd] : byNm[biz+'|'+name]; return o ? Object.keys(o).sort() : []; };
+  }
   function _clxSbScan(){
     var one=[], many=[];
+    var _vix=_fxVsbIndex();   // r333
     (allClients()||[]).forEach(function(c){
       if(_cliSb(c)) return;
-      var list=_fxVsbList(_cliBr(c), c[0], c[1]);
+      var list=_vix(_cliBr(c), c[0], c[1]);
       var real=list.filter(function(v){ return v!=='0000'; });
       if(!real.length) return;                      // 값이 없거나 0000(본점)뿐 -> 대상 아님
       if(real.length===1 && list.length===1) one.push({ c:c, sb:real[0] });
