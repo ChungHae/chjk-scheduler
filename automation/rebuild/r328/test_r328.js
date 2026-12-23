@@ -7,8 +7,8 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const f
  await pg.goto('file:///tmp/r328h.html'); await pg.waitForTimeout(2000);
  await pg.evaluate(()=>{ document.getElementById('authGate').style.display='none'; });
  let pass=0,fail=0; const ok=(c,m)=>{ if(c){pass++;console.log('✓',m);} else {fail++;console.log('✗',m);} };
- const top=await pg.evaluate(()=>[...document.querySelectorAll('.page-tab')].filter(t=>t.offsetParent!==null||true).map(t=>t.textContent.trim()));
- const want=src.includes('data-page="stmt"')?['사내','거래처','견적','발주','거래명세서','회계','업무','자료실']:['사내','거래처','견적','발주','회계','업무','자료실'];
+ const top=await pg.evaluate(()=>[...document.querySelectorAll('.page-tab')].filter(t=>getComputedStyle(t).display!=='none').map(t=>t.textContent.trim()));
+ const want=src.includes('data-page="stmt">')?['사내','거래처','견적','발주','거래명세서','회계','업무','자료실']:['사내','거래처','견적','발주','회계','업무','자료실'];
  ok(JSON.stringify(top)===JSON.stringify(want), '대카테고리 순서 '+top.join(' · '));
  const vis=id=>pg.evaluate(i=>{ const e=document.getElementById(i); return !!e && getComputedStyle(e).display!=='none'; }, id);
  const subs=id=>pg.evaluate(i=>[...document.querySelectorAll('#'+i+' .sub-tab')].map(t=>t.textContent.trim()), id);
