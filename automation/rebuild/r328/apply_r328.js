@@ -1,5 +1,6 @@
 // r328 적용기 — 대카테고리 정리 (사용자 12-23)
 //  · "일정" → "사내" : 일정 · 완료 · 주간 · 달력 · 회의 · 내규 (내규를 대카테고리에서 사내 안으로)
+//  · 사내 하위 탭 '달력' → '연차'
 //  · "거래처" 새 대카테고리 : 업체 · 업체동향 (사내에서 빼냄)
 //  · 대카테고리 순서 : 사내 · 거래처 · 견적 · 발주 · (거래명세서) · 회계 · 업무 · 자료실
 //    — 매일 보는 사내 → 영업 흐름(거래처 → 견적 → 발주 → 명세서 → 회계) → 그 밖의 업무 → 자료실
@@ -24,6 +25,8 @@ function r328Apply(s){
   s=rep(s, '  <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->\n</nav>\n',
     '  <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->\n  <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->\n</nav>\n'
     +'<nav class="sub-nav" id="clientsSubNav" style="display:none"><!-- r328 거래처 -->\n'+CL+'</nav>\n', 1, "SUBNAV");
+  // 2b) 달력 → 연차 (사용자 12-23)
+  s=rep(s, '  <button class="sub-tab" data-page="personal">달력</button>', '  <button class="sub-tab" data-page="personal">연차</button><!-- r328: 달력 → 연차 -->', 1, "PERSONAL");
   // 3) 페이지 전환
   s=rep(s, "    var _SCHED=['personal','weekly','biz','project','clients','memo','done','meeting','trend'];",
     "    var _SCHED=['personal','weekly','biz','project','memo','done','meeting','rules'];   // r328: 사내 (업체·업체동향은 거래처로, 내규는 여기로)\n    var _CLI=['clients','trend'];   // r328: 거래처", 1, "SCHED");
