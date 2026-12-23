@@ -16,8 +16,8 @@ var NEW_NAV=[
 ].join('\n');
 var ANCHOR="  (function(){ if(document.getElementById('poCss')) return;";
 var CSS=[
- // 연차·주간 윗줄 = 같은 높이(예전 연차 줄 42px), 밑 간격 12px(예전 연차와 같음)
- '#pagePersonal > div:first-child, #pageWeekly > .q-toolbar{ min-height:42px !important; margin-bottom:12px !important; position:sticky !important; }',
+ // 연차·주간 윗줄 = 같은 높이(예전 연차 줄 42px), 밑 간격 24px(사용자 12-23: 12px 의 2배)
+ '#pagePersonal > div:first-child, #pageWeekly > .q-toolbar{ min-height:42px !important; margin-bottom:24px !important; position:sticky !important; }',
  '#pageWeekly > .q-toolbar .wk-nav331{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:6px; }',
  '#pageWeekly > .q-toolbar .wk-nav331 .week-label{ min-width:190px; }',
  // 좁은 화면: .main 이 가로 스크롤 상자라 고정(sticky)이 밀려 내려간다 → 견적처럼 고정 끔
