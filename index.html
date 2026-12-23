@@ -21995,7 +21995,8 @@ function reloadState() {
     function run(){
       wrap.innerHTML=''; wrap.style.display='block';
       try{
-        new daum.Postcode({
+        var _PC=(window.kakao&&window.kakao.Postcode)||(window.daum&&window.daum.Postcode);   // r325
+        new _PC({
           oncomplete: function(data){
             var f=document.getElementById('clxForm'); if(!f) return;
             var z=f.querySelector('.clx-f[data-k="zip"]'), a=f.querySelector('.clx-f[data-k="addr"]'), a2=f.querySelector('.clx-f[data-k="addr2"]');
@@ -22009,9 +22010,9 @@ function reloadState() {
         }).embed(wrap);
       }catch(_e){ wrap.style.display='none'; showInfoModal('주소 검색','주소 검색 화면을 여는 데 실패했습니다. 다시 시도해주세요.'); }
     }
-    if(window.daum && window.daum.Postcode){ run(); return; }
+    if((window.kakao && window.kakao.Postcode) || (window.daum && window.daum.Postcode)){ run(); return; }
     var sc=document.createElement('script');
-    sc.src='https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+    sc.src='https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';   // r325: 카카오 새 도메인 (daumcdn 은 2026-12-01 종료)
     sc.onload=run;
     sc.onerror=function(){ showInfoModal('주소 검색','주소 검색 스크립트를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); };
     document.head.appendChild(sc);
