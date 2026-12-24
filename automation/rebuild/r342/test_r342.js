@@ -22,8 +22,9 @@ const file=path.resolve(process.argv[2]); let pass=0, fail=0; function ok(c,m){ 
   const on=async()=>pg.evaluate(()=>[...document.querySelectorAll('.dso-rg.on')].map(b=>b.textContent).join(','));
   ok(await on()==='','처음엔 선택 없음');
   await pg.click('.dso-rg[data-rg="1w"]'); await pg.waitForTimeout(100); ok(await on()==='1주일','1주일 누르면 그 버튼만 색');
+  await pg.mouse.move(5,880); await pg.waitForTimeout(500);
   const bg=await pg.evaluate(()=>getComputedStyle(document.querySelector('.dso-rg.on')).backgroundColor+' / '+getComputedStyle(document.querySelector('.dso-rg:not(.on)')).backgroundColor);
-  ok(/rgb\((2|3)\d, (5|6)\d, 1\d\d\)/.test(bg.split(' / ')[0]) && /255, 255, 255/.test(bg.split(' / ')[1]),'누른 것 남색 · 나머지 흰색 '+bg);
+  ok(/rgb\(27, 58, 107\)/.test(bg.split(' / ')[0]) && /255, 255, 255/.test(bg.split(' / ')[1]),'누른 것 남색 · 나머지 흰색 '+bg);
   await pg.click('.dso-rg[data-rg="3m"]'); await pg.waitForTimeout(100); ok(await on()==='3개월','3개월로 바뀜');
   await pg.fill('#dsoFrom','2026-12-01'); await pg.dispatchEvent('#dsoFrom','change'); await pg.waitForTimeout(100); ok(await on()==='','날짜를 직접 바꾸면 선택 풀림');
   await pg.setViewportSize({width:390,height:800}); await pg.waitForTimeout(200);
