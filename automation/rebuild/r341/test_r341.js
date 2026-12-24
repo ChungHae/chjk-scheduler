@@ -1,0 +1,47 @@
+// r341 테스트 — 대리점가 (E가) · 기간 버튼 · 엑셀 받기 · 합계 글 없음 · 칸 너비. 사용: node test_r341.js <index.html>
+const { chromium } = require('playwright'); const fs=require('fs'), path=require('path');
+const file=path.resolve(process.argv[2]); let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} }
+(async()=>{
+  const src=fs.readFileSync(file,'utf8').replace('  function _vacUnlimited(id){','window.__T=function(c){return eval(c);}; function _vacUnlimited(id){');
+  const tmp=path.join(path.dirname(file),'_h_r341.html'); fs.writeFileSync(tmp,src);
+  const xl=fs.readFileSync(require.resolve('xlsx/dist/xlsx.full.min.js'),'utf8');
+  const br=await chromium.launch(); const ctx=await br.newContext({viewport:{width:1600,height:900},acceptDownloads:true}); const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(String(e)));
+  await pg.route(/^https?:\/\//, r=>/xlsx/.test(r.request().url())?r.fulfill({body:xl,contentType:'text/javascript'}):r.abort()); await pg.goto('file://'+tmp); await pg.waitForTimeout(2000);
+  await pg.evaluate(()=>{ document.getElementById('authGate').style.display='none'; });
+  const T=c=>pg.evaluate(c2=>window.__T(c2),c);
+  await T(`_authUser={id:'kjs',name:'김재성',role:'admin'}; window.__calls=[];
+    var K=function(off){ return new Date(Date.now()+9*3600000+off*86400000).toISOString().slice(0,10); };
+    window.__store={upd:Date.now(), minFrom:K(-60), orders:{}};
+    [0,-2,-5,-20,-80].forEach(function(o,i){ var no='CN-1-'+i; window.__store.orders[no]={no:no,seq:1,date:K(o),deliDate:K(o),status:'승인',n:1,by:'전승철',remk:'당일출하',items:[{code:'SMC'+i,name:'PN-'+i,qty:2,price:1000,list:1500}]}; });
+    _dsConn=async function(){ return {url:'https://w.test',key:'k',cred:{}}; };
+    _dsPost=async function(c,p,b){ window.__calls.push({p:p,b:b}); if(p==='/orders') return {ok:true,ver:5,orders:[]}; return {ok:true,ver:5,details:[]}; };
+    _fbFetch=async function(u,o){ if(o&&o.method==='PATCH') return {ok:true}; return {ok:true,json:async function(){ return JSON.parse(JSON.stringify(window.__store)); }}; };
+    showInfoModal=function(t,m){ window.__info=t+'|'+m; }; switchPage('dsstatus'); 1`);
+  await pg.waitForTimeout(600);
+  const heads=await pg.evaluate(()=>[...document.querySelectorAll('#pageDsStatus thead th')].map(t=>t.textContent));
+  ok(heads[7]==='대리점가 (E가)','칸 이름: 대리점가 (E가)');
+  ok(await pg.evaluate(()=>!document.getElementById('dsoCnt')),'오른쪽 위 합계 글 없음');
+  const w=await pg.evaluate(()=>[...document.querySelectorAll('#pageDsStatus thead th')].map(t=>Math.round(t.getBoundingClientRect().width)));
+  ok(w[0]>=104&&w[1]>=144&&w[2]>=134&&w[9]>=88&&w[10]<w[3]*1.6,'칸 넓힘 · 비고 줄임 '+w.join(','));
+  const rg=await pg.evaluate(()=>[...document.querySelectorAll('#pageDsStatus .dso-rg')].map(b=>b.textContent).join(','));
+  ok(rg==='3일,1주일,1개월,3개월','기간 버튼 4개 ('+rg+')');
+  const cnt=async()=>pg.evaluate(()=>document.querySelectorAll('#dsoBody tr').length);
+  await pg.click('.dso-rg[data-rg="3d"]'); await pg.waitForTimeout(150); ok(await cnt()===2,'3일 → 2줄');
+  await pg.click('.dso-rg[data-rg="1w"]'); await pg.waitForTimeout(150); ok(await cnt()===3,'1주일 → 3줄');
+  await pg.click('.dso-rg[data-rg="1m"]'); await pg.waitForTimeout(150); ok(await cnt()===4,'1개월 → 4줄');
+  const fv=await pg.evaluate(()=>document.getElementById('dsoFrom').value+'~'+document.getElementById('dsoTo').value);
+  ok(JSON.parse(await T('JSON.stringify(window.__calls)')).length===0,'받은 기간 안이면 서버 안 부름 '+fv);
+  await pg.click('.dso-rg[data-rg="3m"]'); await pg.waitForTimeout(400); ok(await cnt()===5,'3개월 → 5줄');
+  const c3=JSON.parse(await T('JSON.stringify(window.__calls)')); ok(c3.length>=1&&c3[0].p==='/orders','3개월: 아직 안 받은 앞 기간 자동으로 받기 '+(c3[0]&&c3[0].b.from+'~'+c3[0].b.to));
+  await pg.evaluate(()=>{ const w=XLSX.writeFile; XLSX.writeFile=function(wb,n,o){ window.__xlName=n; return w.call(XLSX,wb,n,o); }; });
+  const [dl]=await Promise.all([pg.waitForEvent('download',{timeout:5000}), pg.evaluate(()=>dsoExcel())]);
+  const xn=await pg.evaluate(()=>window.__xlName);
+  const fp=await dl.path(); const XLSX=require('xlsx'); const wb=XLSX.readFile(fp); const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
+  ok(/^대성발주현황_\d{8}-\d{8}\.xlsx$/.test(xn),'엑셀 파일 이름 '+xn);
+  ok(aoa[0].join(',')==='발주일,온라인주문번호,대성코드,규격,수량,매입가,금액,대리점가 (E가),납품요청일,진행자,비고'&&aoa.length===6,'엑셀: 머리줄 + 5줄');
+  ok(aoa[1][2].indexOf('SMC')===0&&aoa[1][4]===2&&aoa[1][6]===2000&&aoa[1][9]==='전승철'&&aoa[1][10]==='당일출하','엑셀: 값 (숫자는 숫자로)');
+  await pg.setViewportSize({width:390,height:800}); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=392),'390px 가로 넘침 없음');
+  ok(!errs.length,'페이지 오류 없음 '+errs.slice(0,2).join(' | '));
+  console.log(`\n[r341] ${pass}/${pass+fail}`); fs.unlinkSync(tmp); await br.close(); process.exit(fail?1:0);
+})();
