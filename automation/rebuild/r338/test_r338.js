@@ -9,7 +9,7 @@ const { chromium } = require('playwright'); const path=require('path');
   document.getElementById('tabOrder').click(); await W(300);
   const nav=document.getElementById('orderSubNav');
   ok('발주 누르면 소카테고리 줄', nav && getComputedStyle(nav).display==='flex');
-  ok('소카테고리 = 대성 발주', nav && [...nav.querySelectorAll('.sub-tab')].map(x=>x.textContent.trim()).join(',')==='대성 발주');
+  ok('소카테고리 = 대성 발주', nav && [...nav.querySelectorAll('.sub-tab')].map(x=>x.textContent.trim()).join(',').indexOf('대성 발주')===0);
   ok('대성 발주 선택됨', nav.querySelector('.sub-tab').classList.contains('active'));
   ok('발주 대카테고리 활성', document.getElementById('tabOrder').classList.contains('active'));
   ok('발주 화면 보임', document.getElementById('pageOrder').classList.contains('active'));

@@ -56,6 +56,8 @@ export default {
         if (p === 'ping') { const deliv = await getDeliv(s).catch(() => null); return json({ ok: true, user: mask(cred.id), cust: s.sess.userName || s.sess.userId || '', deliv }); }
         if (p === 'lookup') return json(await doLookup(s, wb));
         if (p === 'order') return json(await doOrder(s, wb));
+        if (p === 'orders') return json(await doOrders(s, wb));          // v5: 주문현황 목록
+        if (p === 'orderDetails') return json(await doOrderDetails(s, wb)); // v5: 주문 세부내역(최대 15건)
         return json({ ok: false, error: 'not found' }, 404);
       } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
@@ -345,4 +347,41 @@ async function doOrder(s, body) {
   if (ec === 'OK') return { ok: true, ver: 4, tmp: tmpN, orderNo: res.CUST_ORDER_NO || '', seq: res.CUST_ORDER_NO_SEQ || '', sum: sumAmt, overLimit: over > 0 };
   if (ec === 'EMPTY') throw new Error('대성: 등록된 영업담당자가 없습니다 — 대성 영업담당자에게 문의');
   throw new Error('대성 저장 응답: ' + (ec || JSON.stringify(res).slice(0, 200)));
+}
+
+// ── v5: 주문현황 · 세부내역 (조회만, 저장 없음) ──
+function ymd8(x) { return String(x || '').replace(/[^0-9]/g, '').slice(0, 8); }
+async function doOrders(s, body) {
+  const to = ymd8(body.to) || todayKst();
+  const from = ymd8(body.from) || ymd8(new Date(Date.now() + 9 * 3600000 - 60 * 86400000).toISOString());
+  const custId = s.sess.userId || s.sess.custId;
+  const rows = await getJson(s, '/a09/w/agt/saleOrdQ/selectListSaleOrdQ', { fromDate: from, toDate: to, userId: custId, status: '%' });
+  const list = (Array.isArray(rows) ? rows : []).map(r => ({
+    no: r.custOrderNo, seq: r.custOrderNoSeq, date: r.orderDateFormat || r.orderDate, deliDate: r.deliDate, saleNo: r.saleOrderNo || '',
+    status: r.statusCdName || r.statusCd || '', statusCd: r.statusCd || '', n: Number(r.orderQtySum) || 1,
+    first: { name: r.itemName, qty: Number(r.ordrQty) || 0, price: Number(r.unitPrice) || 0, amt: Number(r.salePrice) || 0, vat: Number(r.vatAmt) || 0 },
+    by: r.userName || '', updt: r.updtDate || '',
+  }));
+  return { ok: true, ver: 5, from, to, orders: list };
+}
+async function doOrderDetails(s, body) {
+  const want = (Array.isArray(body.orders) ? body.orders : []).slice(0, 15);
+  const custId = s.sess.userId || s.sess.custId;
+  let store = 'MA001';
+  try { const st = await getJson(s, '/a09/w/agt/saleOrdE/selectMajorStoreCd', { p_CUST_ID: custId }); const v = Array.isArray(st) ? st[0] : st; store = (v && (v.STORE_CD || v.storeCd)) || store; } catch (e) {}
+  const out = [];
+  for (const o of want) {
+    const no = String(o.no || ''); const key = no.replace(/-/g, ''); const seq = String(o.seq || 1);
+    try {
+      const [d, m] = await Promise.all([
+        getJson(s, '/a09/w/agt/saleOrdE/selectCustOrderDetailInfo', { p_CUST_ORDER_NO: key, p_CUST_ORDER_NO_SEQ: seq, p_CUST_ID: custId, p_STORE_CD: store }),
+        getJson(s, '/a09/w/agt/saleOrdE/selectCustOrderMasterInfo', { p_CUST_ORDER_NO: key, p_CUST_ORDER_NO_SEQ: seq }).catch(() => null),
+      ]);
+      const mm = Array.isArray(m) ? m[0] : m;
+      out.push({ no, seq: o.seq, ok: true,
+        remk: (mm && mm.REMK) || '', deliType: (mm && mm.DELI_TYPE) || '', deliCmpy: (mm && mm.DELI_CMPY) || '', deliPlace: (mm && mm.DELI_PLACE) || '',
+        items: (Array.isArray(d) ? d : []).map(r => ({ code: r.ITEM_CD || '', name: r.ITEM_NAME || '', qty: Number(r.ORDR_QTY) || 0, price: Number(r.UNIT_PRICE) || 0, list: Number(r.CUST_TYPE_UNIT_PRICE) || 0 })) });
+    } catch (e) { out.push({ no, seq: o.seq, ok: false, error: String(e && e.message || e) }); }
+  }
+  return { ok: true, ver: 5, details: out };
 }
