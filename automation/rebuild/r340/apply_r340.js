@@ -20,7 +20,7 @@ s=s.split(`b.innerHTML='<tr><td colspan="7" class="po-emp">`).join(`b.innerHTML=
 rep(`var list=_dsoList(); var PER=40;`, `var list=_dsoList(); var PER=60;`);
 rep(`      '#pageDsStatus select.po-flat{ width:auto; }`, `      '#pageDsStatus tr.dso-first td{ border-top:1px solid #c8d2de; } #pageDsStatus tr.dso-cont td.dso-d, #pageDsStatus tr.dso-cont td.dso-no{ color:#c0c7d2; }',
       '#pageDsStatus td.dso-d{ color:#6b7280; white-space:nowrap; } #pageDsStatus td.dso-no{ font-weight:600; color:#14305c; white-space:nowrap; } #pageDsStatus td.dso-by{ color:#374151; white-space:nowrap; } #pageDsStatus td.dso-code{ color:#6b7280; font-size:12px; white-space:nowrap; }',
-      '#pageDsStatus td.dso-rm{ color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:0; }',
+      '#pageDsStatus td.dso-rm{ color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
       '#pageDsStatus table.dso-tbl{ table-layout:fixed; } #pageDsStatus td.dso-nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
       '#pageDsStatus select.po-flat{ width:auto; }`);
 rep(`    if((o.n||1)<=1) return false;                     // 1품목은 목록 줄이 곧 세부내역
