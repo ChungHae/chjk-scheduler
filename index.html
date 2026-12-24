@@ -309,7 +309,7 @@
     #pageClients .inv-toolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin: calc(var(--mpy)*-1) calc(var(--mpx)*-1) 14px; min-height:var(--snh,36px); padding:4px var(--mpx); background:#fff; border:0; border-bottom:1px solid #e5e5e5; box-shadow:0 2px 6px rgba(15,23,42,.06); box-sizing:border-box; }
     #pageClients .inv-flat-label { font-size:12.5px; font-weight:700; color:#14305c; white-space:nowrap; flex-shrink:0; }
     #pageClients .q-flat { box-sizing:border-box; height:26px; padding:4px 6px; margin:0; border:none !important; border-radius:0 !important; background:transparent; outline:none; font-size:13px; font-family:inherit; color:#14305c; }
-    #pageClients input.q-flat { width:260px; max-width:100%; }
+    #pageClients input.q-flat { width:300px; max-width:100%; }   /* r336: 업체동향과 같게 */
     #pageClients .q-flat:hover { background:rgba(27,58,107,.045); }
     #pageClients .q-flat:focus { background:#f2f4f7; }
     #pageClients .q-flat::placeholder { color:#aab4c2; }
@@ -2877,7 +2877,7 @@
   <!-- ─── 업체 관리 페이지 ─────────────────────────────── -->
   <div id="pageClients" class="page-section">
     <div class="q-toolbar inv-toolbar">
-      <span class="inv-flat-label">업체 관리</span>
+      <span class="inv-flat-label">업체관리</span>
       <input type="text" id="clxSearch" class="q-flat" placeholder="업체명·대표자·주소·전화·메일 검색…" autocomplete="off" oninput="clxSearchInput(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault();clxSearchEnd(this.value);}">
       <span class="inv-flat-div"></span>
       <div id="clxBrBtns" style="display:flex;gap:4px"></div>
@@ -3363,7 +3363,7 @@
 <div class="overlay" id="vacationModal" style="display:none">
   <div class="modal" style="max-width:420px">
     <div class="modal-head">
-      <div><h2>연차 등록</h2><div class="sub" id="vacModalSub"></div></div>
+      <div><h2 id="vacModalTitle">연차 등록</h2><div class="sub" id="vacModalSub"></div></div>
       <button class="close-btn" onclick="document.getElementById('vacationModal').style.display='none'">닫기</button>
     </div>
     <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
@@ -3411,7 +3411,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn" onclick="document.getElementById('vacationModal').style.display='none'">닫기</button>
-      <button class="btn btn-primary" onclick="applyVacationRange()">연차 등록</button>
+      <button class="btn btn-primary" id="vacModalOk" onclick="applyVacationRange()">연차 등록</button>
     </div>
   </div>
 </div>
@@ -20385,7 +20385,8 @@ function reloadState() {
         var dt = new Date(x.date+'T12:00:00');
         var lab = (dt.getMonth()+1)+'/'+dt.getDate();
         var tg = x.v.type==='연차' ? '' : (x.v.type==='반차' ? (x.v.timeFrom==='09:00'?' 오전':' 오후') : ' 반반');
-        return '<span style="display:inline-block;background:'+vacColor(x.v.type)+';color:#fff;border-radius:5px;font-size:10px;padding:1px 5px;margin:1px">'+lab+tg+'</span>';
+        var _canE = (m.id===myMemberId || _admin) && !_isViewer();   // r337
+        return '<span'+(_canE?(' onclick="openVacationEdit(\''+m.id+'\',\''+x.date+'\')" title="클릭하여 수정/삭제"'):'')+' style="display:inline-block;background:'+vacColor(x.v.type)+';color:#fff;border-radius:0;font-size:10px;padding:1px 5px;margin:1px'+(_canE?';cursor:pointer':'')+'">'+lab+tg+'</span>';
       }).join('') || '<span style="font-size:11px;color:#bbb">사용 없음</span>';
       var rc = remain<=3 ? '#ef4444' : '#2f5288';
       var _unlM = _vacUnlimited(m.id);
@@ -22743,7 +22744,7 @@ function reloadState() {
       document.body.appendChild(ov);
       ov.addEventListener('click', function(e){ if(e.target===ov) ov.style.display='none'; });
     }
-    ov.innerHTML = '<div style="width:100%;max-width:480px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 14px 44px rgba(27,58,107,.22)">'
+    ov.innerHTML = '<div style="width:100%;max-width:480px;background:#fff;border-radius:0;overflow:hidden;box-shadow:0 14px 44px rgba(27,58,107,.22)">'
       + '<div style="padding:16px 20px;border-bottom:2px solid #1B3A6B"><div style="font-size:16px;font-weight:700;color:#1B3A6B">등록된 연차'+_whoLabel+'</div></div>'
       + '<div style="padding:18px 20px">'
       +   '<div style="font-size:14px;font-weight:700;color:#14305c;margin-bottom:5px">'+dateStr+'</div>'
@@ -22804,6 +22805,60 @@ function reloadState() {
     }
     previewVacation();
   };
+
+  // r337: 연차 수정 모드 — [수정]은 기존 연차를 바꾸는 것 (새로 하나 더 등록되지 않게)
+  (function(){
+    var _orig = null;   // {memberId, dates:[...], snap:{key:entry}}
+    function _clearOrig(){ if(!_orig) return; _orig.dates.forEach(function(ds){ var k=_orig.memberId+'_'+ds, e=entries[k]; if(e){ var c=Object.assign({},e); delete c.vacation; c.status=''; entries[k]=c; } }); }
+    function _restoreOrig(){ if(!_orig) return; Object.keys(_orig.snap).forEach(function(k){ entries[k]=_orig.snap[k]; }); }
+    function _setMode(edit){
+      var t=document.getElementById('vacModalTitle'), b=document.getElementById('vacModalOk');
+      if(t) t.textContent = edit ? '연차 수정' : '연차 등록';
+      if(b) b.textContent = edit ? '수정 저장' : '연차 등록';
+    }
+    var _open = window.openVacationModal;
+    window.openVacationModal = function(targetId){ _orig=null; _setMode(false); return _open.apply(this, arguments); };
+    var _prev = window.previewVacation;
+    window.previewVacation = function(){
+      if(!_orig) return _prev.apply(this, arguments);
+      _clearOrig(); try{ return _prev.apply(this, arguments); } finally { _restoreOrig(); }
+    };
+    var _apply = window.applyVacationRange;
+    window.applyVacationRange = function(){
+      if(!_orig) return _apply.apply(this, arguments);
+      var o=_orig; _clearOrig(); var _c=getVacContext();
+      var modal=document.getElementById('vacationModal');
+      try{ _apply.apply(this, arguments); }catch(e){ _restoreOrig(); throw e; }
+      if(modal && modal.style.display!=='none'){ _restoreOrig(); return; }   // 날짜 없음·잔여 부족 → 원래대로
+      _orig=null; _setMode(false);
+      try{ saveAll(); render(); renderPersonalPage(); updateTodayWidget(); }catch(_e){}
+      var vo=document.getElementById('vacAdminOverlay'); if(vo && vo.style.display!=='none'){ try{ openVacAdmin(); }catch(_e){} }
+      try{ showInfoModal('연차 수정 완료', '기존 '+o.dates.length+'일을 지우고 '+_c.tName+' '+_c.dates.length+'일 ('+_c.from+'~'+_c.to+')으로 수정했습니다.'); }catch(_e){}
+    };
+    window.editVacationDay = function(memberId, dkStr){
+      var ov=document.getElementById('vacEditOverlay'); if(ov) ov.style.display='none';
+      var en=entries[memberId+'_'+dkStr]||{}; var v=en.vacation||{};
+      if(en.status!=='휴가' || !en.vacation) return;
+      var dates = v.type==='연차' ? _vacRunDates(memberId, dkStr).filter(function(ds){ var e=entries[memberId+'_'+ds]; return e && e.vacation && e.vacation.type==='연차'; }) : [dkStr];
+      if(!dates.length) dates=[dkStr];
+      openVacationModal(memberId);
+      var snap={}; dates.forEach(function(ds){ var k=memberId+'_'+ds; snap[k]=entries[k]; });
+      _orig={memberId:memberId, dates:dates, snap:snap}; _setMode(true);
+      if(v.type==='반차'){
+        setVacType('반차'); document.getElementById('vacSingle').value=dkStr; setVacHalf(v.timeFrom==='09:00'?'오전':'오후');
+      } else if(v.type==='반반차'){
+        setVacType('반반차'); document.getElementById('vacSingle').value=dkStr;
+        var sel=document.getElementById('vacQuarterStart'); if(sel && v.timeFrom) sel.value=v.timeFrom;
+      } else {
+        setVacType('연차'); document.getElementById('vacStart').value=dates[0]; document.getElementById('vacEnd').value=dates[dates.length-1];
+      }
+      // 잔여 표시도 기존 연차를 뺀 값으로
+      try{ _clearOrig(); var r=calcVacationRemain(memberId), a=calcVacationAlloc(memberId); _restoreOrig();
+        var sub=document.getElementById('vacModalSub'); if(sub && !_vacUnlimited(memberId)) sub.textContent='수정 중 · 기존 '+dates.length+'일을 빼면 잔여 '+r+'/'+a+'일'; }catch(_e){ _restoreOrig(); }
+      previewVacation();
+    };
+    window.__vacEditing = function(){ return !!_orig; };
+  })();
 
   // ─── 개인 일정 보기 모드 (list / cal) ──────────────────
   let personalViewMode = 'cal';
@@ -22967,7 +23022,9 @@ function reloadState() {
         return esc(m.name);
       }).join(', ');
       var base='font-size:10px;line-height:15px;height:15px;background:'+color+';color:#fff;padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;flex-shrink:0';
-      out.push('<div onclick="event.stopPropagation()" title="'+esc(list.map(function(m){return m.name;}).join(', ')+tag)+'" style="'+base+'">'+namesHtml+esc(tag)+'</div>');
+      var _ownIn = !_isAdmin() && !_isViewer() && list.some(function(m){ return m.id===myMemberId; });   // r337
+      var _barClk = _ownIn ? ('event.stopPropagation();openVacationEdit(\''+myMemberId+'\',\''+dStr+'\')') : 'event.stopPropagation()';
+      out.push('<div onclick="'+_barClk+'" title="'+esc(_ownIn?'내 연차 · 클릭하여 수정/삭제':(list.map(function(m){return m.name;}).join(', ')+tag))+'" style="'+base+(_ownIn?';cursor:pointer':'')+'">'+namesHtml+esc(tag)+'</div>');
     };
     barHtml(yeoncha, '#1B3A6B', ' 연차');
     barHtml(banAM, '#0d9488', ' 오전 반차');
