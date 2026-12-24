@@ -1,0 +1,22 @@
+// r338 테스트 — 업무가 회계 앞 · 발주 → 대성 발주 소카테고리
+const { chromium } = require('playwright'); const path=require('path');
+(async()=>{ const b=await chromium.launch(); const pg=await (await b.newContext({viewport:{width:1500,height:900}})).newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route(/^https?:\/\//, r=>r.abort()); await pg.goto('file://'+path.resolve(process.argv[2])); await pg.waitForTimeout(2500);
+ const r=await pg.evaluate(async()=>{ const W=ms=>new Promise(r=>setTimeout(r,ms)); const res=[]; const ok=(n,c,x)=>res.push((c?'PASS ':'FAIL ')+n+(x?' — '+x:''));
+  document.getElementById('authGate').style.display='none';
+  const tabs=[...document.querySelectorAll('.page-tab')].filter(t=>t.style.display!=='none').map(t=>t.textContent.trim());
+  ok('대카테고리 순서', tabs.join(',')==='사내,거래처,견적,발주,업무,회계,자료실', tabs.join(','));
+  document.getElementById('tabOrder').click(); await W(300);
+  const nav=document.getElementById('orderSubNav');
+  ok('발주 누르면 소카테고리 줄', nav && getComputedStyle(nav).display==='flex');
+  ok('소카테고리 = 대성 발주', nav && [...nav.querySelectorAll('.sub-tab')].map(x=>x.textContent.trim()).join(',')==='대성 발주');
+  ok('대성 발주 선택됨', nav.querySelector('.sub-tab').classList.contains('active'));
+  ok('발주 대카테고리 활성', document.getElementById('tabOrder').classList.contains('active'));
+  ok('발주 화면 보임', document.getElementById('pageOrder').classList.contains('active'));
+  document.querySelector('[data-page="estimate"].page-tab').click(); await W(200);
+  ok('다른 곳 가면 소카테고리 숨김', getComputedStyle(nav).display==='none');
+  nav.querySelector('.sub-tab').click(); await W(200);
+  ok('소카테고리 눌러도 발주 화면', document.getElementById('pageOrder').classList.contains('active') && document.getElementById('tabOrder').classList.contains('active'));
+  return res; });
+ r.forEach(x=>console.log(x)); if(errs.length) console.log('ERR',errs.slice(0,3).join(' | '));
+ const fail=r.filter(x=>x.startsWith('FAIL')).length+(errs.length?1:0); console.log((fail?'FAILED ':'ALL PASS ')+(r.length-fail)+'/'+r.length); await b.close(); process.exit(fail?1:0); })();

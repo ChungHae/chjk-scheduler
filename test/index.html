@@ -2902,10 +2902,10 @@
   <button class="page-tab active" id="tabSchedule">사내</button><!-- r328: 일정 → 사내 (내규 포함) -->
   <button class="page-tab" id="tabClients">거래처</button><!-- r328: 업체 · 업체동향 -->
   <button class="page-tab" data-page="estimate">견적</button>
-  <button class="page-tab" data-page="order">발주</button><!-- r267 -->
+  <button class="page-tab" id="tabOrder">발주</button><!-- r267 · r338: 발주 소카테고리 (대성 발주) -->
   <button class="page-tab" data-page="stmt" style="display:none">거래명세서</button><!-- r273 · r329: 숨김 (사용자 12-23) -->
-  <button class="page-tab" id="tabAccounting">회계</button>
   <button class="page-tab" id="tabEtc">업무</button><!-- r252: 구 '기타' · r276: 이름 정리 · r279: 매입처가 이 아래로 -->
+  <button class="page-tab" id="tabAccounting">회계</button>
   <button class="page-tab" data-page="files">자료실</button>
 </nav>
 <nav class="sub-nav" id="acctSubNav" style="display:none">
@@ -2929,6 +2929,9 @@
   <button class="sub-tab" data-page="personal">연차</button><!-- r328: 달력 → 연차 -->
   <button class="sub-tab" data-page="meeting">회의</button><!-- r187 -->
   <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->
+</nav>
+<nav class="sub-nav" id="orderSubNav" style="display:none"><!-- r338 발주 -->
+  <button class="sub-tab" data-page="order">대성 발주</button>
 </nav>
 <nav class="sub-nav" id="clientsSubNav" style="display:none"><!-- r328 거래처 -->
   <button class="sub-tab" data-page="clients">업체정보</button>
@@ -18849,12 +18852,14 @@ function reloadState() {
     // 견적 작성 중 다른 카테고리로 이동 → 저장 여부 확인 (저장 안 하면 비움)
     try{ if(typeof _qLeaveGuard==='function' && _qLeaveGuard(page)) return; }catch(_e){}
     var _SCHED=['personal','weekly','biz','project','memo','done','meeting','rules'];   // r328: 사내 (업체·업체동향은 거래처로, 내규는 여기로)
+    var _ORD=['order'];   // r338
     var _CLI=['clients','trend'];   // r328: 거래처   // r308 업체동향   // r179·r184·r187
     var _ETC=['links','purchase','inventory','audit'];   // r278 · r279 매입처 · r282 재고를 업무 아래로
     var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
     document.querySelectorAll('.page-tab').forEach(t => t.classList.remove('active'));
     if(_SCHED.indexOf(page)>=0){ var _ts=document.getElementById('tabSchedule'); if(_ts) _ts.classList.add('active'); _lastSched=page; }
     else if(_CLI.indexOf(page)>=0){ var _tc=document.getElementById('tabClients'); if(_tc) _tc.classList.add('active'); try{ _fxPrewarm(); }catch(_e){} }   // r328 · r333 업체동향 자료 미리
+    else if(_ORD.indexOf(page)>=0){ var _to=document.getElementById('tabOrder'); if(_to) _to.classList.add('active'); }   // r338
     else if(_ETC.indexOf(page)>=0){ var _te=document.getElementById('tabEtc'); if(_te) _te.classList.add('active'); }
     else if(_ACCT.indexOf(page)>=0){ var _ta=document.getElementById('tabAccounting'); if(_ta) _ta.classList.add('active');
       try{ if(typeof _tdLoadNews==='function') _tdLoadNews(); }catch(_e){}   // r300: 동향 소식 미리 받기
@@ -18864,6 +18869,7 @@ function reloadState() {
     var _fnav=document.getElementById('fileGroupTabs'); if(_fnav) _fnav.style.display = (page==='files') ? 'flex' : 'none';
     var _enav=document.getElementById('estimateSubNav'); if(_enav) _enav.style.display = (page==='estimate') ? 'flex' : 'none';
     var _etcnav=document.getElementById('etcSubNav'); if(_etcnav) _etcnav.style.display = _ETC.indexOf(page)>=0 ? 'flex' : 'none';
+    var _ordnav=document.getElementById('orderSubNav'); if(_ordnav) _ordnav.style.display = _ORD.indexOf(page)>=0 ? 'flex' : 'none';   // r338
     var _clinav=document.getElementById('clientsSubNav'); if(_clinav) _clinav.style.display = _CLI.indexOf(page)>=0 ? 'flex' : 'none';   // r328
     var _acctnav=document.getElementById('acctSubNav'); if(_acctnav) _acctnav.style.display = _ACCT.indexOf(page)>=0 ? 'flex' : 'none';
     try{ _fxSyncAcctNav(); }catch(_e){}   // r214: '자료 업로드' 는 마스터만
@@ -18945,7 +18951,8 @@ function reloadState() {
   });
   (function(){ var ts=document.getElementById('tabSchedule'); if(ts) ts.addEventListener('click', function(){ switchPage('memo', true); }); })();
   (function(){ var te=document.getElementById('tabEtc'); if(te) te.addEventListener('click', function(){ switchPage('links', true); }); })();
-  (function(){ var tc=document.getElementById('tabClients'); if(tc) tc.addEventListener('click', function(){ switchPage('clients', true); }); })();   // r328
+  (function(){ var tc=document.getElementById('tabClients'); if(tc) tc.addEventListener('click', function(){ switchPage('clients', true); }); })();
+  (function(){ var to=document.getElementById('tabOrder'); if(to) to.addEventListener('click', function(){ switchPage('order', true); }); })();   // r338: 발주 소카테고리   // r328
   // r333: 업체동향(매입매출 자료)을 미리 받아 두어 처음 열 때도 기다리지 않게
   function _fxPrewarm(){ try{ if(!_fbDbUrl || typeof _authUser==='undefined' || !_authUser) return; if(!_fxLoaded && !_fxLoading) _fxEnsureData().catch(function(){}); if(typeof _tdLoadNews==='function') _tdLoadNews(); }catch(_e){} }
   (function(){ var tc=document.getElementById('tabClients'); if(tc){ tc.addEventListener('mouseenter', _fxPrewarm); tc.addEventListener('touchstart', _fxPrewarm, {passive:true}); }

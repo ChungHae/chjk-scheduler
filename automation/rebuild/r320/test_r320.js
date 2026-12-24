@@ -10,7 +10,7 @@ const file=path.resolve(process.argv[2]); let pass=0, fail=0; function ok(c,m){ 
     await pg.route(/^https?:\/\//, r=>r.abort()); await pg.goto('file://'+tmp); await pg.waitForTimeout(2000);
     await pg.evaluate(()=>{ document.getElementById('authGate').style.display='none'; });
     await pg.evaluate(()=>__T(`_authUser={id:'kjs',name:'김재성',role:'admin'}; saveAll=function(){}; var n=Date.now(); quoteSaved=[{id:'qs1',title:'Q-1',vname:'JAMO',count:2,total:1000,savedBy:'김재성',savedAt:n,dsOrders:[{at:n,no:'SO1',n:1,sum:10,branch:'서울',by:'김재성'}]}];`));
-    await pg.click('.page-tab[data-page="order"]'); await pg.waitForTimeout(300);
+    await pg.click('#tabOrder, .page-tab[data-page="order"]'); await pg.waitForTimeout(300);
     await pg.evaluate(()=>__T(`_poNew(); _ds.qid='qs1'; _ds.qno='Q-1'; _ds.lines=[{pn:'SY5120',qty:2,e:38810,buy:25230,sell:30000,st:'ok',on:true,code:'SMC1',price:38810,stock:{'서울':3}}]; renderOrderPage();`));
     const r=await pg.evaluate(()=>{ const pg=document.getElementById('pageOrder'), main=document.querySelector('.main');
       const rad=[...pg.querySelectorAll('*')].filter(e=>e.type!=='checkbox' && parseFloat(getComputedStyle(e).borderTopLeftRadius)>0).map(e=>e.tagName+'.'+e.className);
