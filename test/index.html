@@ -10159,16 +10159,16 @@ function reloadState() {
     var rb=document.getElementById('dsoSyncBtn'); if(rb) rb.disabled=_dso.busy;
     [].forEach.call(document.querySelectorAll('#pageDsStatus .dso-rg'), function(b){ b.classList.toggle('on', b.getAttribute('data-rg')===(_dso.rg||'')); });   // r342
     if(!b) return;
-    if(!_dso.data){ b.innerHTML='<tr><td colspan="11" class="po-emp">불러오는 중…</td></tr>'; return; }
+    if(!_dso.data){ b.innerHTML='<tr><td colspan="12" class="po-emp">불러오는 중…</td></tr>'; return; }
     var list=_dsoList(); var PER=60; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
     var cnt=document.getElementById('dsoCnt'); if(cnt){ var ni=0, sum=0; list.forEach(function(x){ x.items.forEach(function(it){ ni++; sum+=(Number(it.qty)||0)*(Number(it.price)||0); }); }); cnt.textContent='주문 '+list.length+'건 · 품목 '+ni+'줄 · 매입 '+_dsFmt(sum)+'원'; }
-    if(!list.length){ b.innerHTML='<tr><td colspan="11" class="po-emp">'+(Object.keys((_dso.data||{}).orders||{}).length?'조건에 맞는 주문이 없습니다':'[새로 받기]를 누르면 대성 주문현황을 받아 옵니다')+'</td></tr>'; }
+    if(!list.length){ b.innerHTML='<tr><td colspan="12" class="po-emp">'+(Object.keys((_dso.data||{}).orders||{}).length?'조건에 맞는 주문이 없습니다':'[새로 받기]를 누르면 대성 주문현황을 받아 옵니다')+'</td></tr>'; }
     else b.innerHTML=list.slice((_dso.page-1)*PER, _dso.page*PER).map(function(x){
       var o=x.o;   // r340: 한 줄에 한 품목 (주문 머리줄 없음)
       return x.items.map(function(it, k){ var a=(Number(it.qty)||0)*(Number(it.price)||0);
         return '<tr class="'+(k===0?'dso-first':'dso-cont')+'"><td class="c dso-d">'+esc(o.date||'')+'</td><td class="c dso-no">'+esc(o.no||'')+'</td><td class="c dso-code">'+esc(it.code||'')+'</td>'
           +'<td class="dso-nm">'+esc(it.name||'')+'</td><td class="r">'+_dsFmt(it.qty)+'</td><td class="r">'+_dsFmt(it.price)+'</td><td class="r"><b>'+_dsFmt(a)+'</b></td>'
-          +'<td class="r dso-list">'+(it.list?_dsFmt(it.list):'')+'</td><td class="c dso-dd">'+esc(o.deliDate||'')+'</td><td class="c dso-by">'+esc(o.by||'')+'</td>'
+          +'<td class="r dso-list">'+(it.list?_dsFmt(it.list):'')+'</td><td class="c dso-dd">'+esc(o.deliDate||'')+'</td><td class="c dso-by">'+esc(o.by||'')+'</td><td class="c dso-st" style="color:'+_dsoStCls(o.status)+'">'+esc(o.status||'')+'</td>'   /* r344: 진행상태 칸 */
           +'<td class="dso-rm" title="'+esc(o.remk||'')+'">'+esc(o.remk||'')+'</td></tr>'; }).join('');
     }).join('');
     var pg=document.getElementById('dsoPager');
@@ -10182,11 +10182,11 @@ function reloadState() {
   };
   window.dsoExcel=function(){   // r341: 엑셀 받기 (지금 조건의 품목 줄 전체)
     if(typeof XLSX==='undefined'){ showInfoModal('엑셀','엑셀 도구를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
-    var list=_dsoList(); var rows=[['발주일','온라인주문번호','대성코드','규격','수량','매입가','금액','대리점가 (E가)','납품요청일','진행자','비고']];
+    var list=_dsoList(); var rows=[['발주일','온라인주문번호','대성코드','규격','수량','매입가','금액','대리점가 (E가)','납품요청일','진행자','진행상태','비고']];
     list.forEach(function(x){ var o=x.o; x.items.forEach(function(it){ var q=Number(it.qty)||0, p=Number(it.price)||0;
-      rows.push([o.date||'', o.no||'', it.code||'', it.name||'', q, p, q*p, Number(it.list)||'', o.deliDate||'', o.by||'', o.remk||'']); }); });
+      rows.push([o.date||'', o.no||'', it.code||'', it.name||'', q, p, q*p, Number(it.list)||'', o.deliDate||'', o.by||'', o.status||'', o.remk||'']); }); });
     if(rows.length<2){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
-    var ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:11},{wch:16},{wch:15},{wch:28},{wch:7},{wch:11},{wch:12},{wch:12},{wch:11},{wch:8},{wch:30}];
+    var ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:11},{wch:16},{wch:15},{wch:28},{wch:7},{wch:11},{wch:12},{wch:12},{wch:11},{wch:8},{wch:8},{wch:30}];
     for(var r=1;r<rows.length;r++){ [4,5,6,7].forEach(function(c){ var a=XLSX.utils.encode_cell({r:r,c:c}); if(ws[a] && typeof ws[a].v==='number') ws[a].z='#,##0'; }); }
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '대성 발주현황');
     XLSX.writeFile(wb, '대성발주현황_'+(_dso.from||'').replace(/-/g,'')+'-'+(_dso.to||'').replace(/-/g,'')+'.xlsx');
@@ -10213,8 +10213,8 @@ function reloadState() {
       +'<span class="dso-rgs">'+[['3d','3일'],['1w','1주일'],['1m','1개월'],['3m','3개월']].map(function(p){ return '<button class="btn po-tbtn dso-rg" data-rg="'+p[0]+'" onclick="dsoRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
       +'<button class="btn btn-primary po-tbtn" id="dsoSyncBtn" onclick="dsoSync()" title="이 기간의 대성 주문현황과 세부내역을 새로 받아 옵니다">새로 받기</button><span class="po-cnt" id="dsoMsg"></span>'
       +'<span style="flex:1"></span><button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
-      +'<div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col></colgroup>'
-      +'<thead><tr><th>발주일</th><th>온라인주문번호</th><th>대성코드</th><th>규격</th><th>수량</th><th>매입가</th><th>금액</th><th>대리점가 (E가)</th><th>납품요청일</th><th>진행자</th><th>비고</th></tr></thead><tbody id="dsoBody"></tbody></table></div>'
+      +'<div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col style="width:84px"><col></colgroup>'
+      +'<thead><tr><th>발주일</th><th>온라인주문번호</th><th>대성코드</th><th>규격</th><th>수량</th><th>매입가</th><th>금액</th><th>대리점가 (E가)</th><th>납품요청일</th><th>진행자</th><th>진행상태</th><th>비고</th></tr></thead><tbody id="dsoBody"></tbody></table></div>'
       +'<div id="dsoPager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0"></div></div></div>';
     _dsoPaint();
     await _dsoLoad(true); _dsoPaint();
@@ -10233,7 +10233,7 @@ function reloadState() {
       '#pageDsStatus td.dso-d{ color:#6b7280; white-space:nowrap; } #pageDsStatus td.dso-no{ font-weight:600; color:#14305c; white-space:nowrap; } #pageDsStatus td.dso-by{ color:#374151; white-space:nowrap; } #pageDsStatus td.dso-code{ color:#6b7280; font-size:12px; white-space:nowrap; }',
       '#pageDsStatus td.dso-rm{ display:table-cell; max-width:none; color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
       '#pageDsStatus table.dso-tbl{ table-layout:fixed; } #pageDsStatus td.dso-nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
-      '#pageDsStatus .dso-rgs{ display:inline-flex; gap:4px; }',
+      '#pageDsStatus .dso-rgs{ display:inline-flex; gap:4px; }', '#pageDsStatus td.dso-st{ font-weight:700; white-space:nowrap; }',
       '#pageDsStatus .dso-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; }',
       '#pageDsStatus .dso-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
       '#pageDsStatus #dsoExcelBtn{ width:26px; min-width:26px; height:26px; border-radius:0; border-color:#1B3A6B; color:#1B3A6B; flex:0 0 auto; }',
