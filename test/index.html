@@ -10157,6 +10157,7 @@ function reloadState() {
     var b=document.getElementById('dsoBody'), m=document.getElementById('dsoMsg');
     if(m){ var u=_dso.data&&_dso.data.upd; m.innerHTML=_dso.msg?('<span style="color:'+(/실패/.test(_dso.msg)?'#dc2626':'#2f5288')+'">'+esc(_dso.msg)+'</span>'):(u?('마지막 받음 '+esc(new Date(u).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))):'아직 받은 자료 없음'); }
     var rb=document.getElementById('dsoSyncBtn'); if(rb) rb.disabled=_dso.busy;
+    [].forEach.call(document.querySelectorAll('#pageDsStatus .dso-rg'), function(b){ b.classList.toggle('on', b.getAttribute('data-rg')===(_dso.rg||'')); });   // r342
     if(!b) return;
     if(!_dso.data){ b.innerHTML='<tr><td colspan="11" class="po-emp">불러오는 중…</td></tr>'; return; }
     var list=_dsoList(); var PER=60; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
@@ -10176,7 +10177,7 @@ function reloadState() {
   window.dsoRange=function(k){   // r341: 기간 버튼 — 오늘까지 3일·1주일·1개월·3개월
     var days={'3d':3,'1w':7,'1m':30,'3m':91}[k]||30; var to=_dsoYmd(_dsoKst(0)), from=_dsoYmd(_dsoKst(-(days-1)));
     var f=document.getElementById('dsoFrom'), t=document.getElementById('dsoTo'); if(f) f.value=from; if(t) t.value=to;
-    _dso.from=from; _dso.to=to; _dso.page=1; _dsoPaint();
+    _dso.from=from; _dso.to=to; _dso.page=1; _dso.rg=k; _dsoPaint();
     var D=_dso.data||{}; var mf=D.minFrom||'';
     if(!_dso.busy && (!mf || from<mf)) _dsoSync(from, mf && mf>from ? mf : to, true);   // 아직 안 받은 앞 기간은 자동으로 받기
   };
@@ -10194,7 +10195,7 @@ function reloadState() {
   window.dsoPage=function(n){ _dso.page=n; _dsoPaint(); try{ document.getElementById('pageDsStatus').scrollIntoView({block:'start'}); }catch(_e){} };
   window.dsoSearch=function(v){ _dso.q=String(v||'').trim(); _dso.page=1; _dsoPaint(); };
   window.dsoSetSt=function(v){ _dso.st=v||'all'; _dso.page=1; _dsoPaint(); };
-  window.dsoSetRange=function(){ var f=document.getElementById('dsoFrom'), t=document.getElementById('dsoTo'); _dso.from=f?f.value:''; _dso.to=t?t.value:''; _dso.page=1; _dsoPaint(); };
+  window.dsoSetRange=function(){ _dso.rg=''; var f=document.getElementById('dsoFrom'), t=document.getElementById('dsoTo'); _dso.from=f?f.value:''; _dso.to=t?t.value:''; _dso.page=1; _dsoPaint(); };
   window.dsoSync=function(){
     var f=(document.getElementById('dsoFrom')||{}).value || _dsoYmd(_dsoKst(-60));
     var t=(document.getElementById('dsoTo')||{}).value || _dsoYmd(_dsoKst(0));
@@ -10210,10 +10211,9 @@ function reloadState() {
       +'<input class="po-flat" id="dsoQ" placeholder="규격 · 대성코드 · 주문번호 · 요청사항 검색" value="'+esc(_dso.q)+'" oninput="dsoSearch(this.value)" autocomplete="off">'
       +'<span class="po-div"></span><select class="po-flat" id="dsoSt" onchange="dsoSetSt(this.value)">'+sts.map(function(s){ return '<option value="'+s+'"'+(_dso.st===s?' selected':'')+'>'+(s==='all'?'상태 전체':s)+'</option>'; }).join('')+'</select>'
       +'<span class="po-div"></span><input type="date" class="po-flat" id="dsoFrom" value="'+esc(_dso.from)+'" onchange="dsoSetRange()" style="width:128px"><span class="po-sub" style="display:inline">~</span><input type="date" class="po-flat" id="dsoTo" value="'+esc(_dso.to)+'" onchange="dsoSetRange()" style="width:128px">'
-      +'<button class="btn btn-primary po-tbtn" id="dsoSyncBtn" onclick="dsoSync()" title="이 기간의 대성 주문현황과 세부내역을 새로 받아 옵니다">새로 받기</button>'
-      +'<span class="po-div"></span>'+[['3d','3일'],['1w','1주일'],['1m','1개월'],['3m','3개월']].map(function(p){ return '<button class="btn po-tbtn dso-rg" data-rg="'+p[0]+'" onclick="dsoRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')   // r341: 기간 버튼
-      +'<span class="po-div"></span><button class="btn po-tbtn" onclick="dsoExcel()" title="지금 보이는 조건의 품목 줄 전체를 엑셀로 받습니다">엑셀</button>'
-      +'<span class="po-cnt" id="dsoMsg"></span></div>'
+      +'<span class="dso-rgs">'+[['3d','3일'],['1w','1주일'],['1m','1개월'],['3m','3개월']].map(function(p){ return '<button class="btn po-tbtn dso-rg" data-rg="'+p[0]+'" onclick="dsoRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
+      +'<button class="btn btn-primary po-tbtn" id="dsoSyncBtn" onclick="dsoSync()" title="이 기간의 대성 주문현황과 세부내역을 새로 받아 옵니다">새로 받기</button><span class="po-cnt" id="dsoMsg"></span>'
+      +'<span style="flex:1"></span><button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
       +'<div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col></colgroup>'
       +'<thead><tr><th>발주일</th><th>온라인주문번호</th><th>대성코드</th><th>규격</th><th>수량</th><th>매입가</th><th>금액</th><th>대리점가 (E가)</th><th>납품요청일</th><th>진행자</th><th>비고</th></tr></thead><tbody id="dsoBody"></tbody></table></div>'
       +'<div id="dsoPager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0"></div></div></div>';
@@ -10234,7 +10234,12 @@ function reloadState() {
       '#pageDsStatus td.dso-d{ color:#6b7280; white-space:nowrap; } #pageDsStatus td.dso-no{ font-weight:600; color:#14305c; white-space:nowrap; } #pageDsStatus td.dso-by{ color:#374151; white-space:nowrap; } #pageDsStatus td.dso-code{ color:#6b7280; font-size:12px; white-space:nowrap; }',
       '#pageDsStatus td.dso-rm{ display:table-cell; max-width:none; color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
       '#pageDsStatus table.dso-tbl{ table-layout:fixed; } #pageDsStatus td.dso-nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
-      '#pageDsStatus .dso-rg{ padding:0 8px; }',
+      '#pageDsStatus .dso-rgs{ display:inline-flex; gap:4px; }',
+      '#pageDsStatus .dso-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; }',
+      '#pageDsStatus .dso-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
+      '#pageDsStatus #dsoExcelBtn{ width:26px; min-width:26px; height:26px; border-radius:0; border-color:#1B3A6B; color:#1B3A6B; flex:0 0 auto; }',
+      '#pageDsStatus #dsoExcelBtn svg{ width:15px; height:15px; }',
+      '#pageDsStatus #dsoExcelBtn[data-tip]:hover::after, #pageDsStatus #dsoExcelBtn[data-tip]:focus-visible::after{ left:auto; right:0; transform:none; }',
       '#pageDsStatus select.po-flat{ width:auto; } #pageDsStatus #dsoMsg{ white-space:normal; min-width:0; }',
       '@media (max-width:900px){ #pageDsStatus .po-toolbar input#dsoQ{ width:200px; } #pageDsStatus .dso-rm{ max-width:200px; } }'
     ].join('\n'); document.head.appendChild(st); })();
