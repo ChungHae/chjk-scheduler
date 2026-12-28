@@ -1,0 +1,32 @@
+name: 거래처 재무 자료 (DART → 업체동향)
+
+# r349: 업체동향 '회계 건강성' 자료를 매주 월요일 06:20(한국시간)에 DART 에서 새로 받는다.
+# 공개 저장소라 실행 기록에 거래처 이름·금액을 남기지 않는다(건수만).
+on:
+  schedule:
+    - cron: "20 21 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dart-fin-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 의존성 설치
+        run: pip install firebase-admin==6.5.0
+      - name: 재무 자료 받기
+        working-directory: automation
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python dart_fin.py

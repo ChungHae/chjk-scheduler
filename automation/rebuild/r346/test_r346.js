@@ -36,8 +36,9 @@ let pass=0, fail=0; const ok=(c,n,e)=>{ c?pass++:fail++; console.log((c?'  ok ':
   ok(/한 달 전/.test(await txt())&&/나빠진 곳 [1-9]/.test(await txt()),'한 달 전 칸 · 나빠진 곳 단추');
   if(SHOT) await pg.screenshot({path:SHOT+'/list.png'});
   await T(`tdSet('f','worse')`); const w=await pg.$$eval('#pageTrend tr.td-row',a=>a.length); ok(w===st.filter(x=>x[3]>0).length&&w>0,'나빠진 곳만 거르기',w); await T(`tdSet('f','all')`);
+  const mc=()=>pg.$$eval('#pageTrend thead th',a=>a.findIndex(t=>/최근 3개월 매출/.test(t.innerText)));   // r349 에서 칸이 늘어 제목으로 찾는다
   const col=async n=>pg.$$eval('#pageTrend tr.td-row',(a,n)=>a.map(r=>+r.children[n].innerText.replace(/[^\d-]/g,'')||0),n), so=(a,s)=>a.every((v,i)=>!i||s*(v-a[i-1])>=0);
-  await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(so(await col(4),-1),'매출 칸 제목 → 큰 순'); await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(so(await col(4),1),'한 번 더 → 작은 순'); await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(await T(`_td.sk`)==='','세 번째는 원래 차례');
+  await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(so(await col(await mc()),-1),'매출 칸 제목 → 큰 순'); await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(so(await col(await mc()),1),'한 번 더 → 작은 순'); await pg.click('#pageTrend th.td-s:has-text("최근 3개월 매출")'); ok(await T(`_td.sk`)==='','세 번째는 원래 차례');
   await pg.click('#pageTrend tr.td-row:has-text("나빠짐테크")'); await pg.waitForTimeout(100);
   ok(await pg.$$eval('.td-flow tr:first-child td',a=>a.length)===7,'6개월 상태 표');
   await pg.selectOption('#tdOwnerSel','이영희'); ok(await T(`clientOwner.m['나빠짐테크'].who+'/'+_tdAll().find(function(r){return r.name==='나빠짐테크';}).who`)==='이영희/이영희','담당 지정이 바로 반영');
