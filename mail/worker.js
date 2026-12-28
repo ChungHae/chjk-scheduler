@@ -1,4 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
+// v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -23,6 +24,14 @@
 //   POST /wmis/order  {cred, deli, deliDate, remk, items:[{code,qty,pn}], dryRun?} → { ok, orderNo }
 //   대성 아이디·비밀번호: Worker 변수 WMIS_ID / WMIS_PW 가 있으면 그것, 없으면 사내전산 [대성 설정]에서 보낸 cred.
 //   요청마다 새로 로그인하고 세션은 보관하지 않는다. 비밀번호는 응답·로그에 남기지 않는다.
+// ── v6 전자세금계산서 (팝빌 → 국세청 홈택스, 같은 열쇠 X-Mail-Key) ──
+//   POPBILL_LINKID / POPBILL_SECRETKEY = 팝빌 연동신청 때 메일로 받은 값 (보안 비밀)
+//   POPBILL_LIVE = on 이면 실제 발행. 없거나 다른 값이면 팝빌 테스트 환경(국세청 신고 안 됨, 거래처 메일도 보내지 않음)
+//   POST /tax/ping   {branch}                       → { ok, live, point, unitCost, certExpire, certError }
+//   POST /tax/issue  {branch, key, inv, live?, late?} → { ok, live, nts, existed? }   같은 key 는 한 번만 발행된다
+//   POST /tax/info   {branch, keys:[…≤50]}          → { ok, live, items:[{key,stateCode,nts,…}] }
+//   POST /tax/cancel {branch, key, memo}            → { ok, live }   국세청 전송 전에만 된다
+//   POST /tax/url    {branch, what:'view'|'cert'|'charge', key?} → { ok, url }   30초짜리 주소
 // GET /ping → { ok:true, user:"ch***@chjk.co.kr", accounts:{ seoul:"ch***@…", hs:"hs***@…"|null } }
 
 import { connect } from 'cloudflare:sockets';
@@ -60,6 +69,16 @@ export default {
         if (p === 'orderDetails') return json(await doOrderDetails(s, wb)); // v5: 주문 세부내역(최대 15건)
         return json({ ok: false, error: 'not found' }, 404);
       } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (url.pathname.indexOf('/tax/') === 0) {   // v6: 전자세금계산서 (팝빌)
+      if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
+      if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
+      let tb; try { tb = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
+      try {
+        const run = TAX_ROUTES[url.pathname.slice(5)];
+        if (!run) return json({ ok: false, error: 'not found' }, 404);
+        return json(await run(pbOpen(env, tb.branch), tb));
+      } catch (e) { return json({ ok: false, code: (e && e.pbCode) || 0, error: String(e && e.message || e) }, 502); }
     }
     if (request.method === 'GET' && url.pathname === '/ping') return json({ ok: true, user: env.SMTP_USER ? maskUser(env.SMTP_USER) : null, accounts: { seoul: ACC.seoul.user ? maskUser(ACC.seoul.user) : null, hs: ACC.hs.user ? maskUser(ACC.hs.user) : null } });
     if (request.method !== 'POST' || url.pathname !== '/send') return json({ ok: false, error: 'not found' }, 404);
@@ -385,3 +404,131 @@ async function doOrderDetails(s, body) {
   }
   return { ok: true, ver: 5, details: out };
 }
+
+// ═══════════════ v6: 전자세금계산서 — 팝빌 API (인증·주소는 팝빌 공식 node SDK 1.64.2 와 같다) ═══════════════
+const TAX_CORP = { '서울': '1138114978', '화성': '4068502616' };   // 공급자 사업자번호는 여기서만 정한다
+const PB_AUTH = 'https://auth.linkhub.co.kr';
+
+function pbOpen(env, branch) {
+  const corp = TAX_CORP[branch];
+  if (!corp) throw new Error('지점은 서울 또는 화성이어야 합니다');
+  if (!env.POPBILL_LINKID || !env.POPBILL_SECRETKEY) throw new Error('팝빌 연동키(POPBILL_LINKID / POPBILL_SECRETKEY)가 Worker 에 없습니다');
+  const live = String(env.POPBILL_LIVE || '').trim().toLowerCase() === 'on';
+  return { corp, live, linkId: env.POPBILL_LINKID, secret: env.POPBILL_SECRETKEY, service: live ? 'POPBILL' : 'POPBILL_TEST',
+    base: live ? 'https://popbill.linkhub.co.kr' : 'https://popbill-test.linkhub.co.kr', token: null };
+}
+function b64ToBytes(b) { return Uint8Array.from(atob(b), c => c.charCodeAt(0)); }
+function bytesToB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+async function pbRead(r) {
+  const t = await r.text(); let j = null;
+  try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok) { const e = new Error('팝빌: ' + ((j && j.message) || ('HTTP ' + r.status)) + (j && j.code ? ' (' + j.code + ')' : '')); e.pbCode = (j && j.code) || 0; throw e; }
+  return j;
+}
+async function pbToken(pb) {
+  if (pb.token) return pb.token;
+  const uri = '/' + pb.service + '/Token', date = new Date().toISOString(), enc = new TextEncoder();
+  const body = JSON.stringify({ access_id: pb.corp, scope: ['member', '110'] });
+  const digest = bytesToB64(await crypto.subtle.digest('SHA-256', enc.encode(body)));
+  // '*' = 토큰을 받은 IP 와 쓰는 IP 가 달라도 됨 (Cloudflare 는 나가는 IP 가 매번 바뀐다)
+  const target = ['POST', digest, date, '*', '2.0', uri].join('\n');
+  const key = await crypto.subtle.importKey('raw', b64ToBytes(pb.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = bytesToB64(await crypto.subtle.sign('HMAC', key, enc.encode(target)));
+  const r = await fetch(PB_AUTH + uri, { method: 'POST', body, headers: { 'x-lh-date': date, 'x-lh-version': '2.0', 'x-lh-forwarded': '*', 'Authorization': 'LINKHUB ' + pb.linkId + ' ' + sig, 'Content-Type': 'application/json' } });
+  const j = await pbRead(r);
+  if (!j || !j.session_token) throw new Error('팝빌 인증 응답 이상');
+  pb.token = j.session_token;
+  return pb.token;
+}
+async function pbCall(pb, path, method, data) {
+  const h = { 'Authorization': 'Bearer ' + await pbToken(pb), 'Content-Type': 'application/json;charset=utf-8' };
+  const get = !method || method === 'GET';
+  if (!get && method !== 'POST') h['X-HTTP-Method-Override'] = method;
+  return pbRead(await fetch(pb.base + path, { method: get ? 'GET' : 'POST', headers: h, body: get ? undefined : JSON.stringify(data || {}) }));
+}
+function taxKey(k) { k = String(k || ''); if (!/^[A-Za-z0-9_-]{1,24}$/.test(k)) throw new Error('문서번호 형식이 이상합니다: ' + k); return k; }
+const cut = (s, n) => String(s == null ? '' : s).trim().slice(0, n);
+
+// 사내전산이 보낸 명세서 → 팝빌 Taxinvoice. 합계는 품목에서 다시 계산해 맞는지 확인한다.
+function taxBuild(pb, body) {
+  const v = body.inv || {}, S = v.supplier || {}, B = v.buyer || {}, L = Array.isArray(v.lines) ? v.lines : [];
+  const date = String(v.date || '').replace(/-/g, '');
+  if (!/^\d{8}$/.test(date)) throw new Error('작성일자가 이상합니다');
+  if (date > todayKst()) throw new Error('작성일자가 오늘보다 뒤입니다 — 미래 날짜로는 발행할 수 없습니다');
+  const buyerNum = String(B.biz || '').replace(/\D/g, '');
+  if (buyerNum.length !== 10) throw new Error('공급받는자 사업자번호 10자리가 필요합니다');
+  if (!cut(B.name, 200) || !cut(B.ceo, 100)) throw new Error('공급받는자 상호·대표자가 필요합니다');
+  if (!cut(S.name, 200) || !cut(S.ceo, 100)) throw new Error('공급자 상호·대표자가 필요합니다');
+  if (!L.length) throw new Error('품목이 없습니다');
+  if (L.length > 99) throw new Error('품목은 계산서 한 장에 99줄까지입니다');
+  let supply = 0, tax = 0;
+  const detail = L.map((l, i) => {
+    const s = Number(l.supply), t = Number(l.tax);
+    if (!Number.isInteger(s) || !Number.isInteger(t)) throw new Error((i + 1) + '번째 줄 금액이 정수가 아닙니다');
+    if (v.zero && t !== 0) throw new Error('영세율인데 세액이 있습니다');
+    supply += s; tax += t;
+    return { serialNum: i + 1, purchaseDT: date, itemName: cut(l.name, 100), spec: cut(l.spec, 100), qty: String(l.qty == null ? '' : l.qty), unitCost: String(l.price == null ? '' : l.price), supplyCost: String(s), tax: String(t), remark: cut(l.note, 100) };
+  });
+  if (supply !== Number(v.supply) || tax !== Number(v.tax)) throw new Error('품목 합계와 계산서 합계가 다릅니다');
+  if (supply <= 0) throw new Error('공급가액이 0원 이하인 계산서는 여기서 발행할 수 없습니다');
+  const t = {
+    writeDate: date, chargeDirection: '정과금', issueType: '정발행', purposeType: v.claim === '01' ? '영수' : '청구', taxType: v.zero ? '영세' : '과세',
+    invoicerMgtKey: taxKey(body.key), invoicerCorpNum: pb.corp, invoicerCorpName: cut(S.name, 200), invoicerCEOName: cut(S.ceo, 100), invoicerAddr: cut(S.addr, 300),
+    invoicerBizType: cut(S.uptae, 100), invoicerBizClass: cut(S.jongmok, 100), invoicerContactName: cut(S.person, 100), invoicerTEL: cut(S.tel, 20), invoicerEmail: cut(S.mail, 100),
+    invoiceeType: '사업자', invoiceeCorpNum: buyerNum, invoiceeTaxRegID: /^\d{4}$/.test(String(B.sub || '')) ? String(B.sub) : undefined,
+    invoiceeCorpName: cut(B.name, 200), invoiceeCEOName: cut(B.ceo, 100), invoiceeAddr: cut(B.addr, 300), invoiceeBizType: cut(B.uptae, 100), invoiceeBizClass: cut(B.jongmok, 100),
+    invoiceeEmail1: pb.live ? cut(B.email, 100) : undefined,   // 테스트 환경도 메일은 실제로 나가므로 거래처 주소를 넣지 않는다
+    supplyCostTotal: String(supply), taxTotal: String(tax), totalAmount: String(supply + tax), remark1: cut(v.memo, 150), detailList: detail,
+  };
+  if (body.late === true) t.forceIssue = true;   // 다음 달 10일이 지난 작성일자 — 사용자가 확인한 때만
+  return t;
+}
+async function taxInfoOne(pb, key) { return pbCall(pb, '/Taxinvoice/SELL/' + key); }
+function taxInfoOut(x) { return { key: x.invoicerMgtKey || '', stateCode: Number(x.stateCode) || 0, nts: x.ntsconfirmNum || '', issueDT: x.issueDT || '', sendDT: x.ntssendDT || '', resultDT: x.ntsresultDT || '', errCode: x.ntssendErrCode || '' }; }
+const TAX_ROUTES = {
+  async ping(pb) {
+    await pbToken(pb);   // 연동키·회원 여부가 틀리면 여기서 이유가 나온다
+    const [bal, cost, cert, chk] = await Promise.all([
+      fetch(PB_AUTH + '/' + pb.service + '/Point', { headers: { 'Authorization': 'Bearer ' + pb.token } }).then(pbRead).catch(() => null),
+      pbCall(pb, '/Taxinvoice?cfg=UNITCOST').catch(() => null),
+      pbCall(pb, '/Taxinvoice?cfg=CERT').catch(() => null),
+      pbCall(pb, '/Taxinvoice/CertCheck').then(() => '').catch(e => e.message),
+    ]);
+    return { ok: true, ver: 6, live: pb.live, point: bal ? Number(bal.remainPoint) : null, unitCost: cost ? Number(cost.unitCost) : null,
+      certExpire: cert && cert.certificateExpiration ? String(cert.certificateExpiration).slice(0, 8) : '', certError: chk };
+  },
+  async issue(pb, body) {
+    if (typeof body.live === 'boolean' && body.live !== pb.live) throw new Error('확인한 발행 방식(테스트/실제)이 그사이 바뀌었습니다 — 창을 닫고 다시 시도해 주세요');
+    const t = taxBuild(pb, body);
+    try {
+      const r = await pbCall(pb, '/Taxinvoice', 'ISSUE', t);
+      return { ok: true, ver: 6, live: pb.live, nts: (r && r.ntsConfirmNum) || '' };
+    } catch (e) {
+      // 응답을 못 받았거나 이미 발행된 문서번호일 수 있다 → 실제로 발행됐는지 확인한다 (두 번 발행 방지)
+      const x = await taxInfoOne(pb, t.invoicerMgtKey).catch(() => null);
+      const st = x ? Number(x.stateCode) : 0;
+      if (st >= 300 && st < 400) {
+        if (String(x.supplyCostTotal) !== t.supplyCostTotal || String(x.taxTotal) !== t.taxTotal || String(x.invoiceeCorpNum) !== t.invoiceeCorpNum || String(x.writeDate) !== t.writeDate)
+          throw new Error('이 명세서는 이미 다른 내용으로 발행되어 있습니다 (승인번호 ' + (x.ntsconfirmNum || '') + ')');
+        return { ok: true, ver: 6, live: pb.live, existed: true, nts: x.ntsconfirmNum || '' };
+      }
+      throw e;
+    }
+  },
+  async info(pb, body) {
+    const keys = (Array.isArray(body.keys) ? body.keys : []).slice(0, 50).map(taxKey);
+    if (!keys.length) return { ok: true, ver: 6, live: pb.live, items: [] };
+    const r = await pbCall(pb, '/Taxinvoice/SELL', 'POST', keys);
+    return { ok: true, ver: 6, live: pb.live, items: (Array.isArray(r) ? r : []).map(taxInfoOut) };
+  },
+  async cancel(pb, body) {
+    await pbCall(pb, '/Taxinvoice/SELL/' + taxKey(body.key), 'CANCELISSUE', { memo: cut(body.memo, 200) || undefined });
+    return { ok: true, ver: 6, live: pb.live };
+  },
+  async url(pb, body) {
+    const path = body.what === 'view' ? '/Taxinvoice/SELL/' + taxKey(body.key) + '?TG=VIEW' : body.what === 'cert' ? '/Member?TG=CERT' : body.what === 'charge' ? '/Member?TG=CHRG' : '';
+    if (!path) throw new Error('알 수 없는 주소 요청');
+    const r = await pbCall(pb, path);
+    return { ok: true, ver: 6, live: pb.live, url: r.url };
+  },
+};

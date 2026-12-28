@@ -1,0 +1,52 @@
+// r347 테스트 — 세금계산서 바로 발행 (가짜 서버·가짜 저장소). 사용: node test_r347.js <index.html> [스크린샷 폴더]
+const { chromium } = require('playwright'); const fs=require('fs'), path=require('path');
+const file=path.resolve(process.argv[2]), shots=process.argv[3]; let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} }
+(async()=>{
+  const src=fs.readFileSync(file,'utf8').replace('  function _vacUnlimited(id){','window.__T=function(c){return eval(c);}; function _vacUnlimited(id){');
+  const tmp=path.join(path.dirname(file),'_h_r347.html'); fs.writeFileSync(tmp,src);
+  const br=await chromium.launch(); const pg=await br.newPage({viewport:{width:1600,height:800}}); pg.setDefaultTimeout(4000); const errs=[]; pg.on('pageerror',e=>errs.push(String(e))); let ans=true; pg.on('dialog',d=>ans?d.accept():d.dismiss());
+  const srv={live:false,calls:[],docs:{},down:false};
+  await pg.route(/^https?:\/\//, async r=>{ const u=new URL(r.request().url()); if(u.host!=='w.test') return r.abort(); const H={'access-control-allow-origin':'*','access-control-allow-headers':'*'}; if(r.request().method()==='OPTIONS') return r.fulfill({status:204,headers:H});
+    const b=JSON.parse(r.request().postData()), p=u.pathname.slice(5); srv.calls.push([p,b]); const J=(o,s=200)=>r.fulfill({status:s,headers:H,contentType:'application/json',body:JSON.stringify(Object.assign({ok:s===200,live:srv.live},o))});
+    if(srv.down) return J({ok:false,error:'not found'},404);
+    if(p==='ping') return J({point:5000,unitCost:100,certExpire:'20271231',certError:''});
+    if(p==='issue'){ if(b.inv.buyer.name==='실패상사') return J({ok:false,error:'팝빌: 휴폐업'},502); const e=!!srv.docs[b.key]; srv.docs[b.key]=srv.docs[b.key]||'2026122841000'+Object.keys(srv.docs).length; return J({nts:srv.docs[b.key],existed:e}); }
+    if(p==='info') return J({items:b.keys.map(k=>({key:k,stateCode:304,nts:srv.docs[k]}))});
+    return J({}); });
+  await pg.goto('file://'+tmp); await pg.waitForTimeout(2000); await pg.evaluate(()=>{ document.getElementById('authGate').style.display='none'; });
+  const T=c=>pg.evaluate(c2=>window.__T(c2),c), txt=s=>pg.innerText(s), W=ms=>pg.waitForTimeout(ms);
+  await T(`_authUser={id:'kjs',name:'김재성',role:'admin'}; members=[{id:'m1',name:'김재성',group:'서울'}]; _fbDbUrl='https://x.test'; _qLeaveGuard=function(){ return false; }; _mailCfg={url:'https://w.test',key:'k'};
+    var mk=function(id,v,o){ return Object.assign({id:id,no:'T-'+id,date:_stToday(),branch:'서울',vname:v,biz:'1234567890',ceo:'홍길동',email:'tax@dk.co.kr',addr:'서울시 구로구',uptae:'제조',jongmok:'기계',lines:[{name:'솔레노이드 밸브',spec:'SY5120-5LZD-01',qty:3,price:12345,note:''},{name:'피팅',spec:'KQ2H06-01AS',qty:10,price:850,note:''}],claim:'02',supply:45535,taxAmt:4554,total:50089,by:'김재성',tax:null},o||{}); };
+    window.__db={a1:mk('a1','대국산기'),a2:mk('a2','한빛정밀',{branch:'화성'}),a3:mk('a3','대표자없음(주)',{ceo:''}),a4:mk('a4','실패상사'),a5:mk('a5','늦은상사',{date:'2026-01-05'})};
+    _fbFetch=async function(u,o){ var k=u.replace(/^.*_stmt\\/?/,'').replace('.json',''); o=o||{}; if(o.method==='PUT'){ __db[k]=JSON.parse(o.body); return {ok:true,json:async()=>1}; } if(o.method==='PATCH'){ Object.assign(__db[k],JSON.parse(o.body)); return {ok:true}; } var v=JSON.stringify(k?(__db[k]||null):__db); return {ok:true,status:200,json:async()=>JSON.parse(v)}; }; 1`);
+  await pg.click('#tabAccounting'); await W(300); await pg.click('#acctSubNav [data-page="stmt"]'); await W(500);
+  ok(await pg.evaluate(()=>getComputedStyle(document.getElementById('acctSubNav')).display==='flex'&&document.getElementById('tabAccounting').classList.contains('active')&&!document.querySelector('.page-tab[data-page="stmt"]')),'회계 아래 [세금계산서] 탭');
+  const shot=async n=>{ if(shots) await pg.screenshot({path:path.join(shots,n+'.png')}); };
+  await pg.click('#stGoBtn'); await W(150); ok((await T('_stx.running'))===false&&srv.calls.length===0,'아무것도 안 고르면 서버를 부르지 않음'); await T(`document.querySelectorAll('#infoOverlay').forEach(function(e){ e.style.display='none'; }); 1`);
+  await T(`stSelAll(true); 1`); await W(100); ok(/발행 \(5\)/.test(await txt('#stGoBtn')),'선택 건수 표시');
+  await pg.evaluate(()=>stTaxIssue()); await W(500); let m=await txt('#stTaxOv');
+  ok(/테스트 발행/.test(m)&&/신고되지 않고/.test(m)&&/4건 테스트 발행/.test(m)&&/대표자/.test(m)&&/지연발급/.test(m)&&!srv.calls.some(c=>c[0]==='issue'),'확인 창: 테스트 표시·빠진 정보 제외·기한 경고, 아직 발행 안 함'); await shot('r347_confirm_test');
+  await pg.click('#stxGo'); await W(700); const is=srv.calls.filter(c=>c[0]==='issue').map(c=>c[1]);
+  ok(is.length===4&&is.every(b=>b.live===false)&&is.find(b=>b.key==='a2-1').branch==='화성'&&is.find(b=>b.key==='a5-1').late===true&&is.find(b=>b.key==='a1-1').late===false,'4건 발행 요청 · 지점 · 지연 표시');
+  const i1=is.find(b=>b.key==='a1-1').inv; ok(i1.supply===45535&&i1.tax===4554&&i1.lines.reduce((s,l)=>s+l.tax,0)===4554&&i1.lines[0].spec==='SY5120-5LZD-01','금액·품목 그대로');
+  ok(await T(`__db.a1.tax.st==='mock'&&!!__db.a1.tax.nts&&!__db.a4.tax&&!__db.a3.tax`)&&/휴폐업/.test(await txt('#stTaxOv')),'테스트 발행으로 저장 · 실패 건은 미발행 그대로');
+  srv.live=true; await T(`stTaxClose(); _st.sel={a1:true}; renderStmtPage(); 1`); await pg.evaluate(()=>stTaxIssue()); await W(400); m=await txt('#stTaxOv'); ok(/실제 발행/.test(m)&&/1건 발행/.test(m),'운영이면 실제 발행 안내 (테스트로 나간 건도 가능)'); await shot('r347_confirm_live');
+  await pg.click('#stxGo'); await W(400); ok(await T(`__db.a1.tax.st==='issued'&&_stIssued(_st.list.find(function(x){return x.id==='a1';}))`),'발행 완료 저장');
+  await T(`stTaxClose(); 1`); await shot('r347_list');
+  const n0=srv.calls.filter(c=>c[0]==='issue').length; await T(`_st.list.find(function(x){return x.id==='a1';}).tax=null; _st.sel={a1:true}; 1`); await pg.evaluate(()=>stTaxIssue()); await W(300);
+  ok(/이미 발행/.test(await txt('#stTaxOv'))&&srv.calls.filter(c=>c[0]==='issue').length===n0,'다른 사람이 먼저 발행했으면 막음');
+  await T(`stTaxClose(); _st.list=null; _st.sel={}; renderStmtPage(); 1`); await W(200); await T(`stOpen('a1'); 1`); await W(100);
+  ok(await pg.evaluate(()=>document.querySelector('#pageStmt [data-lf="price"]').disabled&&!/저장/.test(document.querySelector('#pageStmt .po-toolbar').innerText)),'발행한 명세서는 수정 잠금'); 
+  await T(`stBack(); 1`); await pg.evaluate(()=>stTaxCancel('a1')); await W(300); ok(await T(`__db.a1.tax.st==='canceled'&&__db.a1.taxRev===2`),'발행 취소 → 다음 발행은 새 번호');
+  await T(`_st.sel={a1:true}; 1`); await pg.evaluate(()=>stTaxIssue()); await W(300); await pg.click('#stxGo'); await W(300); ok(srv.calls.filter(c=>c[0]==='issue').pop()[1].key==='a1-2','취소 뒤 재발행 번호 a1-2');
+  await T(`stTaxClose(); 1`); await pg.evaluate(()=>stTaxRefresh()); await W(300); ok(await T(`__db.a1.tax.sc===304&&__db.a2.tax.sc===300`)&&/국세청 전송 완료/.test(await txt('#pageStmt')),'전송 상태 확인 (테스트 건은 운영 조회에서 건드리지 않음)');
+  await T(`stOpen('a4'); __db.a4.tax={st:'issued',via:'popbill'}; 1`); ok(await T(`stSave()`)===false&&await T(`__db.a4.tax.st==='issued'`),'그사이 발행된 명세서는 저장으로 덮지 않음'); await T(`__db.a4.tax=null; 1`);
+  await T(`_st.msg=''; renderStmtPage(); 1`); await shot('r347_edit'); ok(await T(`stSave()`)===true,'보통 저장');
+  await T(`stBack(); 1`); await pg.evaluate(()=>stTaxSet()); await W(400); ok(/실제 발행/.test(await txt('#stxS0'))&&/100원/.test(await txt('#stxS0')),'설정: 연결 상태'); await shot('r347_set');
+  await pg.fill('#stxU0','도매 및 소매업'); await pg.evaluate(()=>stTaxSetSave()); await W(150); ok(await T(`_stSup('서울').uptae==='도매 및 소매업'&&_stSup('화성').uptae==='도소매'&&__db._cfg.sup['서울'].uptae==='도매 및 소매업'`),'업태·종목 저장');
+  await T(`stTaxClose(); _st.list=null; _st.cfg=null; renderStmtPage(); 1`); await W(200); ok(await T(`_st.list.length===5&&_stSup('서울').uptae==='도매 및 소매업'`),'다시 불러와도 설정 유지 · 목록에 안 섞임');
+  srv.down=true; await T(`_st.sel={a4:true}; 1`); await pg.evaluate(()=>stTaxIssue()); await W(300); ok(/옛 버전/.test(await txt('#stTaxOv')),'옛 서버면 교체 안내');
+  await T(`stTaxClose(); 1`); await pg.setViewportSize({width:390,height:800}); await T(`renderStmtPage(); 1`); await W(200); ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=391),'휴대폰 폭에서 화면이 옆으로 넘치지 않음'); await shot('r347_m');
+  await T(`['order','estimate','fxsum','stmt'].forEach(function(p){ switchPage(p); }); 1`); ok(!errs.length,'페이지 오류 없음 '+errs.slice(0,2).join(' | '));
+  console.log(`\n[r347] ${pass}/${pass+fail}`); fs.unlinkSync(tmp); await br.close(); process.exit(fail?1:0);
+})().catch(e=>{ console.error(e); process.exit(1); });
