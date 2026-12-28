@@ -2778,7 +2778,7 @@
   <button id="qSubTabQuote" class="file-grp-tab active" onclick="qSetSubTab('quote')">견적 관리</button>
   <button id="qSubTabHist" class="file-grp-tab" onclick="qSetSubTab('hist')">업체 이력</button><!-- r348 -->
   <button id="qSubTabPrice" class="file-grp-tab" onclick="qSetSubTab('price')">가격 확인</button>
-  <button id="qSubTabSmc" class="file-grp-tab" onclick="qSetSubTab('smc')">SMC 확인</button>
+  <!-- r350: SMC 확인 탭 삭제 -->
 </nav>
 </div>
 
@@ -7732,7 +7732,7 @@ function reloadState() {
     }, '삭제','#dc2626');
   };
 
-  window.qSetSubTab = function(which){ var tabs={quote:'qSubQuote',hist:'qSubHist',price:'qSubPrice',smc:'qSubSmc'}, btns={quote:'qSubTabQuote',hist:'qSubTabHist',price:'qSubTabPrice',smc:'qSubTabSmc'}; /* r181 */ if(which==='smc' && typeof renderSmcPage==='function') renderSmcPage(); if(!tabs[which]) which='quote'; Object.keys(tabs).forEach(function(k){ var el=document.getElementById(tabs[k]); if(el) el.style.display=(k===which)?'':'none'; var b=document.getElementById(btns[k]); if(b) b.classList.toggle('active', k===which); }); if(which==='price' && typeof renderPricePage==='function') renderPricePage(); if(which==='hist') renderHistPage(); };
+  window.qSetSubTab = function(which){ if(which==='smc') which='quote'; var tabs={quote:'qSubQuote',hist:'qSubHist',price:'qSubPrice',smc:'qSubSmc'}, btns={quote:'qSubTabQuote',hist:'qSubTabHist',price:'qSubTabPrice',smc:'qSubTabSmc'}; /* r181 */ if(which==='smc' && typeof renderSmcPage==='function') renderSmcPage(); if(!tabs[which]) which='quote'; Object.keys(tabs).forEach(function(k){ var el=document.getElementById(tabs[k]); if(el) el.style.display=(k===which)?'':'none'; var b=document.getElementById(btns[k]); if(b) b.classList.toggle('active', k===which); }); if(which==='price' && typeof renderPricePage==='function') renderPricePage(); if(which==='hist') renderHistPage(); };
   window.qCartClear = function(){ if(!_qCartHasContent()) return; _qPushUndo(); showConfirmModal('견적 목록 비우기','담은 견적 항목을 모두 비울까요?',function(){ _qCart=[]; _qLoadedId=null; _qQuoteNo=null; _qNego=null; _qCols=[]; _qMemo=''; _qNote=''; _qSyncNoteInput(); _qCartSave(); renderQCart(); },'비우기','#dc2626'); };
   window.qOpenDownloadMenu = function(){
     if(!_qCart.length || !_qCartHasContent()){ showInfoModal('견적 목록','견적 목록이 비어 있습니다.'); return; }
@@ -8740,7 +8740,7 @@ function reloadState() {
     if(!_qLoadedId || !_qQuoteNo) throw new Error('견적번호를 발급하지 못했습니다.\n거래처와 품목을 확인한 뒤 다시 시도해 주세요.');
     if(!_fbDbUrl) throw new Error('동기화 연결이 끊겨 있습니다.\n연결된 뒤 다시 저장해 주세요.');
     try{ await _qFlushLedgerFromCart(); }catch(_le){}   // 견적이 저장될 때만 원장(구매가·판매가) 갱신
-    try{ await _smcCollectFromCart(); }catch(_se){}   // r181: 가격표에 없는 규격+E가 → SMC 확인 대기열
+    // r350: SMC 확인 대기열 쌓기 끔 (탭 삭제)
     try{ _pendTouchFromCart(); }catch(_pe){}   // r217
     var items=JSON.parse(JSON.stringify(_qCart));
     // 견적 '항목'을 먼저 저장한다. 실패하면 예외를 던져 목록에 등록하지 않는다.
@@ -20317,7 +20317,7 @@ function reloadState() {
     });
   }
   // 메모장 맨 위 배너
-  function _mmSmcBanner(){
+  function _mmSmcBanner(){ return '';   // r350: SMC 확인 탭 삭제로 배너도 끔
     var n=_smcWaitCount(); if(!n) return '';
     var due=_smcDueNow();
     return '<div class="mm-smc'+(due?' due':'')+'"><b>SMC 가격 확인 대기 '+n+'건</b><span>'+(due?'지금 확인할 시간입니다 (금요일 17시 이후)':'매주 금요일 17시 이후 SMC 사이트에서 가격 확인 후 등록')+'</span><a onclick="smcGo()">확인하러 가기 →</a></div>';
@@ -20403,7 +20403,7 @@ function reloadState() {
   var _RL_SEED=[
     { title:'1. 근무·휴가', body:'## 근무\n- 근무 시간과 휴게 시간, 외근·출장 보고 방법을 적어 주세요.\n\n## 휴가\n- 연차는 일정 › 개인 일정에서 신청합니다. 미리 적어 두면 팀이 일정을 맞추기 쉽습니다.' },
     { title:'2. 법인카드', body:'- 점심 식사는 그대로 사용하시면 됩니다(용도 "식대").\n- 그 밖의 사용(접대·물품·출장 등)은 **미리 한 줄 신청**해 두면 정산이 빨라집니다 — 일정 › 내 카드 사용 › 사용 신청.\n- 사용 뒤에는 카드사용 화면에서 용도만 골라 주세요. 모르는 가맹점은 한 번 고르면 다음부터 자동입니다.' },
-    { title:'3. 견적·영업 자료', body:'- 견적은 사내전산 견적 화면에서 작성·저장하고, PDF·메일 보내기를 쓰면 자동 저장됩니다.\n- 가격표에 없는 SMC 품번은 "SMC 확인" 대기열에 올라가고, 확인되면 가격표에 반영됩니다.\n- 제안서는 일정 › [영업 자료]에서 내 이름·전화로 바로 받아 쓰세요.' },
+    { title:'3. 견적·영업 자료', body:'- 견적은 사내전산 견적 화면에서 작성·저장하고, PDF·메일 보내기를 쓰면 자동 저장됩니다.\n- 제안서는 일정 › [영업 자료]에서 내 이름·전화로 바로 받아 쓰세요.' },
     { title:'4. 회의·2주 목표', body:'- 업무회의는 2주마다. 회의에서 각자 다음 2주의 미팅 수·제안서 수를 정합니다.\n- 일정에 미팅을 적고 완료하면, 제안서를 보내면 그대로 결과가 됩니다 — 따로 숫자를 올릴 필요가 없습니다.\n- 목표는 짧게, 결과는 다음 회의에서 같이 봅니다. 잘 된 건 같이 축하합니다.' }
   ];
   function _rlUrl(){ return _fbDbUrl+'/'+_AUTH_BASE+'/sched_rules.json'; }
