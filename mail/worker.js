@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -32,7 +32,7 @@
 //   POST /tax/info   {branch, keys:[…≤50]}          → { ok, live, items:[{key,stateCode,nts,…}] }
 //   POST /tax/cancel {branch, key, memo}            → { ok, live }   국세청 전송 전에만 된다
 //   POST /tax/url    {branch, what:'view'|'cert'|'charge', key?} → { ok, url }   30초짜리 주소
-// ── v8 CDC 웹발주 (order.cdcpneumatics.com, 같은 열쇠 X-Mail-Key) — 조회만, 저장·발주 요청은 없다 ──
+// ── v8 CDC 웹발주 (order.cdcpneumatics.com, 같은 열쇠 X-Mail-Key) — /cdc/order 말고는 조회만 ──
 //   CDC 아이디·비밀번호: Worker 변수 CDC_ID / CDC_PW 가 있으면 그것, 없으면 사내전산 [CDC 설정]에서 보낸 cred.
 //   POST /cdc/ping      {cred}                    → { ok, user, cust }
 //   POST /cdc/item      {cred, q}                 → { ok, items:[{name,code,price,stock,box}] }   품번 일부로 찾기(최대 10)
@@ -41,6 +41,9 @@
 //   POST /cdc/taxbills  {cred, from, to}          → { ok, rows:[{date,desc,amt,vat,total,slip,nts}] }
 //   POST /cdc/payable   {cred, from, to}  (YYYY/MM) → { ok, groups:[{title,rows:[[label,value]]}] }
 //   POST /cdc/orders    {cred, from, to}          → { ok, orders:[…] }
+//   POST /cdc/order     {cred, items:[{code,pn,qty,memo}], chulDate, remk, direct?:{cust,tel,addr}, dryRun?}   (v9)
+//        → { ok, orderNo, verified, warn? }  저장 = 주문 접수. 저장 뒤 CDC 에서 그 주문을 다시 읽어 품목·수량을 맞춰 본다.
+//        → { ok:false, unknown:true, error }  저장됐는지 알 수 없음 — 다시 보내기 전에 CDC 주문현황을 확인해야 한다.
 //   요청마다 새로 로그인하고 세션은 보관하지 않는다. 비밀번호는 응답·로그에 남기지 않는다.
 // GET /ping → { ok:true, user:"ch***@chjk.co.kr", accounts:{ seoul:"ch***@…", hs:"hs***@…"|null } }
 
@@ -583,7 +586,7 @@ const TAX_ROUTES = {
   },
 };
 
-// ═══════════════ v8: CDC 웹발주 (order.cdcpneumatics.com) — 주문 화면이 쓰는 조회 요청 그대로, 조회만 ═══════════════
+// ═══════════════ v8: CDC 웹발주 (order.cdcpneumatics.com) — 주문 화면이 쓰는 요청 그대로 ═══════════════
 const CDC_BASE = 'http://order.cdcpneumatics.com';   // https 는 열리지 않는다
 async function cdcReq(s, path, opt) {
   opt = opt || {};
@@ -651,8 +654,107 @@ async function cdcOne(s, name) {
   ]);
   return { name: r.itemNM || name, code: r.itemCD, price: cdcNum(r.itemDAN), stock: stock == null ? null : cdcNum(stock), box: box == null ? (cdcNum(r.boxQTY) || null) : cdcNum(box) };
 }
+// ── v9: CDC 발주 — '제품 주문 관리 > 신규작성 > 저장' 화면이 보내는 pForm 과 같은 값 ──
+const CDC_SAVE = '/order/itemOrderProc';
+const cdcEnt = x => String(x || '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// 화면 HTML 의 입력칸 → [{name,value,type,id}] (같은 이름이 여러 줄이면 순서대로)
+function cdcFields(html) {
+  const out = [];
+  for (const m of String(html).matchAll(/<input\b[^>]*>/gi)) {
+    const a = {}; for (const x of m[0].matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) a[x[1].toLowerCase()] = cdcEnt(x[2] != null ? x[2] : x[3]);
+    if (a.name) out.push({ name: a.name, value: a.value || '', type: (a.type || 'text').toLowerCase(), id: a.id || '' });
+  }
+  return out;
+}
+const cdcVals = (f, name) => f.filter(x => x.name === name && x.type !== 'checkbox').map(x => x.value);
+async function cdcOrderPage(s, q) {
+  const r = await cdcReq(s, '/order/itemOrderInfo?' + new URLSearchParams(q));
+  const t = await r.text();
+  if (r.status !== 200 || !/pForm/.test(t)) throw new Error('CDC 주문 화면을 열지 못했습니다 (HTTP ' + r.status + ')');
+  return t;
+}
+async function cdcDayOrders(s, day) {
+  const j = await cdcPost(s, '/order/getItemOrderListSimple', { startDT: day, endDT: day, millCD: s.millCD, custCD: s.custCD });
+  if (!j || !Array.isArray(j.list)) throw new Error('CDC 주문 목록을 읽지 못했습니다');
+  return j.list;
+}
+const cdcKey = rows => rows.map(r => r.code + '×' + r.qty).sort().join('|');
+async function cdcOrder(s, b) {
+  const items = (Array.isArray(b.items) ? b.items : []).map(x => ({ code: String(x && x.code || '').trim(), pn: String(x && x.pn || '').trim(), qty: Number(x && x.qty), memo: String(x && x.memo || '').slice(0, 100) }));
+  if (!items.length) throw new Error('발주할 품목이 없습니다');
+  if (items.length > 30) throw new Error('한 번에 30품목까지만 발주할 수 있습니다');
+  for (const x of items) {
+    if (!x.code || !x.pn) throw new Error('CDC 품목코드가 없는 줄이 있습니다: ' + (x.pn || x.code || '?'));
+    if (!Number.isInteger(x.qty) || x.qty < 1) throw new Error('수량이 이상합니다: ' + x.pn);
+  }
+  const chul = cdcDate(b.chulDate); if (!chul) throw new Error('출고일자가 이상합니다');
+  const day = cdcKst(0); if (chul < day) throw new Error('출고일자가 오늘보다 앞입니다');
+  const dr = b.direct || null;
+  if (dr && !(String(dr.cust || '').trim() && String(dr.tel || '').trim() && String(dr.addr || '').trim())) throw new Error('직송은 배송지·전화번호·주소가 모두 있어야 합니다');
+
+  // 단가는 지금 CDC 값으로 다시 읽는다. 코드가 화면에서 본 것과 다르면 멈춘다.
+  const rows = [];
+  for (const x of items) {
+    const j = await cdcPost(s, '/order/getItemCodeAndPrice', { itemNM: x.pn, custCD: s.custCD, millCD: s.millCD });
+    const r = ((j && j.list) || []).find(v => v.itemCD === x.code);
+    if (!r) throw new Error('CDC에서 품목을 다시 찾지 못했습니다: ' + x.pn);
+    const price = cdcNum(r.itemDAN); if (!(price > 0)) throw new Error('CDC 단가가 없는 품목입니다: ' + x.pn);
+    const amt = Math.round(price * x.qty), vat = Math.round(amt * 0.1);   // 화면 계산: 1,005 × 7 = 7,035 → 부가세 704 (반올림)
+    rows.push({ code: x.code, name: r.itemNM || x.pn, qty: x.qty, price, raw: String(r.itemDAN), amt, vat, memo: x.memo });
+  }
+
+  const html = await cdcOrderPage(s, { condition: 'I', millCD: s.millCD });
+  if (html.indexOf(CDC_SAVE) < 0) throw new Error('CDC 주문 화면이 바뀌어 발주를 멈췄습니다 — 개발 확인이 필요합니다');
+  const f = cdcFields(html), one = (n, d) => { const v = cdcVals(f, n); return v.length ? v[0] : (d || ''); };
+  const branch = one('branchTP'), custCD = one('custCD') || s.custCD;
+  if (!branch || !custCD) throw new Error('CDC 주문 화면에서 담당지사·거래처 값을 읽지 못했습니다');
+  const form = new URLSearchParams(), add = (k, v) => form.append(k, String(v == null ? '' : v));
+  add('yymmddDT', day); add('yymmddBikyo', day); add('seqNO', '0'); add('branchTP', branch); add('directYN', dr ? 'Y' : 'N');
+  add('chulDT', chul); add('custCD', custCD); add('bigo', String(b.remk || '').slice(0, 300));
+  add('directCust', dr ? String(dr.cust).trim().slice(0, 100) : ''); add('directTel', dr ? String(dr.tel).trim().slice(0, 40) : ''); add('directAddr', dr ? String(dr.addr).trim().slice(0, 200) : '');
+  for (const r of rows) {
+    add('itemNM', r.name); add('itemCD', r.code); add('itemQTY', r.qty); add('itemDAN', r.price); add('befItemDAN', r.raw);
+    add('itemAMT', r.amt); add('itemVAT', r.vat); add('totalAMT', r.amt + r.vat); add('dtl_bigo', r.memo); add('flag', 'I');
+  }
+  add('searchText', ''); add('condition', 'I'); add('millCD', one('millCD') || s.millCD); add('userTP', one('userTP')); add('creEmpNO', one('creEmpNO')); add('orderNO', '');
+  add('pgmID', one('pgmID', 'BBAE010')); add('startDT', ''); add('endDT', ''); add('sch_custNM', ''); add('_csrf', one('_csrf') || s.csrf);
+  const sum = rows.reduce((a, r) => a + r.amt, 0), vat = rows.reduce((a, r) => a + r.vat, 0);
+  if (b.dryRun) { const show = [...form].filter(x => !/^(_csrf|creEmpNO)$/.test(x[0])); return { ok: true, ver: 9, dryRun: true, sum, vat, form: show }; }
+
+  const before = new Set((await cdcDayOrders(s, day)).map(r => String(r.seqNO)));
+  // 여기부터는 저장됐을 수도 있다 → 어떤 오류든 '모름' 으로 알리고 절대 자동으로 다시 보내지 않는다
+  const unknown = why => ({ ok: false, ver: 9, unknown: true, error: 'CDC에 저장됐는지 확인하지 못했습니다 (' + why + '). 다시 발주하기 전에 CDC 주문현황을 먼저 확인하세요' });
+  let st = 0, sendErr = '';
+  try {
+    const r = await cdcReq(s, CDC_SAVE, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Referer': CDC_BASE + '/order/itemOrderInfo' }, body: form.toString() });
+    st = r.status; await r.text();
+  } catch (e) { sendErr = String(e && e.message || e); }
+  let fresh;
+  try { fresh = (await cdcDayOrders(s, day)).filter(r => !before.has(String(r.seqNO))); } catch (e) { return unknown('주문 목록 조회 실패'); }
+  if (!fresh.length) {
+    if (sendErr || st >= 500 || st < 400) return unknown(sendErr ? '연결 끊김' : 'HTTP ' + st + ', 새 주문이 목록에 없음');
+    throw new Error('CDC가 주문을 받지 않았습니다 (HTTP ' + st + ')');
+  }
+  const want = cdcKey(rows); let hit = null, readErr = false;
+  for (const o of fresh) {
+    try {
+      const g = cdcFields(await cdcOrderPage(s, { condition: 'U', millCD: s.millCD, yymmddDT: o.yymmddDT || day, seqNO: o.seqNO, informEmpNO: o.informEmpNO || '' }));
+      const cd = cdcVals(g, 'itemCD'), qt = cdcVals(g, 'itemQTY'), am = cdcVals(g, 'itemAMT');
+      const got = cd.map((c, i) => ({ code: c, qty: cdcNum(qt[i]), amt: cdcNum(am[i]) })).filter(x => x.code);
+      if (cdcKey(got) !== want) continue;
+      hit = { o, no: cdcVals(g, 'orderNO')[0] || '', amt: got.reduce((a, x) => a + x.amt, 0), direct: cdcVals(g, 'directYN')[0] || '' }; break;
+    } catch (e) { readErr = true; }
+  }
+  const noOf = o => o.orderNO || (s.millCD + '-' + day.replace(/\//g, '') + '-' + o.seqNO);
+  if (!hit) return unknown((readErr ? '새 주문을 읽지 못함' : '새 주문의 품목이 보낸 것과 다름') + ': ' + fresh.map(noOf).join(', '));
+  const warn = [];
+  if (hit.amt !== sum) warn.push('CDC에 들어간 금액(' + hit.amt + ')이 계산한 금액(' + sum + ')과 다릅니다');
+  if ((hit.direct === 'Y') !== !!dr) warn.push('직송 여부가 요청과 다르게 저장됐습니다');
+  return { ok: true, ver: 9, orderNo: hit.no || noOf(hit.o), seq: String(hit.o.seqNO), date: day, sum, vat, verified: !warn.length, warn: warn.join(' · ') };
+}
 const CDC_ROUTES = {
-  async ping(s, b, cred) { return { ok: true, ver: 8, user: mask(cred.id), cust: s.cust }; },
+  order: (s, b) => cdcOrder(s, b),
+  async ping(s, b, cred) { return { ok: true, ver: 9, user: mask(cred.id), cust: s.cust }; },
   async item(s, b) {
     const q = String(b.q || '').trim(); if (!q) throw new Error('품번을 넣어 주세요');
     const ac = await cdcPost(s, '/getItemAutoCompleteList', { searchText: q });
@@ -669,7 +771,7 @@ const CDC_ROUTES = {
       const part = await Promise.all(pns.slice(i, i + 6).map(pn => cdcOne(s, pn).then(r => r ? Object.assign({ pn, found: true }, r) : { pn, found: false }).catch(e => ({ pn, found: false, error: String(e && e.message || e) }))));
       out.push(...part);
     }
-    return { ok: true, ver: 8, at: Date.now(), items: out };
+    return { ok: true, ver: 9, at: Date.now(), items: out };
   },
   async purchases(s, b) {
     const from = cdcDate(b.from) || cdcKst(-60), to = cdcDate(b.to) || cdcKst(0);
