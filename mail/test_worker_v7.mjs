@@ -1,0 +1,43 @@
+// Worker v7 (/cdc/*) 테스트 — 가짜 CDC 서버. 사용: sed "s#import { connect } from 'cloudflare:sockets';#const connect=()=>{};#" worker.js > mw.mjs && node test_worker_v7.mjs
+import W from './mw.mjs';
+let pass=0, fail=0; const ok=(c,m)=>{ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} };
+const calls=[]; let goodPw='pw1';
+const H=(body,init)=>new Response(body,Object.assign({status:200,headers:{'Content-Type':'text/html'}},init||{}));
+const J=o=>new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}});
+globalThis.fetch=async(u,o)=>{ o=o||{}; const url=new URL(u); const body=o.body?Object.fromEntries(new URLSearchParams(o.body)):{}; calls.push({p:url.pathname,m:o.method||'GET',body,ck:(o.headers||{}).Cookie||''});
+  const p=url.pathname;
+  if(p==='/' ) return new Response('<form action="/login"><input name="userId"><input type="password" name="userPW"><input type="hidden" name="_csrf" value="T0"></form>',{status:200,headers:{'set-cookie':'JSESSIONID=A1; Path=/'}});
+  if(p==='/login'){ const okk=body.userPW===goodPw && body._csrf==='T0'; return new Response('',{status:302,headers:{location: okk?'http://order.cdcpneumatics.com/main':'http://order.cdcpneumatics.com/?error=1','set-cookie':okk?'JSESSIONID=B2; Path=/':'JSESSIONID=A1'}}); }
+  const logged=/JSESSIONID=B2/.test((o.headers||{}).Cookie||'');
+  if(p==='/main') return logged?H('<span>[205470] 충해전기(주)</span><input type="hidden" id="_csrf" name="_csrf" value="T1">'):H('<input name="userPW">');
+  if(!logged) return H('login',{status:302});
+  if(p==='/deal/itemDeadLineList' && (o.method||'GET')==='GET') return H('<form><input type="hidden" name="millCD" value="CA"><input type="hidden" name="custCD" value="205470"></form>');
+  if(p==='/getItemAutoCompleteList') return J({list:[{codeName:'PLJ 06N'},{codeName:'PLJ 06C(BK)'},{codeName:'PLJ 0604N'}]});
+  if(p==='/order/getItemCodeAndPrice'){ const m={'PLJ 06N':['C013706000110','1005.0000'],'PLJ 06C(BK)':['C01X','900'],'PLJ 1/8C':['C0137530001J0','1731.0000']}[body.itemNM]; return J({list:m?[{itemCD:m[0],itemNM:body.itemNM,itemDAN:m[1],boxQTY:'100'}]:[]}); }
+  if(p==='/getWareHouseJaego') return J({'C013706000110':19409,'C0137530001J0':0,'C01X':5}[body.itemCD]||0);
+  if(p==='/getItemBoxQty') return J(100);
+  if(p==='/deal/itemDeadLineList') return H('<table id="fm_table"><tr><th>대분류</th></tr></table><table id="fm_table_list"><tr><td>ONE-TOUCH FITTINGS</td><td>PWT</td><td>PWT 1002</td><td>2026/11/03</td><td>2026/11/03</td><td>내수</td><td>50</td><td>0</td><td>EA</td><td>2,540</td><td>&#65510;</td><td>127,000</td><td>12,700</td><td></td></tr></table><table id="total_table"><tr><td>총 합계</td></tr></table>');
+  if(p==='/deal/taxBillRecepList') return H('<table id="fm_table"><tr><th>발행일</th></tr></table><table><tr><td>2026/11/30</td><td>MPL 1002 외 36건</td><td>2,173,131</td><td>217,313</td><td>2,390,444</td><td>CA-20261130-0196</td><td>2026113041000</td></tr></table><table id="accum_table"><tr><td>총 합계</td><td></td><td>2,173,131</td></tr></table>');
+  if(p==='/deal/accountsPayList') return H('<table class="table"><tr><th>전 기 이 월</th></tr><tr><td>선급금</td><td>0</td></tr><tr><td>미지급금</td><td>2,390,444</td></tr></table><table class="table"><tr><th>미 지 급 액</th></tr><tr><td>합계</td><td>2,390,444</td></tr></table>');
+  if(p==='/order/getItemOrderListSimple') return J({code:'0',list:[{yymmddDT:'2026/12/28',seqNO:'217',confirmYN:'N',dtlCnt:'1',procTP:'C'}]});
+  return H('nf',{status:404}); };
+const env={MAIL_KEY:'K'};
+const call=async(path,b,key)=>{ const r=await W.fetch(new Request('https://w.dev'+path,{method:'POST',headers:{'X-Mail-Key':key||'K','Content-Type':'application/json'},body:JSON.stringify(b)}),env); return {st:r.status, j:await r.json()}; };
+const cred={id:'ch1',pw:'pw1'};
+let r=await call('/cdc/ping',{cred},'X'); ok(r.st===401,'열쇠 틀리면 401');
+r=await call('/cdc/ping',{}); ok(r.st===400&&/CDC 아이디/.test(r.j.error),'아이디 없으면 안내');
+r=await call('/cdc/ping',{cred:{id:'ch1',pw:'bad'}}); ok(r.st===502&&/로그인 실패/.test(r.j.error),'비밀번호 틀리면 로그인 실패');
+r=await call('/cdc/ping',{cred}); ok(r.j.ok&&r.j.cust==='[205470] 충해전기(주)'&&r.j.user==='ch***','로그인 + 거래처명 '+r.j.cust);
+ok(!JSON.stringify(r.j).includes('pw1'),'응답에 비밀번호 없음');
+const lg=calls.filter(c=>c.p==='/login').pop(); ok(lg.body.userId==='CH1'&&lg.body._csrf==='T0','로그인: 아이디 대문자 · 첫 화면 보안값');
+calls.length=0; r=await call('/cdc/item',{cred,q:'PLJ 06'});
+ok(r.j.ok&&r.j.items.length===2&&r.j.items[0].code==='C013706000110'&&r.j.items[0].price===1005&&r.j.items[0].stock===19409&&r.j.items[0].box===100,'품번 일부 검색 → 코드·단가·재고·박스 '+JSON.stringify(r.j.items[0]));
+const gp=calls.find(c=>c.p==='/order/getItemCodeAndPrice'); ok(gp.body.custCD==='205470'&&gp.body.millCD==='CA'&&gp.body._csrf==='T1','조회에 거래처코드·공장코드·보안값');
+ok(!calls.some(c=>/save|insert|confirm|delete|Proc/i.test(c.p)),'저장·확정·삭제 요청 없음');
+r=await call('/cdc/items',{cred,pns:['PLJ 1/8C','없는품번']}); ok(r.j.items[0].found&&r.j.items[0].stock===0&&r.j.items[0].price===1731&&r.j.items[1].found===false,'품번 그대로 여러 개 (없는 품번 표시)');
+r=await call('/cdc/purchases',{cred,from:'2026-11-01',to:'2026-12-28'}); ok(r.j.rows.length===1&&r.j.rows[0].pn==='PWT 1002'&&r.j.rows[0].qty===50&&r.j.rows[0].price===2540&&r.j.rows[0].amt===127000&&r.j.from==='2026/11/01','매입 내역(미감) 표 읽기');
+r=await call('/cdc/taxbills',{cred}); ok(r.j.rows.length===1&&r.j.rows[0].total===2390444&&r.j.rows[0].slip==='CA-20261130-0196','세금계산서 표 읽기 (합계 줄 제외)');
+r=await call('/cdc/payable',{cred,from:'2026-12',to:'2026-12'}); ok(r.j.groups.length===2&&r.j.groups[0].title==='전기이월'&&r.j.groups[1].rows[0][1]===2390444,'외상매입금 표 읽기');
+r=await call('/cdc/orders',{cred}); ok(r.j.orders.length===1&&r.j.orders[0].seq==='217','주문 목록');
+r=await call('/cdc/nope',{cred}); ok(r.st===404,'모르는 주소 404');
+console.log(`\n[worker v7] ${pass}/${pass+fail}`); process.exit(fail?1:0);
