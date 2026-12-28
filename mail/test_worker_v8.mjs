@@ -1,4 +1,4 @@
-// Worker v7 (/cdc/*) 테스트 — 가짜 CDC 서버. 사용: sed "s#import { connect } from 'cloudflare:sockets';#const connect=()=>{};#" worker.js > mw.mjs && node test_worker_v7.mjs
+// Worker v8 (/cdc/*) 테스트 — 가짜 CDC 서버. 사용: sed "s#import { connect } from 'cloudflare:sockets';#const connect=()=>{};#" worker.js > mw.mjs && node test_worker_v7.mjs
 import W from './mw.mjs';
 let pass=0, fail=0; const ok=(c,m)=>{ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} };
 const calls=[]; let goodPw='pw1';
@@ -40,4 +40,4 @@ r=await call('/cdc/taxbills',{cred}); ok(r.j.rows.length===1&&r.j.rows[0].total=
 r=await call('/cdc/payable',{cred,from:'2026-12',to:'2026-12'}); ok(r.j.groups.length===2&&r.j.groups[0].title==='전기이월'&&r.j.groups[1].rows[0][1]===2390444,'외상매입금 표 읽기');
 r=await call('/cdc/orders',{cred}); ok(r.j.orders.length===1&&r.j.orders[0].seq==='217','주문 목록');
 r=await call('/cdc/nope',{cred}); ok(r.st===404,'모르는 주소 404');
-console.log(`\n[worker v7] ${pass}/${pass+fail}`); process.exit(fail?1:0);
+console.log(`\n[worker v8] ${pass}/${pass+fail}`); process.exit(fail?1:0);

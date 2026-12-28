@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v7 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -32,7 +32,7 @@
 //   POST /tax/info   {branch, keys:[…≤50]}          → { ok, live, items:[{key,stateCode,nts,…}] }
 //   POST /tax/cancel {branch, key, memo}            → { ok, live }   국세청 전송 전에만 된다
 //   POST /tax/url    {branch, what:'view'|'cert'|'charge', key?} → { ok, url }   30초짜리 주소
-// ── v7 CDC 웹발주 (order.cdcpneumatics.com, 같은 열쇠 X-Mail-Key) — 조회만, 저장·발주 요청은 없다 ──
+// ── v8 CDC 웹발주 (order.cdcpneumatics.com, 같은 열쇠 X-Mail-Key) — 조회만, 저장·발주 요청은 없다 ──
 //   CDC 아이디·비밀번호: Worker 변수 CDC_ID / CDC_PW 가 있으면 그것, 없으면 사내전산 [CDC 설정]에서 보낸 cred.
 //   POST /cdc/ping      {cred}                    → { ok, user, cust }
 //   POST /cdc/item      {cred, q}                 → { ok, items:[{name,code,price,stock,box}] }   품번 일부로 찾기(최대 10)
@@ -80,7 +80,7 @@ export default {
         return json({ ok: false, error: 'not found' }, 404);
       } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
-    if (url.pathname.indexOf('/cdc/') === 0) {   // v7: CDC 웹발주 조회
+    if (url.pathname.indexOf('/cdc/') === 0) {   // v8: CDC 웹발주 조회
       if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
       if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
       let cb; try { cb = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
@@ -185,28 +185,54 @@ function buildMime(m) {
 function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
 // ── SMTP (SSL, AUTH LOGIN) ──────────────────────────────────────────────
-async function smtpSend(env, acct, rcpts, raw) {
-  const from = acct.user;
+const SMTP_TRIES = 3, SMTP_OPEN_MS = 10000;   // v7: 접속 시도 횟수 · 한 번에 기다리는 시간
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+function within(p, ms, what) {
+  let t; const late = new Promise((_, rej) => { t = setTimeout(() => rej(new Error(what + ' 시간 초과')), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+async function smtpExpect(io, codes, what) {
+  const line = await io.readReply();
+  const code = Number(line.slice(0, 3));
+  if (!codes.includes(code)) throw new Error((what || 'SMTP') + ' 실패: ' + line.trim().slice(0, 200));
+  return line;
+}
+// 접속 → 인사(EHLO)까지. 여기까지는 메일 내용이 나가지 않으므로 다시 해도 두 통이 가지 않는다.
+async function smtpOpen(env) {
   const host = env.SMTP_HOST || 'smtp.worksmobile.com';
   const port = Number(env.SMTP_PORT || 465);
   const secure = String(env.SMTP_SECURE || 'on');   // 'on' = SSL(465) / 'starttls' = 587 / 'off' = 평문(테스트용)
-  const sock = connect({ hostname: host, port }, { secureTransport: secure === 'off' ? 'off' : (secure === 'starttls' ? 'starttls' : 'on'), allowHalfOpen: false });
-  let s = sock;
-  const io = makeIO(s);
-  const expect = async (codes, what) => {
-    const line = await io.readReply();
-    const code = Number(line.slice(0, 3));
-    if (!codes.includes(code)) throw new Error((what || 'SMTP') + ' 실패: ' + line.trim().slice(0, 200));
-    return line;
-  };
-  try {
-    await expect([220], '접속');
-    await io.write('EHLO chjk-scheduler\r\n'); await expect([250], 'EHLO');
-    if (secure === 'starttls') {
-      await io.write('STARTTLS\r\n'); await expect([220], 'STARTTLS');
-      s = sock.startTls(); io.rebind(s);
-      await io.write('EHLO chjk-scheduler\r\n'); await expect([250], 'EHLO(TLS)');
+  let last;
+  for (let n = 1; n <= SMTP_TRIES; n++) {
+    let s;
+    try {
+      const sock = s = connect({ hostname: host, port }, { secureTransport: secure === 'off' ? 'off' : (secure === 'starttls' ? 'starttls' : 'on'), allowHalfOpen: false });
+      sock.closed.catch(() => {});
+      return await within((async () => {
+        await sock.opened;
+        const io = makeIO(sock);
+        await smtpExpect(io, [220], '접속');
+        await io.write('EHLO chjk-scheduler\r\n'); await smtpExpect(io, [250], 'EHLO');
+        if (secure === 'starttls') {
+          await io.write('STARTTLS\r\n'); await smtpExpect(io, [220], 'STARTTLS');
+          s = sock.startTls(); s.closed.catch(() => {}); io.rebind(s);
+          await io.write('EHLO chjk-scheduler\r\n'); await smtpExpect(io, [250], 'EHLO(TLS)');
+        }
+        return { s, io };
+      })(), SMTP_OPEN_MS, '접속');
+    } catch (e) {
+      last = e;
+      try { if (s) s.close().catch(() => {}); } catch (_) {}
+      if (n < SMTP_TRIES) await sleep(n * 1000);
     }
+  }
+  throw new Error('네이버 웍스 메일 서버에 접속하지 못했습니다(' + SMTP_TRIES + '번 시도). 메일은 나가지 않았으니 잠시 뒤 다시 보내 주세요. [' + String(last && last.message || last) + ']');
+}
+async function smtpSend(env, acct, rcpts, raw) {
+  const from = acct.user;
+  const { s, io } = await smtpOpen(env);
+  const expect = (codes, what) => smtpExpect(io, codes, what);
+  try {
     await io.write('AUTH LOGIN\r\n'); await expect([334], 'AUTH');
     await io.write(btoa(acct.user) + '\r\n'); await expect([334], 'AUTH(아이디)');
     await io.write(btoa(acct.pass) + '\r\n'); await expect([235], '로그인 (아이디/외부 앱 비밀번호 확인)');
@@ -557,7 +583,7 @@ const TAX_ROUTES = {
   },
 };
 
-// ═══════════════ v7: CDC 웹발주 (order.cdcpneumatics.com) — 주문 화면이 쓰는 조회 요청 그대로, 조회만 ═══════════════
+// ═══════════════ v8: CDC 웹발주 (order.cdcpneumatics.com) — 주문 화면이 쓰는 조회 요청 그대로, 조회만 ═══════════════
 const CDC_BASE = 'http://order.cdcpneumatics.com';   // https 는 열리지 않는다
 async function cdcReq(s, path, opt) {
   opt = opt || {};
@@ -626,7 +652,7 @@ async function cdcOne(s, name) {
   return { name: r.itemNM || name, code: r.itemCD, price: cdcNum(r.itemDAN), stock: stock == null ? null : cdcNum(stock), box: box == null ? (cdcNum(r.boxQTY) || null) : cdcNum(box) };
 }
 const CDC_ROUTES = {
-  async ping(s, b, cred) { return { ok: true, ver: 7, user: mask(cred.id), cust: s.cust }; },
+  async ping(s, b, cred) { return { ok: true, ver: 8, user: mask(cred.id), cust: s.cust }; },
   async item(s, b) {
     const q = String(b.q || '').trim(); if (!q) throw new Error('품번을 넣어 주세요');
     const ac = await cdcPost(s, '/getItemAutoCompleteList', { searchText: q });
@@ -634,7 +660,7 @@ const CDC_ROUTES = {
     if (!names.some(n => n.toUpperCase() === q.toUpperCase())) names.unshift(q);
     names = names.filter((n, i) => names.indexOf(n) === i).slice(0, 10);
     const got = await Promise.all(names.map(n => cdcOne(s, n).catch(() => null)));
-    return { ok: true, ver: 7, at: Date.now(), items: got.filter(Boolean) };
+    return { ok: true, ver: 8, at: Date.now(), items: got.filter(Boolean) };
   },
   async items(s, b) {
     const pns = (Array.isArray(b.pns) ? b.pns : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 30);
@@ -643,33 +669,33 @@ const CDC_ROUTES = {
       const part = await Promise.all(pns.slice(i, i + 6).map(pn => cdcOne(s, pn).then(r => r ? Object.assign({ pn, found: true }, r) : { pn, found: false }).catch(e => ({ pn, found: false, error: String(e && e.message || e) }))));
       out.push(...part);
     }
-    return { ok: true, ver: 7, at: Date.now(), items: out };
+    return { ok: true, ver: 8, at: Date.now(), items: out };
   },
   async purchases(s, b) {
     const from = cdcDate(b.from) || cdcKst(-60), to = cdcDate(b.to) || cdcKst(0);
     const h = await cdcPost(s, '/deal/itemDeadLineList', { millCD: s.millCD, custCD: s.custCD, startDT: from, endDT: to, itemCD: '', itemGrpTP2: '', itemGrpTP3: '' }, true);
     const t = cdcTables(h).find(x => x.id === 'fm_table_list');
     const rows = ((t && t.rows) || []).filter(r => r.length >= 13).map(r => ({ grp1: r[0], grp2: r[1], pn: r[2], taxDate: r[3], specDate: r[4], kind: r[5], qty: cdcNum(r[6]), outQty: cdcNum(r[7]), unit: r[8], price: cdcNum(r[9]), cur: r[10], amt: cdcNum(r[11]), vat: cdcNum(r[12]), memo: r[13] || '' }));
-    return { ok: true, ver: 7, from, to, rows };
+    return { ok: true, ver: 8, from, to, rows };
   },
   async taxbills(s, b) {
     const from = cdcDate(b.from) || cdcKst(-90), to = cdcDate(b.to) || cdcKst(0);
     const h = await cdcPost(s, '/deal/taxBillRecepList', { millCD: s.millCD, custCD: s.custCD, startDT: from, endDT: to }, true);
     const rows = [];
     cdcTables(h).forEach(t => { if (t.id === 'fm_table' || t.id === 'accum_table') return; t.rows.forEach(r => { if (r.length >= 5 && /^\d{4}\/\d{2}\/\d{2}$/.test(r[0])) rows.push({ date: r[0], desc: r[1], amt: cdcNum(r[2]), vat: cdcNum(r[3]), total: cdcNum(r[4]), slip: r[5] || '', nts: r[6] || '' }); }); });
-    return { ok: true, ver: 7, from, to, rows };
+    return { ok: true, ver: 8, from, to, rows };
   },
   async payable(s, b) {
     const ym = cdcKst(0).slice(0, 7);
     const from = cdcYm(b.from) || ym, to = cdcYm(b.to) || ym;
     const h = await cdcPost(s, '/deal/accountsPayList', { millCD: s.millCD, sYearMMYM: from, eYearMMYM: to }, true);
     const groups = cdcTables(h).filter(t => t.rows.length >= 2 && t.rows[0].length === 1).map(t => ({ title: t.rows[0][0].replace(/\s+/g, ''), rows: t.rows.slice(1).filter(r => r.length >= 2).map(r => [r[0].replace(/\s+/g, ''), cdcNum(r[1])]) }));
-    return { ok: true, ver: 7, from, to, groups };
+    return { ok: true, ver: 8, from, to, groups };
   },
   async orders(s, b) {
     const from = cdcDate(b.from) || cdcKst(-30), to = cdcDate(b.to) || cdcKst(0);
     const j = await cdcPost(s, '/order/getItemOrderListSimple', { startDT: from, endDT: to, millCD: s.millCD, custCD: s.custCD });
     const orders = ((j && j.list) || []).map(r => ({ date: r.yymmddDT || '', seq: r.seqNO || '', orderNo: r.orderNO || '', confirm: r.confirmYN || '', chul: r.chulYN || '', chulDate: r.chulDT || '', memo: r.mstBigo || '', n: cdcNum(r.dtlCnt), proc: r.procTP || '' }));
-    return { ok: true, ver: 7, from, to, orders };
+    return { ok: true, ver: 8, from, to, orders };
   },
 };

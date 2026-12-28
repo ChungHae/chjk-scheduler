@@ -1,5 +1,5 @@
   // ─── r351: 발주 > CDC — CDC 웹발주(order.cdcpneumatics.com) 가격·재고 실시간 조회 + 매입 내역 · 세금계산서 · 외상매입금 · 주문 목록 (조회만) ───
-  //  서버 = 메일 Worker v7 /cdc/*. CDC 아이디·비밀번호 = <_AUTH_BASE>/sched_cdc_cfg {id,pw,url?,key?} (대성 설정과 같은 방식, 관리자만)
+  //  서버 = 메일 Worker v8 /cdc/*. CDC 아이디·비밀번호 = <_AUTH_BASE>/sched_cdc_cfg {id,pw,url?,key?} (대성 설정과 같은 방식, 관리자만)
   //  재고는 CDC 화면에 보이지 않고 주문 화면이 내부에서 부르는 재고 조회 값을 쓴다.
   var _cdcCfg=null;
   var _cdc={ tab:'stock', q:'', items:[], at:0, busy:false, msg:'', from:'', to:'', pq:'', rg:'', data:{} };

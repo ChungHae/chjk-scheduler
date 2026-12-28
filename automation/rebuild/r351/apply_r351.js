@@ -1,4 +1,4 @@
-// r351 적용기 — 발주 > 소카테고리 'CDC' (CDC 웹발주 가격·재고 실시간 + 매입 내역·세금계산서·외상매입금·주문 목록, 조회만). 서버는 mail/worker.js v7 필요.
+// r351 적용기 — 발주 > 소카테고리 'CDC' (CDC 웹발주 가격·재고 실시간 + 매입 내역·세금계산서·외상매입금·주문 목록, 조회만). 서버는 mail/worker.js v8 필요.
 const fs=require('fs'); const path=require('path'); const [,,IN,OUT]=process.argv; let s=fs.readFileSync(IN,'utf8');
 function rep(a,b){ const n=s.split(a).length-1; if(n!==1) throw new Error('anchor x'+n+': '+a.slice(0,70)); s=s.replace(a,b); }
 if(s.includes('r351: 발주 > CDC')){ fs.writeFileSync(OUT,s); console.log('already'); process.exit(0); }
