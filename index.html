@@ -9206,12 +9206,12 @@ function reloadState() {
   // 업체 관리 목록의 ✉
   window.clxMailOpen=function(ev, nm){ try{ ev.stopPropagation(); }catch(_e){} mailQuickOpen({ vname:nm, kind:'client' }); };
   // 매입처 카드의 담당자 메일 → 바로 쓰기
-  window.pvMailOpen=function(ev, vid, email){ try{ ev.preventDefault(); ev.stopPropagation(); }catch(_e){} var v=_pvVendors().find(function(x){ return x.id===vid; }); if(!v) return;
+  window.pvMailOpen=function(ev, vid, email){ try{ ev.preventDefault(); ev.stopPropagation(); }catch(_e){} var _tg=ev&&ev.target; if(_tg&&_tg.closest&&_tg.closest('.pv-card')){ pvInfoOpen(vid); return; }   /* r346: 카드의 메일 주소 → 요약 팝업 */ var v=_pvVendors().find(function(x){ return x.id===vid; }); if(!v) return;
     var book=[]; (v.contacts||[]).forEach(function(c){ if(c&&c.email&&_ML_RE.test(c.email)) book.push({ email:c.email, name:c.name||'', tag:c.role||'' }); });
     mailQuickOpen({ vname:String(v.distributor||v.brand||''), kind:'vendor', book:book, to:email?[email]:[] }); };
   (function(){ var st=document.createElement('style'); st.textContent='.clx-mail-btn{background:none;border:none;cursor:pointer;color:#1B3A6B;padding:2px 4px;display:inline-flex;align-items:center;border-radius:4px} .clx-mail-btn:hover{background:#eaf1fb}'; document.head.appendChild(st); })();
   // r259: 매입처 카드 클릭 → 문의 작성 (전화·메일 링크, 수정·삭제 버튼은 그대로 동작)
-  window.pvCardClick=function(ev, vid){ var t=ev&&ev.target; if(t&&t.closest&&t.closest('a,button,input,label')) return; if(window.getSelection&&String(window.getSelection())) return; pvInfoOpen(vid); };
+  window.pvCardClick=function(ev, vid){ var t=ev&&ev.target; if(t&&t.closest&&t.closest('button,input,label')) return; if(t&&t.closest&&t.closest('a')&&ev.preventDefault) ev.preventDefault();   /* r346: 카드 안 링크도 팝업 */ if(window.getSelection&&String(window.getSelection())) return; pvInfoOpen(vid); };
   // r345: 매입처 업체 요약 팝업
   window.pvInfoOpen=function(vid){
     var v=(typeof purchaseVendors!=='undefined'?purchaseVendors:[]).find(function(x){ return x&&x.id===vid; }); if(!v) return;
