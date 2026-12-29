@@ -10033,7 +10033,7 @@ function reloadState() {
       .filter(function(x){ return x.pn && !x.off; }).map(function(x){ return {v:_poGuessV(x.pn,x.mk), pn:x.pn, qty:x.qty, alt:x.alt, e:x.e, buy:x.buy, sell:x.sell, small:x.small, on:true, st:'wait'}; });
     _ds.remk='';   // r270: 기타요청사항은 비워 둔다 (사용자 11-13)
     if(!_ds.lines.length){ _ds.msg='<span style="color:#b45309">이 견적에 품번이 있는 줄이 없습니다.</span>'; renderOrderPage(); return; }
-    _ds.vt=['ds','cdc','nt'].find(function(v){ return _poVLines(v).length; })||'ds';
+    _ds.vt=(_PO_V.find(function(x){ return _poVLines(x[0]).length; })||_PO_V[0])[0];
     _dsLookup(); if(_poVLines('cdc').length) _poCdcLookup();
   };
   async function _dsLookup(){
@@ -10541,14 +10541,16 @@ function reloadState() {
   // ─── r352: 발주 — 품목을 발주처(대성 SMC · CDC · 닛다)로 나누고 CDC 웹발주에 바로 발주 ───
   //  줄 l.v = 'ds' | 'cdc' | 'nt' (없으면 'ds'). 서버 = 메일 Worker v9 /cdc/items · /cdc/item · /cdc/order. CDC 는 '저장 = 주문 접수'.
   //  발주 기록은 대성과 같은 견적 dsOrders 에 v:'cdc' 를 붙여 남긴다(서버 병합·업체 이력이 그대로 동작).
-  var _PO_V=[['ds','SMC (대성)'],['cdc','CDC'],['nt','NITTA MOORE']];
+  /* r363 */ // 발주처는 이 표에만 더한다: [줄 표시 v, 탭 이름, 짧은 이름, 메이커 이름 규칙(없으면 기본 발주처), 바로 발주가 연결됐는지]
+  var _PO_V=[['ds','SMC (대성)','대성',null,true],['cdc','CDC','CDC',/CDC|씨디씨/,true],['nt','NITTA MOORE','NITTA MOORE',/NITTA|닛다|니타/,false],['tpc','TPC','TPC',/TPC|티피씨/,false]];
+  function _poVDef(v){ return _PO_V.find(function(x){ return x[0]===v; })||_PO_V[0]; }
   function _poVOf(l){ return (l&&l.v)||'ds'; }
-  function _poVName(v){ return v==='cdc'?'CDC':v==='nt'?'NITTA MOORE':'대성'; }
+  function _poVName(v){ return _poVDef(v)[2]; }
   function _poVLines(v){ return _ds?_ds.lines.filter(function(l){ return _poVOf(l)===v; }):[]; }
   function _poIdxOf(pn){ return (_qPriceIdx&&_qPriceIdx[_qNorm(pn)])||null; }
   function _poGuessV(pn, mk){
     var m=String(mk||(_poIdxOf(pn)||{}).maker||'').toUpperCase();
-    return /CDC|씨디씨/.test(m)?'cdc':/NITTA|닛다|니타/.test(m)?'nt':'ds';
+    var hit=_PO_V.find(function(x){ return x[3]&&x[3].test(m); }); return hit?hit[0]:'ds';
   }
   function _poC(){ if(!_ds.cdc) _ds.cdc={ direct:false, cust:'', tel:'', addr:'', date:_cdcKst(0), remk:'', msg:'', busy:false, done:false, unsure:false }; return _ds.cdc; }
   function _poLocked(v){ if(v==='ds') return !!(_ds.busy||_ds.done); if(v==='cdc'){ var c=_poC(); return !!(c.busy||c.done||c.unsure); } return false; }
@@ -10638,7 +10640,7 @@ function reloadState() {
       var lock=_poLocked(v), head='<td style="font-weight:700;color:#14305c">'+esc(l.pn)+(l.alt?' <span style="font-size:10.5px;font-weight:400;color:#7c3aed">변경 제안</span>':'')+'</td>';
       var qty='<td class="po-inc"><input type="number" class="po-in" min="1" value="'+l.qty+'"'+(lock?' disabled':'')+' onchange="poCdcQty('+k+',this.value)" style="text-align:right"></td>';
       var tail='<td class="po-inc">'+_poMoveSel(k)+'</td><td class="c" style="padding:4px"><button class="btn po-del" onclick="poCdcDel('+k+')" title="이 줄 빼기"'+(lock?' disabled':'')+' style="padding:1px 8px;color:#dc2626;border-color:#fecaca">×</button></td>';
-      if(v==='nt') return '<tr>'+head+qty+'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'+tail+'</tr>';
+      if(!_poVDef(v)[4]) return '<tr>'+head+qty+'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'+tail+'</tr>';
       var ok=l.st==='ok', gain=(ok&&l.buy>0)?(l.buy-l.price):null, low=ok&&l.stock!=null&&l.stock<l.qty, odd=ok&&l.box>1&&l.qty%l.box!==0;
       var st=ok?'<span style="color:#15803d">✔ '+esc(l.code)+'</span>'+(l.pnUsed&&l.pnUsed!==l.pn?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':'')
         :l.st==='none'?'<span style="color:#dc2626">CDC에 없음</span>'+((l.cands||[]).length?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.map(function(x,n){ return '<a href="javascript:;" onclick="poCdcPick('+k+','+n+')" style="color:#1B3A6B">'+esc(x.name)+'</a>'; }).join(', ')+'</div>':'')
@@ -10652,12 +10654,12 @@ function reloadState() {
     }).join('');
   }
   function _poOtherSecs(v){
-    var d=_ds, rows=_poCdcRows(v), nt=v==='nt';
+    var d=_ds, rows=_poCdcRows(v), nt=!_poVDef(v)[4];
     var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>매입가</th><th>재고</th><th>박스</th><th>금액</th><th>품목코드</th>';
     var h='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+_poVSeg()+'</div>'
       +'<div class="po-tw"><table class="po-tbl"><thead><tr>'+th+'<th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">'+_poVName(v)+' 품목이 없습니다. 다른 발주처의 품목은 표의 [발주처] 칸에서 옮길 수 있습니다.</td></tr>')+'</tbody></table></div></div>';
     if(!rows) return h;
-    if(nt) return h+'<div class="po-sec"><div class="po-msg" style="color:#b45309">NITTA MOORE 발주 기능은 아직 없습니다. 지금은 품목만 따로 모아 보여 줍니다.</div></div>';
+    if(nt) return h+'<div class="po-sec"><div class="po-msg" style="color:#b45309">'+_poVName(v)+' 발주 기능은 아직 없습니다. 지금은 품목만 따로 모아 보여 줍니다.</div></div>';
     var c=_poC(), lock=_poLocked('cdc'), dis=lock?' disabled':'', L=_poVLines('cdc').filter(function(l){ return l.on&&l.st==='ok'; }), sum=L.reduce(function(a,l){ return a+(Number(l.price)||0)*l.qty; },0);
     var FI=function(id,k,ph){ return '<input id="'+id+'" class="po-in" value="'+_poA(c[k])+'" placeholder="'+(ph||'')+'"'+dis+' onchange="poCdcF(\''+k+'\',this.value)">'; };
     return h+'<div class="po-sec"><div class="po-sh">③ 배송 · 발주</div><div class="po-tw"><table class="po-tbl po-form"><colgroup><col style="width:110px"><col><col style="width:110px"><col></colgroup><tbody>'
