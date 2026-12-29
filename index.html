@@ -12162,7 +12162,7 @@ function reloadState() {
   };
 
   // ─── r294: 업체동향 — 거래 흐름(매출·입금·미수)과 업체 소식으로 '어려워지는지 / 잘되는지' 를 미리 본다 ───
-  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1, view:'list', nf:'all', sk:'', sd:-1, nidx:null, nref:null };   // r346: view 거래처|소식 · nf 소식 구분 · sk/sd 정렬
+  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1, view:'list', nf:'all', sk:'', sd:-1, fh:'', nidx:null, nref:null };   // r346: view 거래처|소식 · nf 소식 구분 · sk/sd 정렬
   var _TD_ST={ '위험':{c:'#dc2626',b:'#fef2f2'}, '주의':{c:'#d97706',b:'#fffbeb'}, '성장':{c:'#15803d',b:'#f0fdf4'}, '안정':{c:'#475569',b:'#f1f5f9'} };
   function _tdA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function _tdF(n){ return Math.round(Number(n)||0).toLocaleString('ko-KR'); }
@@ -12174,14 +12174,45 @@ function reloadState() {
   function _tdNorm(s){ return String(s||'').replace(/㈜|\(주\)|\(유\)|주식회사|유한회사/g,'').replace(/[\s.,·()\-_]/g,'').toLowerCase(); }
   function _tdNewsIdx(){
     if(_td.nidx && _td.nref===_td.news) return _td.nidx;
-    var N={}, K={}, all=[], nw=_td.news||{};
-    Object.keys(nw).forEach(function(k){ var n=nw[k]; if(!n||!n.items) return;
+    var N={}, K={}, all=[], nw=_td.news||{}, FB={}, FN={};
+    Object.keys(nw).forEach(function(k){ var n=nw[k]; if(!n||k.charAt(0)==='_') return;
+      if(n.fin||n.finm){ var fo={ k:k, d:n.fin||null, m:n.finm||null }, bz=String((n.fin&&n.fin.vbiz)||(n.finm&&n.finm.vbiz)||'').replace(/\D/g,''), put=function(M,q){ if(!q) return; var o=M[q]; M[q]=o?{ k:o.k, d:o.d||fo.d, m:o.m||fo.m }:fo; }; put(FB,bz); put(FN,_tdNorm(n.name)); }   // r349
+      if(!n.items) return;
       var a=(Array.isArray(n.items)?n.items:Object.keys(n.items).map(function(i){ return n.items[i]; })).filter(Boolean).map(function(z){ var o=Object.assign({}, z); o.k=k; o.vn=n.name||''; return o; });
       K[k]=a; all=all.concat(a); var nn=_tdNorm(n.name); if(nn) N[nn]=(N[nn]||[]).concat(a); });
     all.sort(function(x,y){ return (y.at||0)-(x.at||0); });
-    _td.nidx={ n:N, k:K, all:all }; _td.nref=_td.news; return _td.nidx;
+    _td.nidx={ n:N, k:K, all:all, fb:FB, fn:FN }; _td.nref=_td.news; return _td.nidx;
   }
   function _tdNewsOf(name){ var ix=_tdNewsIdx(), a=(ix.n[_tdNorm(name)]||[]).slice(); (ix.k[_tdKey(name)]||[]).forEach(function(z){ if(a.indexOf(z)<0) a.push(z); }); return a.sort(function(x,y){ return (y.at||0)-(x.at||0); }); }
+  // ─── r349: 회계 건강성 — DART(매주 자동, automation/dart_fin.py 가 fin 에 씀) · 공시 없는 곳은 직접 입력(finm) ───
+  var _TD_FG={ '위험':{c:'#dc2626',o:0}, '주의':{c:'#d97706',o:1}, '보통':{c:'#475569',o:2}, '양호':{c:'#15803d',o:3}, '확인 필요':{c:'#6b7280',o:4}, '자료 없음':{c:'#9ca3af',o:5} };
+  function _tdFinRaw(name, vbiz){ var ix=_tdNewsIdx(), bz=String(vbiz||'').replace(/\D/g,''), a=bz&&ix.fb[bz], c=ix.fn[_tdNorm(name)];
+    if(c && bz && [c.d,c.m].some(function(z){ var q=z&&String(z.vbiz||'').replace(/\D/g,''); return q && q!==bz; })) c=null;   // 이름만 같은 다른 업체의 자료는 쓰지 않는다
+    if(a && c) return { d:a.d||c.d, m:a.m||c.m }; return a||c||null; }
+  function _tdFin(name, vbiz){
+    var R=_tdFinRaw(name, vbiz), none={ g:'자료 없음', why:[], y:[], use:false }; if(!R) return none;
+    var top=function(z){ return (z&&z.y&&z.y[0]&&z.y[0].y)||0; }, d=R.d, m=R.m, src=(m && top(m)>top(d))?m:(d||m), man=src===m;
+    var ys=(src.y||[]).filter(function(v){ return v&&v.y; }), y=ys[0], p=ys[1], q=(!man&&src.q)||null, cr=String((m&&m.grade)||'').toUpperCase().replace(/\s/g,'');
+    var s=0, why=[], add=function(n,t){ s+=n; why.push(t); };
+    if(src.op && src.op!=='적정') add(4,'감사의견 '+src.op);
+    if(src.gc) add(3,'감사인이 계속기업 불확실성 언급');
+    var n=function(v){ return typeof v==='number'; }, B=(q&&n(q.as)&&n(q.eq))?q:y;
+    if(B && n(B.eq)){
+      if(B.eq<0) add(4,'자본잠식(자본이 마이너스)');
+      else { if(n(B.cp)&&B.cp>0&&B.eq<B.cp) add(2,'일부 자본잠식');
+        if(n(B.li)&&B.eq>0){ var dr=B.li/B.eq*100; if(dr>=400) add(2,'부채비율 '+Math.round(dr)+'%'); else if(dr>=200) add(1,'부채비율 '+Math.round(dr)+'%'); } } }
+    if(B && n(B.ca)&&B.cl>0){ var cu=B.ca/B.cl*100; if(cu<50) add(2,'유동비율 '+Math.round(cu)+'%'); else if(cu<100) add(1,'유동비율 '+Math.round(cu)+'%'); }
+    if(y){ if(y.op<0) (p&&p.op<0)?add(2,'2년 연속 영업손실'):add(1,'영업손실'); else if(y.ni<0) add(1,'순손실');
+      if(p&&p.rev>0&&n(y.rev)&&y.rev<p.rev*0.7) add(1,'매출 '+Math.round((1-y.rev/p.rev)*100)+'% 감소'); }
+    if(q&&q.op<0&&!(y&&y.op<0)) add(1,'올해 '+q.t+'까지 영업손실');
+    if(/^(C|D)/.test(cr)) add(3,'신용등급 '+cr); else if(/^B(?!B)/.test(cr)) add(1,'신용등급 '+cr);
+    var judged=!!(B&&(n(B.eq)||n(B.op)))||!!cr||!!src.gc||(!!src.op&&src.op!=='적정');
+    var g=!judged?(src.err?'확인 필요':'자료 없음'):(s>=4?'위험':(s>=2?'주의':(s===1||!(B&&n(B.eq)&&n(B.li)&&y&&n(y.op))?'보통':'양호')));
+    var ey=q?q.y:(y?y.y:0), em=q?q.m:(Number(src.mm)||12), now=new Date(), age=ey?((now.getFullYear()-ey)*12+(now.getMonth()+1)-em):null;
+    var nm=!man&&src.match==='name';   // 사업자번호가 달라 이름만으로 찾은 곳 — 상태 판정에는 넣지 않는다
+    if(nm) g='확인 필요';
+    return { g:g, s:s, why:why, y:ys, q:q, src:src, man:man, d:d, m:m, cr:cr, lab:q?(String(q.y).slice(2)+'년 '+q.t):(y?(String(y.y).slice(2)+'년 결산'):''), old:age!==null&&age>17, nm:nm, use:judged&&!nm, day:src.filed||(src.at?dk(new Date(src.at)):'') };
+  }
   // r300: 날짜 기준값은 거래처마다 새로 만들 까닭이 없다 — 한 번 만들어 돌려 쓴다.
   // r346: 기준일(T)을 주면 그날 기준 — 지난달 상태를 같은 셈으로 다시 낸다.
   function _tdDays(T){
@@ -12232,8 +12263,10 @@ function reloadState() {
     else if(s3>=3000000 && y3<=0 && p3>0 && s3>=p3*1.3) good.push('매출이 직전 3개월보다 '+Math.round((s3/p3-1)*100)+'% 증가');
     var news=_tdNewsOf(x.name), recent=news.filter(function(n){ return (n.at||0) > D.now-120*86400000 && (n.at||0)<=D.now; });
     recent.forEach(function(n){ if(n.tone==='bad'){ score+=2; bad.push('소식: '+String(n.text||'').slice(0,40)); } else if(n.tone==='warn'){ score+=1; bad.push('소식: '+String(n.text||'').slice(0,40)); } else if(n.tone==='good'){ good.push('소식: '+String(n.text||'').slice(0,40)); } });
+    var fin=_tdFin(x.name, x.vbiz);   // r349: 재무 자료가 나온 날부터 상태 판정에 넣는다
+    if(fin.use && (!fin.day||fin.day<=t0)){ if(fin.g==='위험'){ score+=2; bad.push('재무 위험: '+fin.why.slice(0,2).join(', ')); } else if(fin.g==='주의'){ score+=1; bad.push('재무 주의: '+fin.why.slice(0,2).join(', ')); } }
     var st = score>=4?'위험':(score>=2?'주의':((good.length&&!score)?'성장':'안정'));
-    return { key:x.key, rgn:x.rgn, name:x.name, vbiz:x.vbiz, st:st, score:score, bad:bad, good:good, s3:s3, p3:p3, y3:y3, d3:d3, bal:bal, bal90:bal90, over:over, od:od, lastDep:x.lastDep||'', lastInv:x.lastInv||'', term:x.term||'', news:news, L:L };
+    return { key:x.key, rgn:x.rgn, name:x.name, vbiz:x.vbiz, st:st, score:score, bad:bad, good:good, s3:s3, p3:p3, y3:y3, d3:d3, bal:bal, bal90:bal90, over:over, od:od, lastDep:x.lastDep||'', lastInv:x.lastInv||'', term:x.term||'', news:news, fin:fin, L:L };
   }
   function _tdOwners(){   // 원장 줄 → 담당자 (담당 업체 r225 의 이름을 사업자번호로 이어 준다)
     // r300: 전에는 담당 업체 한 곳마다 _fxClientVbiz() 를 불러 업체 목록(수백 곳)을 통째로
@@ -12379,6 +12412,59 @@ function reloadState() {
     if(err){ showInfoModal('업체 소식 저장 실패', ok+'건을 넣은 뒤 멈췄습니다. 남은 줄은 그대로 있으니 다시 눌러 주세요.\n'+err); return; }
     tdImpClose(); showInfoModal('업체 소식', ok+'건을 넣었습니다.');
   };
+  // r349: 공시가 없는 업체 — 받은 재무제표나 신용평가서를 보고 직접 넣는다(단위 백만원)
+  var _TD_FF=[['rev','매출액'],['op','영업이익'],['ni','순이익'],['as','자산총계'],['li','부채총계'],['ca','유동자산'],['cl','유동부채']];
+  window.tdFinOpen=function(key){
+    if(typeof _guardW==='function' && !_guardW()) return;
+    var r=_tdAll().find(function(x){ return x.key===key; }); if(!r) return;
+    var m=(r.fin&&r.fin.m)||{}, ys=m.y||[], y0=(ys[0]&&ys[0].y)||(new Date().getFullYear()-1), I='box-sizing:border-box;width:100%;border:none;background:transparent;font:inherit;font-size:12.5px;padding:7px 8px;text-align:right';
+    var C='border:1px solid #e4e9f0;padding:0', T='border:1px solid #e4e9f0;padding:7px 8px;background:#fafafa;color:#888;font-size:12px;font-weight:500;text-align:center;white-space:nowrap';
+    var at=function(i,k){ var o=ys.find(function(z){ return z.y===y0-i; }), v=o&&o[k]; return typeof v==='number'?String(Math.round(v/1e4)/100):''; };
+    var ov=_mailOverlay('tdFinOverlay','<div style="padding:12px 18px;border-bottom:2px solid #1B3A6B;display:flex;align-items:center;gap:8px"><b style="font-size:15px;color:#1B3A6B">재무 자료 넣기 — '+esc(r.name)+'</b><span style="flex:1"></span><button type="button" class="btn" style="border-radius:0" onclick="tdFinClose()">닫기</button></div>'
+      +'<div style="padding:12px 18px"><div style="font-size:12.5px;color:#6b7280;margin-bottom:8px;line-height:1.6">업체에서 받은 재무제표나 신용평가서를 보고 넣어 주세요. 단위는 <b>백만원</b>이고, 손실은 앞에 -를 붙입니다. 아는 칸만 채워도 됩니다.</div>'
+      +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:640px"><tr><td style="'+T+'">결산연도</td>'+_TD_FF.map(function(f){ return '<td style="'+T+'">'+f[1]+'</td>'; }).join('')+'</tr>'
+      +[0,1,2].map(function(i){ return '<tr><td style="'+C+'"><input id="tdF_y'+i+'" value="'+(y0-i)+'" inputmode="numeric" style="'+I+';text-align:center"'+(i?' readonly tabindex="-1"':' oninput="tdFinYear(this.value)"')+'></td>'+_TD_FF.map(function(f){ return '<td style="'+C+'"><input id="tdF_'+f[0]+i+'" value="'+at(i,f[0])+'" inputmode="decimal" style="'+I+'"></td>'; }).join('')+'</tr>'; }).join('')+'</table></div>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px"><label>신용등급 <input id="tdF_grade" value="'+_tdA(m.grade||'')+'" placeholder="예: BB-" style="width:80px;border:1px solid #c8d2de;padding:6px 8px;font:inherit"></label><label style="flex:1;display:flex;align-items:center;gap:6px;white-space:nowrap">출처 <input id="tdF_src" value="'+_tdA(m.from||'')+'" placeholder="예: 업체 제출 재무제표" style="flex:1;min-width:140px;border:1px solid #c8d2de;padding:6px 8px;font:inherit"></label>'
+      +((r.fin&&r.fin.m)?'<button type="button" class="btn" style="border-radius:0" onclick="tdFinSave(\''+_tdA(key)+'\',true)">지우기</button>':'')+'<button type="button" class="btn btn-primary" id="tdF_go" style="border-radius:0" onclick="tdFinSave(\''+_tdA(key)+'\')">저장</button></div></div>', 900);
+    if(ov.firstChild) ov.firstChild.style.borderRadius='0';
+  };
+  window.tdFinClose=function(){ var o=document.getElementById('tdFinOverlay'); if(o) o.style.display='none'; };
+  window.tdFinYear=function(v){ v=parseInt(v,10); if(!(v>2000)) return; [1,2].forEach(function(i){ document.getElementById('tdF_y'+i).value=v-i; }); };
+  window.tdFinSave=async function(key, del){
+    if(typeof _guardW==='function' && !_guardW()) return;
+    if(!_fbDbUrl){ showInfoModal('동기화 필요','팀 동기화 연결 후 저장할 수 있습니다.'); return; }
+    var r=_tdAll().find(function(x){ return x.key===key; }); if(!r) return;
+    var V=function(id){ var e=document.getElementById('tdF_'+id); return e?String(e.value||'').trim():''; }, bad='', rec=null;
+    if(del){ if(!confirm('직접 넣은 재무 자료를 지울까요?')) return; }
+    else {
+      var y0=parseInt(V('y0'),10); if(!(y0>=2000 && y0<=new Date().getFullYear())){ showInfoModal('재무 자료','결산연도를 확인해 주세요.'); return; }
+      var ys=[]; [0,1,2].forEach(function(i){ var o={ y:y0-i }, any=false; _TD_FF.forEach(function(f){ var t=V(f[0]+i).replace(/,/g,''); if(t==='') return; if(!/^-?\d+(\.\d+)?$/.test(t)){ bad=f[1]; return; } o[f[0]]=Math.round(parseFloat(t)*1e6); any=true; }); if(typeof o.as==='number'&&typeof o.li==='number') o.eq=o.as-o.li; if(any) ys.push(o); });
+      if(bad){ showInfoModal('재무 자료',bad+' 칸에는 숫자만 넣어 주세요.'); return; }
+      var gr=V('grade').slice(0,8); if(!ys.length && !gr){ showInfoModal('재무 자료','숫자나 신용등급을 하나 이상 넣어 주세요.'); return; }
+      rec={ src:'manual', y:ys, grade:gr, from:V('src').slice(0,200), vbiz:String(r.vbiz||'').replace(/\D/g,''), at:Date.now(), by:(_authUser&&_authUser.name)||'' };
+    }
+    var k=_tdKey(r.name), base=_fbDbUrl+'/'+_FB_PATH+'_trend/'+k;
+    if(del){ var hit=Object.keys(_td.news||{}).find(function(z){ return (_td.news[z]||{}).finm===r.fin.m; }); if(hit) k=hit; base=_fbDbUrl+'/'+_FB_PATH+'_trend/'+k; }
+    try{ if(del){ var q=await _fbFetch(base+'/finm.json',{method:'DELETE'}); if(!q||!q.ok) throw new Error('삭제 실패'); } else { await _fbPutOk(base+'/name.json', r.name, '재무 자료'); await _fbPutOk(base+'/finm.json', rec, '재무 자료'); } }
+    catch(e){ showInfoModal('재무 자료 저장 실패', (e&&e.message)||String(e)); return; }
+    _td.news=_td.news||{}; var n=_td.news[k]||(_td.news[k]={ name:r.name }); if(del) delete n.finm; else { n.name=r.name; n.finm=rec; }
+    _td.cache=null; _td.nidx=null; tdFinClose(); renderTrendPage();
+  };
+  function _tdFinHtml(r){   // 펼친 줄 맨 위 — 회계 건강성
+    var f=r.fin, c=(_TD_FG[f.g]||{}).c, C='padding:6px 10px;border:1px solid #e4e9f0;font-size:12.5px;text-align:right;white-space:nowrap', H=C.replace('right','center')+';background:#fafafa;color:#888;font-weight:500;font-size:12px';
+    var cols=f.y.slice(0,3).reverse().map(function(y){ return { t:y.y+'년', v:y }; }); if(f.q) cols.push({ t:f.q.y+'년 '+f.q.t+' 누계', v:f.q });
+    var N=function(v){ return typeof v==='number'?('<span'+(v<0?' style="color:#dc2626"':'')+'>'+(v<0?'-':'')+_tdEok(Math.abs(v))+'</span>'):'<span style="color:#cbd5e1">-</span>'; }, P=function(a,b,hi,lo){ if(typeof a!=='number'||!(b>0)) return '<span style="color:#cbd5e1">-</span>'; var p=Math.round(a/b*100); return '<span'+((hi&&p>=hi)||(lo&&p<lo)?' style="color:#dc2626"':'')+'>'+p.toLocaleString('ko-KR')+'%</span>'; };
+    var row=function(lb,fn){ return '<tr><td style="'+H+'">'+lb+'</td>'+cols.map(function(o){ return '<td style="'+C+'">'+fn(o.v)+'</td>'; }).join('')+'</tr>'; };
+    var rcp=f.d&&/^\d{14}$/.test(f.d.rcp||'')?(' <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+f.d.rcp+'" target="_blank" rel="noopener" style="color:#1B3A6B">DART 원문</a>'):'';
+    return '<div class="td-fin" style="margin-bottom:16px"><div style="font-size:12.5px;font-weight:700;color:#14305c;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">회계 건강성 <b style="color:'+c+';border:1px solid '+c+';padding:1px 7px;font-size:11px">'+f.g+'</b>'
+      +(f.old?'<span style="font-weight:400;color:#b45309">오래된 자료입니다 — 새 결산 자료로 바꿔 주세요</span>':'')+(f.nm?'<span style="font-weight:400;color:#b45309">DART 에 이름만 같은 회사('+esc((f.d&&f.d.cn)||'')+')로 찾은 자료라 상태 판정에는 넣지 않았습니다</span>':'')
+      +'<span style="flex:1"></span><button type="button" class="btn" style="border-radius:0;font-size:12px;padding:3px 10px" onclick="tdFinOpen(\''+_tdA(r.key)+'\')">'+(f.m?'직접 넣은 자료 고치기':'직접 넣기')+'</button></div>'
+      +(cols.length?('<div style="overflow-x:auto"><table class="td-fintb" style="border-collapse:collapse;background:#fff;width:auto;min-width:560px"><tr><td style="'+H+'"></td>'+cols.map(function(o){ return '<td style="'+H+'">'+o.t+'</td>'; }).join('')+'</tr>'
+        +row('매출액',function(v){ return N(v.rev); })+row('영업이익',function(v){ return N(v.op); })+row('순이익',function(v){ return N(v.ni); })+row('자본총계',function(v){ return N(v.eq); })+row('부채비율',function(v){ return v.eq<0?'<span style="color:#dc2626">자본잠식</span>':P(v.li,v.eq,200); })+row('유동비율',function(v){ return P(v.ca,v.cl,0,100); })+'</table></div>')
+        :'<div style="font-size:12.5px;color:#6b7280">'+((f.src&&f.src.err)?'감사보고서는 있지만 숫자를 자동으로 읽지 못했습니다.'+rcp+'을 보고 직접 넣어 주세요.':(f.cr||f.why.length?'':'DART 에 공시가 없는 업체입니다. 재무제표나 신용평가서를 받으면 [직접 넣기]로 넣어 주세요.'))+'</div>')
+      +'<div style="font-size:12.5px;color:#374151;margin-top:6px;line-height:1.7">'+(f.why.length?'<b style="color:'+c+'">살펴볼 점</b> '+f.why.map(esc).join(' · ')+'<br>':'')
+      +(f.src?'<span style="color:#6b7280">'+(f.src.op?'감사의견 '+esc(f.src.op)+' · ':'')+(f.cr?'신용등급 '+esc(f.cr)+' · ':'')+(f.man?('직접 입력 '+(f.src.from?'('+esc(f.src.from)+') ':'')+esc(f.src.by||'')+' '+f.day):('공시일 '+esc(f.day)+(f.src.at?' · 마지막 확인 '+dk(new Date(f.src.at)):'')))+rcp+'</span>':'')+'</div></div>';
+  }
   // r346: 담당 지정 — 이미 담당표에 있는 같은 업체(사업자번호·이름)가 있으면 그 이름으로 고친다
   function _tdOwnerVn(r){
     var S=_coStore(), names=Object.keys(Object.assign({}, _coMap(), S.m)), nn=_tdNorm(r.name), vb={};
@@ -12392,7 +12478,7 @@ function reloadState() {
   };
   window.tdSort=function(k){ if(_td.sk!==k){ _td.sk=k; _td.sd=(k==='name'||k==='who')?1:-1; } else if(_td.sd===((k==='name'||k==='who')?1:-1)) _td.sd=-_td.sd; else _td.sk=''; _td.page=1; _td.open=''; renderTrendPage(); };
   window.tdGoClient=function(k){ var n=_td.news&&_td.news[k]; if(!n) return; var q=_tdNorm(n.name), r=_tdAll().find(function(x){ return _tdNorm(x.name)===q; }); if(!r) return;
-    _td.view='list'; _td.rgn='all'; _td.f='all'; _td.mine=false; _td.q=r.name; _td.page=1; _td.open=r.key; renderTrendPage(); };
+    _td.view='list'; _td.fh=''; _td.rgn='all'; _td.f='all'; _td.mine=false; _td.q=r.name; _td.page=1; _td.open=r.key; renderTrendPage(); };
   // r297: 미수현황(#pageFx)과 같은 틀 — 툴바는 화면 전체 폭, 표는 좌우 끝까지. r300: 뼈대에서도 쓰려고 함수로.
   function _tdCss(){ return '<style>'
       +'#pageTrend .td-tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;position:sticky;top:var(--tfh,140px);z-index:60;margin:calc(var(--mpy)*-1) calc(var(--mpx)*-1) 14px;min-height:var(--snh,36px);padding:4px var(--mpx);background:#fff;border:0;border-bottom:1px solid #e5e5e5;box-shadow:0 2px 6px rgba(15,23,42,.06);box-sizing:border-box}'
@@ -12439,7 +12525,7 @@ function reloadState() {
     var I='box-sizing:border-box;padding:6px 8px;border:1px solid #c8d2de;border-radius:0;font-size:12.5px;font-family:inherit';   // r297 각지게
     var tn=_TD_TN;
     var nl=r.news.map(function(n){ var t=tn[n.tone]||tn.info; return '<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid #eef2f7;font-size:12.5px"><span style="flex:0 0 auto;color:'+t[1]+';font-weight:700">'+t[0]+'</span><span style="flex:1">'+esc(n.text||'')+_tdSrc(n)+' <span style="color:#9ca3af;font-size:11px">'+esc(n.ym||'')+' · '+esc(n.by||'')+'</span></span><a href="javascript:;" onclick="tdNewsDel(\''+_tdA(n.k)+'\',\''+_tdA(n.id)+'\')" style="color:#9ca3af;text-decoration:none">✕</a></div>'; }).join('');
-    return '<tr><td colspan="11" style="padding:12px 16px 16px;background:#fafcff;border-top:1px solid #e5eaf1"><div style="display:flex;gap:24px;flex-wrap:wrap">'
+    return '<tr><td colspan="12" style="padding:12px 16px 16px;background:#fafcff;border-top:1px solid #e5eaf1">'+_tdFinHtml(r)+'<div style="display:flex;gap:24px;flex-wrap:wrap">'
       +'<div style="flex:1 1 380px;min-width:300px"><div style="font-size:12.5px;font-weight:700;color:#14305c;margin-bottom:6px">최근 12개월 매출·입금</div>'+_tdBars(r.L)+_tdFlowHtml(r)
       +'<div style="margin-top:10px;font-size:12.5px;color:#374151;line-height:1.7">'+(r.bad.length?('<b style="color:#dc2626">주의 신호</b><br>· '+r.bad.map(esc).join('<br>· ')+'<br>'):'')+(r.good.length?('<b style="color:#15803d">좋은 신호</b><br>· '+r.good.map(esc).join('<br>· ')+'<br>'):'')+(!r.bad.length&&!r.good.length?'특이 신호 없음<br>':'')
       +'<span style="color:#6b7280">결제조건 '+esc(r.term||'기본(익익월말)')+' · 3개월 전 미수 '+_tdF(r.bal90)+' → 지금 '+_tdF(r.bal)+' · 마지막 계산서 '+esc(r.lastInv||'-')+'</span></div>'
@@ -12469,12 +12555,13 @@ function reloadState() {
     var cnt={'위험':0,'주의':0,'성장':0,'안정':0}, sum={s3:0,y3:0,d3:0,bal:0,od:0};
     base.forEach(function(r){ cnt[r.st]++; sum.s3+=r.s3; sum.y3+=r.y3; sum.d3+=r.d3; if(r.bal>0) sum.bal+=r.bal; sum.od+=r.od; });
     var ql=String(_td.q||'').toLowerCase().replace(/\s+/g,'');
-    var rows=base.filter(function(r){ return (_td.f==='all'||(_td.f==='worse'?r.chg>0:r.st===_td.f)) && (!ql || String(r.name).toLowerCase().replace(/\s+/g,'').indexOf(ql)>=0 || String(r.who).indexOf(_td.q)>=0); });
+    var rows=base.filter(function(r){ return (_td.f==='all'||(_td.f==='worse'?r.chg>0:r.st===_td.f)) && (!_td.fh || (_td.fh==='old'?r.fin.old:r.fin.g===_td.fh)) && (!ql || String(r.name).toLowerCase().replace(/\s+/g,'').indexOf(ql)>=0 || String(r.who).indexOf(_td.q)>=0); });
+    var fcn={}, fOld=0; base.forEach(function(r){ fcn[r.fin.g]=(fcn[r.fin.g]||0)+1; if(r.fin.old) fOld++; });
     var nWorse=base.filter(function(r){ return r.chg>0; }).length;
     // r300: 미수현황처럼 — 위험 → 주의 → 성장 → 안정, 그 안에서 **미수 잔액 큰 순**
     var ord={'위험':0,'주의':1,'성장':2,'안정':3};
     rows.sort(function(a,b){ return (ord[a.st]-ord[b.st]) || (b.bal-a.bal) || (b.od-a.od) || (b.score-a.score) || (b.s3-a.s3); });
-    if(_td.sk){ var sv={ name:function(r){ return r.name; }, who:function(r){ return r.who||'힣힣'; }, s3:function(r){ return r.s3; }, yoy:function(r){ return r.y3>0?r.s3/r.y3:-1; }, bal:function(r){ return r.bal; }, over:function(r){ return r.over; }, dep:function(r){ return r.lastDep||''; }, news:function(r){ return r.news.length; } }[_td.sk];
+    if(_td.sk){ var sv={ fin:function(r){ return -((_TD_FG[r.fin.g]||{o:5}).o*100-(r.fin.s||0)); }, name:function(r){ return r.name; }, who:function(r){ return r.who||'힣힣'; }, s3:function(r){ return r.s3; }, yoy:function(r){ return r.y3>0?r.s3/r.y3:-1; }, bal:function(r){ return r.bal; }, over:function(r){ return r.over; }, dep:function(r){ return r.lastDep||''; }, news:function(r){ return r.news.length; } }[_td.sk];
       if(sv) rows.sort(function(a,b){ var x=sv(a), y=sv(b); return _td.sd*(typeof x==='string'?x.localeCompare(y,'ko'):x-y); }); }   // r346: 칸 제목을 누르면 정렬
     // r297: 미수현황과 같은 모양 — 각진 테두리, 같은 표 제목·칸 스타일
     var I='box-sizing:border-box;padding:4px 6px;border:1px solid #c8d2de;border-radius:0;font-size:12.5px;font-family:inherit;color:#14305c';
@@ -12489,7 +12576,8 @@ function reloadState() {
     var _tdFrom=(_td.page-1)*_tdPer;
     var body=rows.slice(_tdFrom, _tdFrom+_tdPer).map(function(r){
       var sig=r.bad.concat(r.good.map(function(g){ return '↑ '+g; }));
-      var h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
+      var f=r.fin, fc=(_TD_FG[f.g]||{}).c, h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
+        +'<td class="td-fh" style="'+TD+';text-align:center;padding:4px 6px;line-height:1.35;color:'+fc+'" title="'+_tdA(f.why.join(' · ')||(f.g==='자료 없음'?'DART 공시도, 직접 넣은 자료도 없습니다':''))+'">'+(f.g==='자료 없음'?'<span style="font-size:12px">자료 없음</span>':('<b>'+f.g+'</b>'+(f.lab||f.cr?('<div style="font-size:11px;color:'+(f.old?'#b45309':'#9ca3af')+'">'+(f.old?'갱신 필요':esc(f.lab||f.cr))+'</div>'):'')))+'</td>'
         +'<td style="'+TD+';text-align:center">'+_tdChip(r.st)+'</td>'
         +'<td style="'+TD+';text-align:center;font-size:12px;color:'+(r.chg>0?'#b91c1c;font-weight:700':(r.chg<0?'#15803d;font-weight:700':'#9ca3af'))+'" title="'+(r.prev?('한 달 전 '+r.prev+' → 지금 '+r.st):'한 달 전에는 거래가 없었습니다')+'">'+(!r.prev?'신규':(r.prev===r.st?'그대로':(r.chg>0?'▲ ':(r.chg<0?'▼ ':''))+r.prev+'에서'))+'</td>'
         +'<td style="'+TD+';font-weight:700;color:#14305c">'+esc(r.name)+window._cliClosedChip(r.name, r.vbiz)+' <span style="font-size:11px;font-weight:400;color:#6b7280">'+esc(r.rgn)+'</span></td>'
@@ -12514,19 +12602,22 @@ function reloadState() {
         +'<span class="td-dv"></span>'
         +'<div style="display:flex;gap:4px">'+[['all','전체 '+base.length],['위험','위험 '+cnt['위험']],['주의','주의 '+cnt['주의']],['성장','성장 '+cnt['성장']],['안정','안정 '+cnt['안정']],['worse','나빠진 곳 '+nWorse]].map(function(o){ return '<button type="button" style="'+B(_td.f===o[0])+'" onclick="tdSet(\'f\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
         +'<span class="td-dv"></span>'
+        +'<select id="tdFh" class="q-flat" onchange="tdSet(\'fh\',this.value)"><option value="">회계 건강성 전체</option>'+Object.keys(_TD_FG).map(function(g){ return '<option value="'+g+'"'+(_td.fh===g?' selected':'')+'>'+g+' '+(fcn[g]||0)+'</option>'; }).join('')+'<option value="old"'+(_td.fh==='old'?' selected':'')+'>갱신 필요 '+fOld+'</option></select><span class="td-dv"></span>'
         +'<button type="button" style="'+B(_td.mine)+'" onclick="tdSet(\'mine\','+(!_td.mine)+')">내 담당만</button>'
         +'<span style="flex:1"></span><span style="font-size:11px;color:#9ca3af;white-space:nowrap" title="최근 3개월(90일)을 작년 같은 기간과 비교합니다">기준일 '+_tdAgo(0)+'</span></div>'
-      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+K('최근 3개월 매출', _tdEok(sum.s3), '작년 대비 '+_tdPct(sum.s3,sum.y3))+K('최근 3개월 입금', _tdEok(sum.d3))+K('미수 잔액', _tdEok(sum.bal))+K('기일 지난 금액', '<span style="color:#dc2626">'+_tdEok(sum.od)+'</span>')+K('위험', cnt['위험']+'곳')+K('주의', cnt['주의']+'곳')+K('성장', cnt['성장']+'곳')+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+K('재무 위험', (fcn['위험']||0)+'곳')+K('재무 주의', (fcn['주의']||0)+'곳')+K('최근 3개월 매출', _tdEok(sum.s3), '작년 대비 '+_tdPct(sum.s3,sum.y3))+K('최근 3개월 입금', _tdEok(sum.d3))+K('미수 잔액', _tdEok(sum.bal))+K('기일 지난 금액', '<span style="color:#dc2626">'+_tdEok(sum.od)+'</span>')+K('위험', cnt['위험']+'곳')+K('주의', cnt['주의']+'곳')+K('성장', cnt['성장']+'곳')+'</div>'
       +(_td.newsErr?'<div style="font-size:12px;color:#b45309;margin-bottom:8px">'+esc(_td.newsErr)+' — 거래 흐름만으로 판정했습니다.</div>':'')
       +(_td.news===null?'<div id="tdNewsWait" style="font-size:12px;color:#9ca3af;margin-bottom:8px">업체 소식을 불러오는 중 — 들어오면 판정을 다시 계산합니다.</div>':'')
       +(rows.length?('<div class="td-wrap"><table class="td-tbl">'
-        +'<colgroup><col style="width:84px"><col style="width:92px"><col><col style="width:280px"><col style="width:128px"><col style="width:92px"><col style="width:118px"><col style="width:92px"><col style="width:104px"><col style="width:88px"><col style="width:72px"></colgroup>'
-        +'<thead><tr><th style="'+TH+'">상태</th><th style="'+TH+'">한 달 전</th>'+H('name','거래처')+'<th style="'+TH+'">신호</th>'+H('s3','최근 3개월 매출')+H('yoy','작년 대비')+H('bal','미수')+H('over','기일 경과')+H('dep','마지막 입금')+H('who','담당')+H('news','소식')+'</tr></thead>'
+        +'<colgroup><col style="width:96px"><col style="width:72px"><col style="width:88px"><col><col style="width:270px"><col style="width:120px"><col style="width:80px"><col style="width:110px"><col style="width:82px"><col style="width:98px"><col style="width:76px"><col style="width:66px"></colgroup>'
+        +'<thead><tr>'+H('fin','회계 건강성')+'<th style="'+TH+'">상태</th><th style="'+TH+'">한 달 전</th>'+H('name','거래처')+'<th style="'+TH+'">신호</th>'+H('s3','최근 3개월 매출')+H('yoy','작년 대비')+H('bal','미수')+H('over','기일 경과')+H('dep','마지막 입금')+H('who','담당')+H('news','소식')+'</tr></thead>'
         +'<tbody>'+body+'</tbody></table>'+_pagerHtml(rows.length, _tdPer, _td.page, 'tdPageGo', 'tdPageDelta', '거래처')+'</div>')
         :'<div class="td-wrap"><div style="padding:48px;text-align:center;color:#b6bec9;font-size:13px">'+(_td.mine?'내 담당 업체 중 해당하는 곳이 없습니다.':'해당하는 거래처가 없습니다.')+'</div></div>')
-      +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. <b>한 달 전</b>은 30일 전 자료만으로 같은 기준을 다시 셈한 상태입니다. 줄을 누르면 12개월 흐름 · 6개월 상태 · 소식이 열립니다.</div>';
+      +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">'+_tdFinMeta()+'<b>회계 건강성</b>: 자본잠식 · 부채비율 200% 이상 · 유동비율 100% 미만 · 영업손실 · 매출 30% 이상 감소 · 감사의견 · 신용등급으로 셈하고, 위험·주의는 상태 판정에도 넣습니다.<br>판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. <b>한 달 전</b>은 30일 전 자료만으로 같은 기준을 다시 셈한 상태입니다. 줄을 누르면 12개월 흐름 · 6개월 상태 · 소식이 열립니다.</div>';
     fit();
   };
+  function _tdFinMeta(){ var m=_td.news&&_td.news._fin; if(_td.news===null) return ''; if(!m||!m.at) return '<span style="color:#b45309">DART 재무 자료를 아직 받지 않았습니다.</span><br>';
+    var late=Date.now()-m.at>14*86400000; return '<span style="color:'+(late?'#b45309':'#6b7280')+'">DART 재무 자료 '+dk(new Date(m.at))+' 확인 · 거래처 '+_tdF(m.n)+'곳 중 공시 있는 곳 '+_tdF(m.hit)+'곳'+(late?' — 2주 넘게 새로 받지 못했습니다.':' · 매주 월요일 새로 받습니다.')+'</span><br>'; }
   // r346: 소식 모아보기 — 거래처를 하나씩 열지 않고 최근 소식을 날짜순으로
   function _tdFeedHtml(all, me, B, TH, TD, VW){
     var ow={}; all.forEach(function(r){ var k=_tdNorm(r.name); if(!ow[k]||r.who) ow[k]={ who:r.who||'' }; });
@@ -12546,7 +12637,7 @@ function reloadState() {
         :'<div style="padding:48px;text-align:center;color:#9ca3af;font-size:13px">'+(_td.news===null?'업체 소식을 불러오는 중…':(_tdNewsIdx().all.length?'해당하는 소식이 없습니다.':'아직 적힌 소식이 없습니다. 오른쪽 위 [소식 한꺼번에 넣기]로 매월 수집한 소식을 넣어 주세요.'))+'</div>')+'</div>';
   }
   // 일정(메모장) 맨 위 — 내 담당 업체동향 카드
-  window.tdOpenMine=function(){ _td.view='list'; _td.sk=''; _td.mine=true; _td.f='all'; _td.rgn='all'; _td.q=''; _td.open=''; switchPage('trend', true); };
+  window.tdOpenMine=function(){ _td.view='list'; _td.sk=''; _td.fh=''; _td.mine=true; _td.f='all'; _td.rgn='all'; _td.q=''; _td.open=''; switchPage('trend', true); };
   function _tdBanner(){
     var me=_coMe(); if(!me) return ''; var mine=[]; try{ mine=_coMine(me); }catch(_e){} if(!mine.length) return '';
     if(!_fxLoaded) return '';
