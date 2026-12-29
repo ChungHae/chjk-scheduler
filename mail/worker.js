@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -41,6 +41,7 @@
 //   POST /cdc/taxbills  {cred, from, to}          → { ok, rows:[{date,desc,amt,vat,total,slip,nts}] }
 //   POST /cdc/payable   {cred, from, to}  (YYYY/MM) → { ok, groups:[{title,rows:[[label,value]]}] }
 //   POST /cdc/orders    {cred, from, to}          → { ok, orders:[…] }
+//   POST /cdc/confirmed {cred, from, to}          → { ok, orders:[{no,date,arrive,direct…,items:[{code,pn,qty,price,amt,vat,total,memo}],sum}] }   (v10, 확정된 주문)
 //   POST /cdc/order     {cred, items:[{code,pn,qty,memo}], chulDate, remk, direct?:{cust,tel,addr}, dryRun?}   (v9)
 //        → { ok, orderNo, verified, warn? }  저장 = 주문 접수. 저장 뒤 CDC 에서 그 주문을 다시 읽어 품목·수량을 맞춰 본다.
 //        → { ok:false, unknown:true, error }  저장됐는지 알 수 없음 — 다시 보내기 전에 CDC 주문현황을 확인해야 한다.
@@ -752,6 +753,25 @@ async function cdcOrder(s, b) {
   if ((hit.direct === 'Y') !== !!dr) warn.push('직송 여부가 요청과 다르게 저장됐습니다');
   return { ok: true, ver: 9, orderNo: hit.no || noOf(hit.o), seq: String(hit.o.seqNO), date: day, sum, vat, verified: !warn.length, warn: warn.join(' · ') };
 }
+// ── v10: 확정된 주문 — '제품 주문 확정 현황'(/order/itemOrderConfirmList). 확정되면 getItemOrderListSimple 에서 빠진다.
+// 표(fm_table_list) 19칸: NO·확정일·대리점·도착예정·본사직송 | 대분류·중분류·Barcode·품번·수량·단가·주문금액·VAT·총금액·비고 | 직송·배송지·전화·주소
+// 같은 주문의 둘째 품목부터는 앞 5칸·뒤 4칸이 rowspan 이라 10칸. 소계 줄은 품번 칸 앞에 '소계'. 주문번호·순번은 이 화면에 없다.
+async function cdcConfirmed(s, from, to) {
+  const h = await cdcPost(s, '/order/itemOrderConfirmList', { millCD: s.millCD, startDT: from, endDT: to, itemNM: '', itemGrpTP2: '', itemGrpTP3: '' }, true);
+  const t = cdcTables(h).find(x => x.id === 'fm_table_list');
+  if (!t) throw new Error('CDC 확정 현황 표를 읽지 못했습니다');
+  const out = []; let cur = null;
+  const item = c => ({ grp1: c[0], grp2: c[1], code: c[2], pn: c[3], qty: cdcNum(c[4]), price: cdcNum(c[5]), amt: cdcNum(c[6]), vat: cdcNum(c[7]), total: cdcNum(c[8]), memo: c[9] || '' });
+  for (const r of t.rows) {
+    if (r.some(x => /소계|합계/.test(x))) continue;
+    if (r.length >= 19 && /^\d+$/.test(r[0]) && /^\d{4}\/\d{2}\/\d{2}$/.test(r[1])) {
+      cur = { no: +r[0], date: r[1], arrive: r[3], hqDirect: r[4], direct: r[15], directCust: r[16], directTel: r[17], directAddr: r[18], items: [] };
+      out.push(cur); cur.items.push(item(r.slice(5, 15)));
+    } else if (r.length === 10 && cur) cur.items.push(item(r));
+  }
+  out.forEach(o => { o.sum = o.items.reduce((a, x) => a + x.amt, 0); });
+  return out;
+}
 const CDC_ROUTES = {
   order: (s, b) => cdcOrder(s, b),
   async ping(s, b, cred) { return { ok: true, ver: 9, user: mask(cred.id), cust: s.cust }; },
@@ -793,6 +813,10 @@ const CDC_ROUTES = {
     const h = await cdcPost(s, '/deal/accountsPayList', { millCD: s.millCD, sYearMMYM: from, eYearMMYM: to }, true);
     const groups = cdcTables(h).filter(t => t.rows.length >= 2 && t.rows[0].length === 1).map(t => ({ title: t.rows[0][0].replace(/\s+/g, ''), rows: t.rows.slice(1).filter(r => r.length >= 2).map(r => [r[0].replace(/\s+/g, ''), cdcNum(r[1])]) }));
     return { ok: true, ver: 8, from, to, groups };
+  },
+  async confirmed(s, b) {
+    const from = cdcDate(b.from) || cdcKst(-30), to = cdcDate(b.to) || cdcKst(0);
+    return { ok: true, ver: 10, from, to, orders: await cdcConfirmed(s, from, to) };
   },
   async orders(s, b) {
     const from = cdcDate(b.from) || cdcKst(-30), to = cdcDate(b.to) || cdcKst(0);

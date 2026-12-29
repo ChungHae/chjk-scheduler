@@ -10420,7 +10420,10 @@ function reloadState() {
       var rows2=[]; (d.groups||[]).forEach(function(g){ (g.rows||[]).forEach(function(r,i){ rows2.push('<tr'+(i===0?' class="cdc-g"':'')+'><td class="c">'+(i===0?'<b>'+esc(g.title)+'</b>':'')+'</td><td>'+esc(r[0])+'</td><td class="r'+(/합계/.test(r[0])?' cdc-b':'')+'">'+_cdcN(r[1])+'</td></tr>'); }); });
       b.innerHTML=_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay');
     } else if(t==='orders'){
-      b.innerHTML=_cdcTable(['주문일','순번','주문번호','품목 수','확정','출고','출고일','비고'], (d.orders||[]).map(function(o){ return '<tr><td class="c">'+esc(o.date)+'</td><td class="c">'+esc(o.seq)+'</td><td class="c">'+esc(o.orderNo||'')+'</td><td class="r">'+_cdcN(o.n)+'</td><td class="c">'+(o.confirm==='Y'?'<span class="cdc-ok">확정</span>':'<span class="cdc-dim">미확정</span>')+'</td><td class="c">'+(o.chul==='Y'?'<span class="cdc-ok">출고</span>':'')+'</td><td class="c">'+esc(o.chulDate||'')+'</td><td>'+esc(o.memo||'')+'</td></tr>'; }));
+      var oRows=[];
+      (d.orders||[]).filter(function(o){ return o.confirm!=='Y'; }).forEach(function(o){ oRows.push('<tr><td class="c">'+esc(o.date)+'</td><td class="c"><span class="cdc-dim">미확정</span></td><td class="c">'+esc(o.orderNo||('순번 '+(o.seq||'')))+'</td><td colspan="4" class="cdc-dim">품목 '+_cdcN(o.n)+'개 · CDC에서 아직 확정 전</td><td class="c">'+esc(o.chulDate||'')+'</td><td>'+esc(o.memo||'')+'</td></tr>'); });
+      (d.confirmed||[]).forEach(function(o){ (o.items||[]).forEach(function(x,k){ oRows.push('<tr'+(k===0?'':' class="cdc-cont"')+'><td class="c">'+(k===0?esc(o.date):'')+'</td><td class="c">'+(k===0?'<span class="cdc-ok">확정</span>':'')+'</td><td>'+esc(x.pn)+'</td><td class="r">'+_cdcN(x.qty)+'</td><td class="r">'+_cdcN(x.price)+'</td><td class="r">'+_cdcN(x.amt)+'</td><td class="c">'+esc(x.code)+'</td><td class="c">'+(k===0?esc(o.arrive||''):'')+'</td><td>'+esc([x.memo, (k===0&&o.direct==='Y')?'직송':''].filter(Boolean).join(' · '))+'</td></tr>'); }); });
+      b.innerHTML=_cdcTable(['주문·확정일','상태','품번 / 주문','수량','단가','금액','CDC 품목코드','도착예정·출고일','비고'], oRows);
     }
   }
   window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; renderCdcPage(); };
@@ -10442,7 +10445,13 @@ function reloadState() {
     var t=_cdc.tab; if(t==='stock'){ cdcSearch(); return; }
     if(_cdc.busy) return; _cdc.busy=true; _cdcMsg('<span style="color:#6b7280">CDC에서 불러오는 중…</span>');
     var body=t==='payable'?{from:_cdc.from.slice(0,7), to:_cdc.to.slice(0,7)}:{from:_cdc.from, to:_cdc.to};
-    try{ _cdc.data[t]=await _cdcCall('/'+t, body); _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(Date.now())+' 받음</span>'); }
+    try{
+      if(t==='orders'){
+        var pair=await Promise.all([_cdcCall('/orders', body), _cdcCall('/confirmed', body).catch(function(e){ return {err:String(e&&e.message||e)}; })]);
+        _cdc.data[t]={orders:pair[0].orders||[], confirmed:pair[1].orders||[], cErr:pair[1].err||''};
+      } else _cdc.data[t]=await _cdcCall('/'+t, body);
+      _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(Date.now())+' 받음</span>'+(t==='orders'&&_cdc.data[t].cErr?' <span style="color:#b45309">· 확정된 주문은 못 읽었습니다 (서버 코드를 새로 붙여넣어야 합니다)</span>':''));
+    }
     catch(e){ _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'); }
     _cdc.busy=false; if(_cdc.tab===t) _cdcPaint();
   };
@@ -10463,7 +10472,7 @@ function reloadState() {
       '#pageCdc .cdc-rgs{ display:inline-flex; gap:4px; } #pageCdc .cdc-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; } #pageCdc .cdc-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
       '#pageCdc .po-toolbar input#cdcQ{ width:300px; } #pageCdc #cdcMsg{ white-space:normal; min-width:0; }',
       '#pageCdc table.cdc-tbl td.r{ text-align:right; } #pageCdc table.cdc-tbl td.c{ text-align:center; } #pageCdc .cdc-pn{ font-weight:600; color:#14305c; white-space:nowrap; } #pageCdc .cdc-code, #pageCdc .cdc-dim, #pageCdc .cdc-at{ color:#6b7280; font-size:12px; white-space:nowrap; }',
-      '#pageCdc td.cdc-stk{ font-weight:700; color:#14305c; } #pageCdc td.cdc-stk.zero{ color:#dc2626; } #pageCdc .cdc-ok{ color:#15803d; font-weight:700; } #pageCdc .cdc-zero, #pageCdc .cdc-no{ color:#dc2626; font-weight:700; }',
+      '#pageCdc td.cdc-stk{ font-weight:700; color:#14305c; } #pageCdc td.cdc-stk.zero{ color:#dc2626; } #pageCdc .cdc-ok{ color:#15803d; font-weight:700; } #pageCdc tr.cdc-cont td{ border-top-color:#f3f4f6; } #pageCdc .cdc-zero, #pageCdc .cdc-no{ color:#dc2626; font-weight:700; }',
       '#pageCdc table.cdc-tbl tfoot td{ background:#fafafa; font-weight:700; color:#14305c; border-top:1px solid #c8d2de; } #pageCdc table.cdc-pay{ max-width:560px; } #pageCdc tr.cdc-g td{ border-top:1px solid #c8d2de; } #pageCdc td.cdc-b{ font-weight:700; color:#14305c; }',
       '#pageCdc .cdc-help{ padding:14px 4px; font-size:12px; color:#9ca3af; }',
       '#pageCdc #cdcExcelBtn{ width:26px; min-width:26px; height:26px; border-radius:0; border-color:#1B3A6B; color:#1B3A6B; flex:0 0 auto; } #pageCdc #cdcExcelBtn svg{ width:15px; height:15px; }',
