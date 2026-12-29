@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v13 (2026-12-29: 한국SMC 대체 후보 /smc/alt · 품번 사양 /smc/spec) · v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -49,6 +49,8 @@
 //   요청마다 새로 로그인하고 세션은 보관하지 않는다. 비밀번호는 응답·로그에 남기지 않는다.
 // ── v12 한국SMC 재고정보 (www.smckorea.co.kr, 로그인 없는 공개 페이지, 같은 열쇠 X-Mail-Key) — 조회만 ──
 //   POST /smc/stock {items:[{pn,qty}…≤100]} → { ok, items:[{pn,qty,stock:'여유'|'부족'|'없음'|'',check:'정품번'|…,old,consign}] }
+//   POST /smc/alt   {pn,qty,add:[pn…],find} → { ok, found, items:[{…/smc/stock 과 같은 칸, cand}] }  첫 줄 = 원품, find:false 면 후보를 찾지 않고 add 만 조회
+//   POST /smc/spec  {pns:[…≤8]} → { ok, spec:{ 품번:[[구분,모델번호,모델사양]…] } }  SMC 쪽이 품번당 2~4초 걸려 재고와 나눠 받는다
 //   stock = 대전 물류창고에 그 수량이 있는지. 납기 날짜는 이 페이지에 없다.
 // GET /ping → { ok:true, user:"ch***@chjk.co.kr", accounts:{ seoul:"ch***@…", hs:"hs***@…"|null } }
 
@@ -107,6 +109,12 @@ export default {
       if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
       let sb; try { sb = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
       try { return json(await smcStock(sb && sb.items)); } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (url.pathname === '/smc/alt' || url.pathname === '/smc/spec') {   // v13: 재고 없는 품번의 대체 후보 · 품번 사양
+      if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
+      if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
+      let ab; try { ab = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
+      try { return json(await (url.pathname === '/smc/alt' ? smcAlt : smcSpec)(ab || {})); } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
     if (url.pathname.indexOf('/tax/') === 0) {   // v6: 전자세금계산서 (팝빌)
       if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
@@ -888,4 +896,60 @@ function smcParse(html, part) {
     if (stock && !/^(여유|부족|없음)$/.test(stock)) throw new Error('SMC 페이지에 모르는 재고 표시가 있습니다: ' + stock.slice(0, 20));
     return { pn: x.pn, qty: x.qty, stock, check: text(td[5]).replace(/[●\s]+$/, ''), old: /구형/.test(td[6]), consign: !!text(td[4]) || /<(a|img|button)\b/i.test(td[4]) };
   });
+}
+
+// ── v13 한국SMC 대체 후보 · 품번 사양 ───────────────────────────────
+// 후보 = 재고정보의 [상세 조회]가 보여 주는 '재고 보유 품번'(최대 20개쯤, 있음/없음만) → 수량 기준 재고는 smcStock 으로 다시 본다.
+const SMC_CAND_URL = 'https://www.smckorea.co.kr/homepage/ver3.5/srch/hconfiguration_pop_ajax.asp?query=';
+const SMC_SPEC_URL = 'https://www.smckorea.co.kr/homepage/ver3.5/srch/spec_compare_home.asp?pmbn=';
+const SMC_PN = /^[A-Z0-9][A-Z0-9 .,_\/+()*=#-]{0,59}$/;
+async function smcGet(u) {
+  const r = await fetch(u, { signal: AbortSignal.timeout(25000) });
+  if (!r.ok) throw new Error('SMC 페이지 응답 이상 (HTTP ' + r.status + ')');
+  return new TextDecoder('euc-kr').decode(await r.arrayBuffer());
+}
+const smcText = h => String(h || '').replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+async function smcAlt(b) {
+  const up = x => String(x || '').trim().toUpperCase(), pn = up(b.pn), qty = Math.min(999999, Math.max(1, Math.ceil(Number(b.qty) || 1)));
+  if (!pn) return { ok: false, error: '품번이 없습니다' };
+  const add = (Array.isArray(b.add) ? b.add : []).map(up).filter(Boolean);
+  if (add.length > 20) return { ok: false, error: '추가 품번은 한 번에 20개까지입니다' };
+  const bad = [pn].concat(add).find(x => !SMC_PN.test(x));
+  if (bad) return { ok: false, error: '품번에 쓸 수 없는 글자가 있습니다: ' + bad.slice(0, 60) };
+  const cand = b.find === false ? [] : smcCandParse(await smcGet(SMC_CAND_URL + encodeURIComponent(pn)), pn);
+  const all = [...new Set([pn].concat(add, cand))].slice(0, 45);
+  const st = await smcStock(all.map(x => ({ pn: x, qty })));
+  return { ok: true, ver: 13, found: cand.length, items: st.items.map(x => Object.assign(x, { cand: cand.includes(x.pn) })) };
+}
+async function smcSpec(b) {
+  const list = [...new Set((Array.isArray(b.pns) ? b.pns : []).map(x => String(x || '').trim().toUpperCase()).filter(Boolean))];
+  if (!list.length) return { ok: false, error: '품번이 없습니다' };
+  if (list.length > 8) return { ok: false, error: '한 번에 8개까지입니다' };
+  const bad = list.find(x => !SMC_PN.test(x));
+  if (bad) return { ok: false, error: '품번에 쓸 수 없는 글자가 있습니다: ' + bad.slice(0, 60) };
+  const parts = []; for (let i = 0; i < list.length; i += 2) parts.push(list.slice(i, i + 2));
+  const r = await Promise.all(parts.map(async p => smcSpecParse(await smcGet(SMC_SPEC_URL + encodeURIComponent(p.join(';') + ';')), p)));
+  return { ok: true, ver: 13, spec: Object.assign({}, ...r) };
+}
+function smcCandParse(html, pn) {
+  const i = html.indexOf('id="seqlist"');
+  if (i < 0) throw new Error('SMC 재고 보유 품번 목록의 모양이 바뀌었습니다');
+  const out = [];
+  html.slice(i).split(/<tr[\s>]/i).slice(1).forEach(t => {
+    const m = t.match(/pop3s\('([^']+)'\)/); if (!m) return;
+    const p = m[1].trim().toUpperCase();
+    if (p !== pn && SMC_PN.test(p) && /있음/.test(smcText(t)) && !out.includes(p)) out.push(p);
+  });
+  return out;
+}
+function smcSpecParse(html, part) {
+  const o = {};
+  html.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/gi, ' ').split(/class="checktd2"/i).slice(1).forEach(t => {
+    const p = smcText(t.slice(t.indexOf('>') + 1, t.search(/<\/td>/i))).toUpperCase();
+    o[p] = (t.slice(0, t.search(/<\/table>/i)).match(/<tr>\s*<td>[\s\S]*?<\/tr>/gi) || []).map(r => (r.match(/<td>[\s\S]*?<\/td>/gi) || []).map(smcText)).filter(c => c.length === 3 && c[0]);
+  });
+  // 요청한 품번의 칸이 빠졌으면 다른 품번의 사양을 읽지 않도록 멈춘다
+  const miss = part.find(p => !o[p]);
+  if (miss) throw new Error('SMC 사양 비교에서 품번을 찾지 못했습니다: ' + miss);
+  return o;
 }
