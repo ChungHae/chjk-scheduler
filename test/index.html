@@ -10268,15 +10268,15 @@ function reloadState() {
     var box=document.getElementById('pageDsStatus'); if(!box) return;
     if(!_dso.from) _dso.from=_dsoYmd(_dsoKst(-60)); if(!_dso.to) _dso.to=_dsoYmd(_dsoKst(0));
     var sts=['all','승인','수정','재수정','반려'];
-    box.innerHTML='<div class="po-wrap">'
-      +'<div class="po-toolbar"><span class="po-lb">대성 발주현황</span>'
+    box.innerHTML='<div class="po-wrap"><div class="cdc-head"><nav class="sub-nav cdc-subnav"><button class="sub-tab active">발주 현황</button></nav>'   // r372: 하위 카테고리 줄
+      +'<div class="po-toolbar"><span class="po-lb">발주 현황</span>'
       +'<input class="po-flat" id="dsoQ" placeholder="규격 · 대성코드 · 주문번호 · 요청사항 검색" value="'+esc(_dso.q)+'" oninput="dsoSearch(this.value)" autocomplete="off">'
       +'<span class="po-div"></span><select class="po-flat" id="dsoSt" onchange="dsoSetSt(this.value)">'+sts.map(function(s){ return '<option value="'+s+'"'+(_dso.st===s?' selected':'')+'>'+(s==='all'?'상태 전체':s)+'</option>'; }).join('')+'</select>'
       +'<span class="po-div"></span><input type="date" class="po-flat" id="dsoFrom" value="'+esc(_dso.from)+'" onchange="dsoSetRange()" style="width:128px"><span class="po-sub" style="display:inline">~</span><input type="date" class="po-flat" id="dsoTo" value="'+esc(_dso.to)+'" onchange="dsoSetRange()" style="width:128px">'
       +'<span class="dso-rgs">'+[['3d','3일'],['1w','1주일'],['1m','1개월'],['3m','3개월']].map(function(p){ return '<button class="btn po-tbtn dso-rg" data-rg="'+p[0]+'" onclick="dsoRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
       +'<button class="btn btn-primary po-tbtn" id="dsoSyncBtn" onclick="dsoSync()" title="이 기간의 대성 주문현황과 세부내역을 새로 받아 옵니다">새로 받기</button><span class="po-cnt" id="dsoMsg"></span>'
-      +'<span style="flex:1"></span><button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
-      +'<div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col style="width:84px"><col></colgroup>'
+      +'<span style="flex:1"></span>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button>':'')+'<button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
+      +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col style="width:84px"><col></colgroup>'
       +'<thead><tr><th>발주일</th><th>온라인주문번호</th><th>대성코드</th><th>규격</th><th>수량</th><th>매입가</th><th>금액</th><th>대리점가 (E가)</th><th>납품요청일</th><th>진행자</th><th>진행상태</th><th>비고</th></tr></thead><tbody id="dsoBody"></tbody></table></div>'
       +'<div id="dsoPager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0"></div></div></div>';
     _dsoPaint();
@@ -10286,6 +10286,7 @@ function reloadState() {
   };
   (function(){ if(document.getElementById('dsoCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='dsoCss';
     st.textContent=(po?po.textContent.split('#pageOrder').join('#pageDsStatus'):'')+'\n'+[
+      '#pageDsStatus .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageDsStatus .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageDsStatus .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageDsStatus .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageDsStatus .cdc-head{ margin-left:-8px; margin-right:-8px; } }',
       '#pageDsStatus tr.dso-h td{ background:#f4f6f9 !important; padding:6px 10px; font-size:12.5px; border-top:1px solid #d3dce6; }',
       '#pageDsStatus tr.dso-h td > span{ margin-right:12px; white-space:nowrap; }',
       '#pageDsStatus .dso-d{ color:#6b7280; } #pageDsStatus .dso-no{ font-weight:700; color:#14305c; } #pageDsStatus .dso-st{ font-weight:700; }',
