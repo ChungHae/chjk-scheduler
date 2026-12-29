@@ -10322,7 +10322,7 @@ function reloadState() {
   async function _cdcPost(c, path, body){
     var r=await fetch(c.url+'/cdc'+path, {method:'POST', headers:{'Content-Type':'application/json','X-Mail-Key':c.key}, body:JSON.stringify(Object.assign({cred:c.cred}, body||{}))});
     var j=null; try{ j=await r.json(); }catch(_e){}
-    if((!j&&r.status===404) || (j&&r.status===404&&j.error==='not found')){ var e4=new Error('서버가 옛 버전입니다 — Cloudflare 의 메일 Worker(chjk-mail) 코드를 저장소 mail/worker.js(v9)로 바꿔 주세요'); e4.sure=true; throw e4; }
+    if((!j&&r.status===404) || (j&&r.status===404&&j.error==='not found')){ var e4=new Error('서버가 옛 버전입니다 — Cloudflare 의 메일 Worker(chjk-mail) 코드를 저장소 mail/worker.js(v11)로 바꿔 주세요'); e4.sure=true; throw e4; }
     if(!j) throw new Error('서버 응답 이상 (HTTP '+r.status+')');
     if(!j.ok){ var e5=new Error(j.error||('HTTP '+r.status)); e5.sure=!j.unknown; throw e5; }   // r352: sure = 주문이 들어가지 않은 것이 확실함
     return j;
@@ -10558,9 +10558,10 @@ function reloadState() {
     try{
       var j=await _cdcCall('/order',{ items:L.map(function(l){ return {code:l.code, pn:l.name, qty:l.qty}; }), chulDate:c.date, remk:c.remk, direct:c.direct?{cust:c.cust,tel:c.tel,addr:c.addr}:null });
       c.done=true;
-      _dsLog(d.qid, j.orderNo||'', L.map(function(l){ return {pn:l.name, qty:l.qty}; }), j.sum!=null?j.sum:sum, c.direct?'직송':'일반', 'cdc');
-      c.msg='<span style="color:#15803d;font-weight:700">CDC에 발주했습니다 — 주문번호 '+esc(j.orderNo||'')+'.</span> <span style="color:#6b7280">CDC에서 다시 읽어 품목과 수량이 맞는 것을 확인했습니다.</span>'+(j.warn?'<div style="color:#dc2626;font-weight:700">⚠ '+esc(j.warn)+' — CDC 사이트에서 확인해 주세요.</div>':'');
-      try{ _mtToast('CDC 발주 완료 · '+(j.orderNo||'')); }catch(_e2){}
+      var _no=j.orderNo||(j.confirmed?'바로 확정 (번호 없음)':'');   /* r354 */
+      _dsLog(d.qid, _no, L.map(function(l){ return {pn:l.name, qty:l.qty}; }), j.sum!=null?j.sum:sum, c.direct?'직송':'일반', 'cdc');
+      c.msg='<span style="color:#15803d;font-weight:700">CDC에 발주했습니다 — '+(j.confirmed?'CDC가 바로 확정했습니다. 확정된 주문에는 주문번호가 나오지 않습니다':'주문번호 '+esc(_no))+'.</span> <span style="color:#6b7280">CDC에서 다시 읽어 품목과 수량이 맞는 것을 확인했습니다.</span>'+(j.warn?'<div style="color:#dc2626;font-weight:700">⚠ '+esc(j.warn)+' — CDC 사이트에서 확인해 주세요.</div>':'');
+      try{ _mtToast('CDC 발주 완료 · '+_no); }catch(_e2){}
     }catch(e){
       // 서버가 '저장 안 됨' 이라고 분명히 답한 때만 다시 발주할 수 있게 둔다
       if(e&&e.sure) c.msg='<span style="color:#dc2626">발주 실패 (주문은 들어가지 않았습니다): '+esc(e.message||String(e))+'</span>';
@@ -10569,7 +10570,7 @@ function reloadState() {
     c.busy=false; renderOrderPage();
   };
   window.poCdcSee=function(){ switchPage('cdc'); cdcTab('orders'); };
-  window.poCdcUnlock=function(){ if(!confirm('CDC 주문 목록에 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
+  window.poCdcUnlock=function(){ if(!confirm('CDC 주문 목록에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
 
   // ── 화면: ② 품목 · ③ 배송·발주 (CDC · 닛다) ──
   function _poCdcRows(v){

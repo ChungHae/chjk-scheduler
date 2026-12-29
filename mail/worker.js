@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -43,7 +43,8 @@
 //   POST /cdc/orders    {cred, from, to}          → { ok, orders:[…] }
 //   POST /cdc/confirmed {cred, from, to}          → { ok, orders:[{no,date,arrive,direct…,items:[{code,pn,qty,price,amt,vat,total,memo}],sum}] }   (v10, 확정된 주문)
 //   POST /cdc/order     {cred, items:[{code,pn,qty,memo}], chulDate, remk, direct?:{cust,tel,addr}, dryRun?}   (v9)
-//        → { ok, orderNo, verified, warn? }  저장 = 주문 접수. 저장 뒤 CDC 에서 그 주문을 다시 읽어 품목·수량을 맞춰 본다.
+//        → { ok, orderNo, confirmed?, verified, warn? }  저장 = 주문 접수. 저장 뒤 CDC 에서 그 주문을 다시 읽어 품목·수량을 맞춰 본다.
+//          바로 확정된 주문은 confirmed:true 이고 orderNo 가 빈다 (CDC 확정 현황 화면에 주문번호가 없다).
 //        → { ok:false, unknown:true, error }  저장됐는지 알 수 없음 — 다시 보내기 전에 CDC 주문현황을 확인해야 한다.
 //   요청마다 새로 로그인하고 세션은 보관하지 않는다. 비밀번호는 응답·로그에 남기지 않는다.
 // GET /ping → { ok:true, user:"ch***@chjk.co.kr", accounts:{ seoul:"ch***@…", hs:"hs***@…"|null } }
@@ -674,8 +675,9 @@ async function cdcOrderPage(s, q) {
   if (r.status !== 200 || !/pForm/.test(t)) throw new Error('CDC 주문 화면을 열지 못했습니다 (HTTP ' + r.status + ')');
   return t;
 }
+// 최근 30일 미확정 주문 (확정되면 빠진다)
 async function cdcDayOrders(s, day) {
-  const j = await cdcPost(s, '/order/getItemOrderListSimple', { startDT: day, endDT: day, millCD: s.millCD, custCD: s.custCD });
+  const j = await cdcPost(s, '/order/getItemOrderListSimple', { startDT: cdcKst(-30), endDT: day, millCD: s.millCD, custCD: s.custCD });
   if (!j || !Array.isArray(j.list)) throw new Error('CDC 주문 목록을 읽지 못했습니다');
   return j.list;
 }
@@ -720,38 +722,56 @@ async function cdcOrder(s, b) {
   add('searchText', ''); add('condition', 'I'); add('millCD', one('millCD') || s.millCD); add('userTP', one('userTP')); add('creEmpNO', one('creEmpNO')); add('orderNO', '');
   add('pgmID', one('pgmID', 'BBAE010')); add('startDT', ''); add('endDT', ''); add('sch_custNM', ''); add('_csrf', one('_csrf') || s.csrf);
   const sum = rows.reduce((a, r) => a + r.amt, 0), vat = rows.reduce((a, r) => a + r.vat, 0);
-  if (b.dryRun) { const show = [...form].filter(x => !/^(_csrf|creEmpNO)$/.test(x[0])); return { ok: true, ver: 9, dryRun: true, sum, vat, form: show }; }
+  if (b.dryRun) { const show = [...form].filter(x => !/^(_csrf|creEmpNO)$/.test(x[0])); return { ok: true, ver: 11, dryRun: true, sum, vat, form: show }; }
 
-  const before = new Set((await cdcDayOrders(s, day)).map(r => String(r.seqNO)));
+  const oid = r => String(r.yymmddDT || '') + '#' + r.seqNO, seqs = l => l.map(oid);
+  // 확정되면 주문 목록에서 빠지므로(v10) 확정 현황도 저장 전후로 비교한다. 30일을 읽는 것은 오늘 확정이 없어도 표가 비지 않게.
+  const confRead = () => cdcConfirmed(s, cdcKst(-30), day);
+  // 읽는 순서가 중요: 저장 전에는 목록 → 확정, 저장 뒤에는 확정 → 목록. 그사이 다른 주문이 확정돼도 내 주문으로 잘못 세지 않는다.
+  const before = new Set(seqs(await cdcDayOrders(s, day)));
+  const confBefore = await confRead().catch(() => null);
   // 여기부터는 저장됐을 수도 있다 → 어떤 오류든 '모름' 으로 알리고 절대 자동으로 다시 보내지 않는다
-  const unknown = why => ({ ok: false, ver: 9, unknown: true, error: 'CDC에 저장됐는지 확인하지 못했습니다 (' + why + '). 다시 발주하기 전에 CDC 주문현황을 먼저 확인하세요' });
+  const unknown = why => ({ ok: false, ver: 11, unknown: true, error: 'CDC에 저장됐는지 확인하지 못했습니다 (' + why + '). 다시 발주하기 전에 CDC 주문 목록에서 미확정과 확정 주문을 모두 확인하세요' });
   let st = 0, sendErr = '';
   try {
     const r = await cdcReq(s, CDC_SAVE, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Referer': CDC_BASE + '/order/itemOrderInfo' }, body: form.toString() });
     st = r.status; await r.text();
   } catch (e) { sendErr = String(e && e.message || e); }
-  let fresh;
-  try { fresh = (await cdcDayOrders(s, day)).filter(r => !before.has(String(r.seqNO))); } catch (e) { return unknown('주문 목록 조회 실패'); }
-  if (!fresh.length) {
-    if (sendErr || st >= 500 || st < 400) return unknown(sendErr ? '연결 끊김' : 'HTTP ' + st + ', 새 주문이 목록에 없음');
-    throw new Error('CDC가 주문을 받지 않았습니다 (HTTP ' + st + ')');
+  const want = cdcKey(rows), noOf = o => o.orderNO || (s.millCD + '-' + day.replace(/\//g, '') + '-' + o.seqNO);
+  // 새로 생긴 미확정 주문 → 새로 생긴 확정 주문 순서로 찾는다 → {hit} 또는 {why, none(양쪽 다 읽었고 새 주문 없음)}
+  const find = async () => {
+    const conf = confBefore ? await confRead().catch(() => null) : null;
+    let list; try { list = await cdcDayOrders(s, day); } catch (e) { return { why: '주문 목록 조회 실패' }; }
+    const fresh = list.filter(r => !before.has(oid(r))); let readErr = false;
+    for (const o of fresh) {
+      try {
+        const g = cdcFields(await cdcOrderPage(s, { condition: 'U', millCD: s.millCD, yymmddDT: o.yymmddDT || day, seqNO: o.seqNO, informEmpNO: o.informEmpNO || '' }));
+        const cd = cdcVals(g, 'itemCD'), qt = cdcVals(g, 'itemQTY'), am = cdcVals(g, 'itemAMT');
+        const got = cd.map((c, i) => ({ code: c, qty: cdcNum(qt[i]), amt: cdcNum(am[i]) })).filter(x => x.code);
+        if (cdcKey(got) !== want) continue;
+        return { hit: { no: cdcVals(g, 'orderNO')[0] || noOf(o), seq: String(o.seqNO), amt: got.reduce((a, x) => a + x.amt, 0), direct: cdcVals(g, 'directYN')[0] === 'Y' } };
+      } catch (e) { readErr = true; }
+    }
+    if (!conf) return { why: '확정 현황을 읽지 못함' };
+    const same = l => l.filter(o => cdcKey(o.items) === want), added = same(conf).length - same(confBefore).length;
+    // 저장 전부터 있던 같은 품목의 미확정 주문이 그사이 확정된 것일 수도 있다 → 사라진 주문 수보다 많이 늘었을 때만 내 주문으로 본다
+    const now = new Set(seqs(list)), gone = [...before].filter(x => !now.has(x)).length;
+    if (added > gone) { const o = same(conf).filter(x => x.date === day)[0] || same(conf)[0]; return { hit: { no: '', seq: '', confirmed: true, amt: o.sum, direct: null } }; }
+    if (added > 0) return { why: '같은 품목의 다른 주문이 함께 확정되어 구분할 수 없음' };
+    return fresh.length ? { why: (readErr ? '새 주문을 읽지 못함' : '새 주문의 품목이 보낸 것과 다름') + ': ' + fresh.map(noOf).join(', ') } : { none: true, why: '새 주문이 목록에 없음' };
+  };
+  let f2 = await find();
+  if (!f2.hit) { await new Promise(r => setTimeout(r, 1500)); f2 = await find(); }   // 목록에 늦게 뜨는 경우 한 번만 더 읽는다(저장은 다시 하지 않음)
+  const hit = f2.hit;
+  if (!hit) {
+    if (f2.none && !sendErr && st >= 400 && st < 500) throw new Error('CDC가 주문을 받지 않았습니다 (HTTP ' + st + ')');
+    return unknown((sendErr ? '연결 끊김, ' : '') + f2.why);
   }
-  const want = cdcKey(rows); let hit = null, readErr = false;
-  for (const o of fresh) {
-    try {
-      const g = cdcFields(await cdcOrderPage(s, { condition: 'U', millCD: s.millCD, yymmddDT: o.yymmddDT || day, seqNO: o.seqNO, informEmpNO: o.informEmpNO || '' }));
-      const cd = cdcVals(g, 'itemCD'), qt = cdcVals(g, 'itemQTY'), am = cdcVals(g, 'itemAMT');
-      const got = cd.map((c, i) => ({ code: c, qty: cdcNum(qt[i]), amt: cdcNum(am[i]) })).filter(x => x.code);
-      if (cdcKey(got) !== want) continue;
-      hit = { o, no: cdcVals(g, 'orderNO')[0] || '', amt: got.reduce((a, x) => a + x.amt, 0), direct: cdcVals(g, 'directYN')[0] || '' }; break;
-    } catch (e) { readErr = true; }
-  }
-  const noOf = o => o.orderNO || (s.millCD + '-' + day.replace(/\//g, '') + '-' + o.seqNO);
-  if (!hit) return unknown((readErr ? '새 주문을 읽지 못함' : '새 주문의 품목이 보낸 것과 다름') + ': ' + fresh.map(noOf).join(', '));
   const warn = [];
   if (hit.amt !== sum) warn.push('CDC에 들어간 금액(' + hit.amt + ')이 계산한 금액(' + sum + ')과 다릅니다');
-  if ((hit.direct === 'Y') !== !!dr) warn.push('직송 여부가 요청과 다르게 저장됐습니다');
-  return { ok: true, ver: 9, orderNo: hit.no || noOf(hit.o), seq: String(hit.o.seqNO), date: day, sum, vat, verified: !warn.length, warn: warn.join(' · ') };
+  if (hit.direct != null && hit.direct !== !!dr) warn.push('직송 여부가 요청과 다르게 저장됐습니다');
+  if (hit.direct == null && dr) warn.push('바로 확정된 주문이라 직송 여부를 확인하지 못했습니다');
+  return { ok: true, ver: 11, orderNo: hit.no, seq: hit.seq, confirmed: !!hit.confirmed, date: day, sum, vat, verified: !warn.length, warn: warn.join(' · ') };
 }
 // ── v10: 확정된 주문 — '제품 주문 확정 현황'(/order/itemOrderConfirmList). 확정되면 getItemOrderListSimple 에서 빠진다.
 // 표(fm_table_list) 19칸: NO·확정일·대리점·도착예정·본사직송 | 대분류·중분류·Barcode·품번·수량·단가·주문금액·VAT·총금액·비고 | 직송·배송지·전화·주소
@@ -774,7 +794,7 @@ async function cdcConfirmed(s, from, to) {
 }
 const CDC_ROUTES = {
   order: (s, b) => cdcOrder(s, b),
-  async ping(s, b, cred) { return { ok: true, ver: 9, user: mask(cred.id), cust: s.cust }; },
+  async ping(s, b, cred) { return { ok: true, ver: 11, user: mask(cred.id), cust: s.cust }; },
   async item(s, b) {
     const q = String(b.q || '').trim(); if (!q) throw new Error('품번을 넣어 주세요');
     const ac = await cdcPost(s, '/getItemAutoCompleteList', { searchText: q });
