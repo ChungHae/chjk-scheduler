@@ -10223,7 +10223,7 @@ function reloadState() {
     [].forEach.call(document.querySelectorAll('#pageDsStatus .dso-rg'), function(b){ b.classList.toggle('on', b.getAttribute('data-rg')===(_dso.rg||'')); });   // r342
     if(!b) return;
     if(!_dso.data){ b.innerHTML='<tr><td colspan="12" class="po-emp">불러오는 중…</td></tr>'; return; }
-    var list=_dsoList(); var PER=60; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
+    var list=_dsoList(); var PER=50; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
     var cnt=document.getElementById('dsoCnt'); if(cnt){ var ni=0, sum=0; list.forEach(function(x){ x.items.forEach(function(it){ ni++; sum+=(Number(it.qty)||0)*(Number(it.price)||0); }); }); cnt.textContent='주문 '+list.length+'건 · 품목 '+ni+'줄 · 매입 '+_dsFmt(sum)+'원'; }
     if(!list.length){ b.innerHTML='<tr><td colspan="12" class="po-emp">'+(Object.keys((_dso.data||{}).orders||{}).length?'조건에 맞는 주문이 없습니다':'[새로 받기]를 누르면 대성 주문현황을 받아 옵니다')+'</td></tr>'; }
     else b.innerHTML=list.slice((_dso.page-1)*PER, _dso.page*PER).map(function(x){
@@ -10404,7 +10404,15 @@ function reloadState() {
     if(t!=='stock') _cdcOpen(t);
   };
   function _cdcMsg(h){ _cdc.msg=h||''; var m=document.getElementById('cdcMsg'); if(m) m.innerHTML=_cdc.msg; }
-  function _cdcTable(head, rows, foot, cls){ return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'; }
+  var _CDC_PER=50;   // r373: 한 페이지 50줄
+  function _cdcTable(head, rows, foot, cls){
+    _cdc.all={head:head, rows:rows};   // 엑셀은 전체
+    var pages=Math.max(1,Math.ceil(rows.length/_CDC_PER)); if(!_cdc.page||_cdc.page>pages) _cdc.page=Math.min(_cdc.page||1,pages);
+    var vis=_cdc.tab==='stock'?rows:rows.slice((_cdc.page-1)*_CDC_PER, _cdc.page*_CDC_PER);
+    var pager=pages>1&&_cdc.tab!=='stock'?'<div class="cdc-pager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0">'+Array.from({length:pages},function(_,k){ return '<button class="btn po-tbtn'+(k+1===_cdc.page?' btn-primary':'')+'" onclick="cdcPage('+(k+1)+')">'+(k+1)+'</button>'; }).join('')+'</div>':'';
+    return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(vis.length?vis.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'+pager;
+  }
+  window.cdcPage=function(n){ _cdc.page=n; _cdcPaint(); try{ document.getElementById('pageCdc').scrollIntoView({block:'start'}); }catch(_e){} };
   function _cdcPaint(){
     var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdcView(t);
     if(t==='stock'){
@@ -10436,10 +10444,10 @@ function reloadState() {
       b.innerHTML=_cdcTable(['주문·확정일','상태','품번 / 주문','수량','단가','금액','CDC 품목코드','도착예정·출고일','비고'], oRows);
     }
   }
-  window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; renderCdcPage(); };
-  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
-  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; renderCdcPage(); };   // r356: 저장본에서 거르기만
-  window.cdcPq=function(v){ _cdc.pq=v; _cdcPaint(); };
+  window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; _cdc.page=1; renderCdcPage(); };
+  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; _cdc.page=1; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
+  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; _cdc.page=1; renderCdcPage(); };   // r356: 저장본에서 거르기만
+  window.cdcPq=function(v){ _cdc.pq=v; _cdc.page=1; _cdcPaint(); };
   window.cdcSearch=async function(){
     var el=document.getElementById('cdcQ'); var q=String(el?el.value:_cdc.q).trim(); _cdc.q=q; if(!q){ _cdcMsg('품번을 넣어 주세요.'); return; }
     if(_cdc.busy) return; _cdc.busy=true; _cdcMsg('<span style="color:#6b7280">CDC에서 조회 중…</span>');
@@ -10520,7 +10528,8 @@ function reloadState() {
     var tb=document.getElementById('cdcTbl'); if(!tb||!tb.tBodies[0]||tb.querySelector('td.po-emp')){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
     var num=function(s){ var t=String(s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t)?Number(t):s; };
     var rows=[[].map.call(tb.tHead.rows[0].cells,function(c){ return c.textContent.trim(); })];
-    [].forEach.call(tb.tBodies[0].rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
+    var src=tb.tBodies[0]; if(_cdc.all&&_cdc.all.rows&&_cdc.all.rows.length>src.rows.length){ var tt=document.createElement('table'); tt.innerHTML='<tbody>'+_cdc.all.rows.join('')+'</tbody>'; src=tt.tBodies[0]; }   // r373: 페이지가 아니라 전체
+    [].forEach.call(src.rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
     var ws=XLSX.utils.aoa_to_sheet(rows); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CDC');
     var nm=(_CDC_TABS.find(function(x){ return x[0]===_cdc.tab; })||['','CDC'])[1].replace(/[·\s]/g,'');
     XLSX.writeFile(wb, 'CDC_'+nm+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
