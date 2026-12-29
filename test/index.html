@@ -10542,7 +10542,7 @@ function reloadState() {
   //  줄 l.v = 'ds' | 'cdc' | 'nt' (없으면 'ds'). 서버 = 메일 Worker v9 /cdc/items · /cdc/item · /cdc/order. CDC 는 '저장 = 주문 접수'.
   //  발주 기록은 대성과 같은 견적 dsOrders 에 v:'cdc' 를 붙여 남긴다(서버 병합·업체 이력이 그대로 동작).
   /* r363 */ // 발주처는 이 표에만 더한다: [줄 표시 v, 탭 이름, 짧은 이름, 메이커 이름 규칙(없으면 기본 발주처), 바로 발주가 연결됐는지]
-  var _PO_V=[['ds','SMC (대성)','대성',null,true],['cdc','CDC','CDC',/CDC|씨디씨/,true],['nt','NITTA MOORE','NITTA MOORE',/NITTA|닛다|니타/,false],['tpc','TPC','TPC',/TPC|티피씨/,false]];
+  var _PO_V=[['ds','SMC (대성)','대성',null,true],['cdc','CDC','CDC',/CDC|씨디씨/,true],['nt','NITTA MOORE','NITTA MOORE',/NITTA|닛다|니타/,false,'보안 프로그램을 실행하고 닛다 발주 사이트에 접속해 직접 넣어 주세요.'],['tpc','TPC','TPC',/TPC|티피씨/,false,'TPC 발주 프로그램(KSystem)에서 직접 넣어 주세요.']];
   function _poVDef(v){ return _PO_V.find(function(x){ return x[0]===v; })||_PO_V[0]; }
   function _poVOf(l){ return (l&&l.v)||'ds'; }
   function _poVName(v){ return _poVDef(v)[2]; }
@@ -10653,13 +10653,27 @@ function reloadState() {
         +'<td class="r">'+(ok?_dsFmt(l.price*l.qty):'')+'</td><td style="font-size:12px">'+st+'</td>'+tail+'</tr>';
     }).join('');
   }
+  /* r364 */ // 바로 발주가 안 되는 발주처에 넘길 자료
+  window.poListCopy=function(v){
+    var L=_poVLines(v); if(!L.length) return; var t=L.map(function(l){ return l.pn+'\t'+l.qty; }).join('\r\n');
+    var fin=function(ok){ _mtToast(ok?_poVName(v)+' '+L.length+'품목 복사됨':'복사하지 못했습니다. 엑셀 받기를 써 주세요.'); };
+    var fb=function(){ var ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); fin(ok); };
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ fin(true); }, fb); else fb();
+  };
+  window.poListXlsx=function(v){
+    if(typeof XLSX==='undefined'){ showInfoModal('엑셀','엑셀 도구를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+    var L=_poVLines(v); if(!L.length) return;
+    var ws=XLSX.utils.aoa_to_sheet([['품번','수량']].concat(L.map(function(l){ return [l.pn,l.qty]; }))); ws['!cols']=[{wch:28},{wch:8}];
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '발주'); XLSX.writeFile(wb, '발주_'+_poVName(v).replace(/\s/g,'')+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
+  };
   function _poOtherSecs(v){
     var d=_ds, rows=_poCdcRows(v), nt=!_poVDef(v)[4];
     var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>매입가</th><th>재고</th><th>박스</th><th>금액</th><th>품목코드</th>';
     var h='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+_poVSeg()+'</div>'
       +'<div class="po-tw"><table class="po-tbl"><thead><tr>'+th+'<th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">'+_poVName(v)+' 품목이 없습니다. 다른 발주처의 품목은 표의 [발주처] 칸에서 옮길 수 있습니다.</td></tr>')+'</tbody></table></div></div>';
     if(!rows) return h;
-    if(nt) return h+'<div class="po-sec"><div class="po-msg" style="color:#b45309">'+_poVName(v)+' 발주 기능은 아직 없습니다. 지금은 품목만 따로 모아 보여 줍니다.</div></div>';
+    if(nt) return h+'<div class="po-sec"><div class="po-sh">③ 발주 자료</div><div class="po-msg"><button class="btn btn-primary" onclick="poListCopy(\''+v+'\')">품번·수량 복사</button> <button class="btn" onclick="poListXlsx(\''+v+'\')">엑셀 받기</button>'
+      +'<div style="margin-top:8px;color:#b45309">'+_poVName(v)+' 발주 기능은 아직 없습니다. '+(_poVDef(v)[5]||'')+'</div></div></div>';
     var c=_poC(), lock=_poLocked('cdc'), dis=lock?' disabled':'', L=_poVLines('cdc').filter(function(l){ return l.on&&l.st==='ok'; }), sum=L.reduce(function(a,l){ return a+(Number(l.price)||0)*l.qty; },0);
     var FI=function(id,k,ph){ return '<input id="'+id+'" class="po-in" value="'+_poA(c[k])+'" placeholder="'+(ph||'')+'"'+dis+' onchange="poCdcF(\''+k+'\',this.value)">'; };
     return h+'<div class="po-sec"><div class="po-sh">③ 배송 · 발주</div><div class="po-tw"><table class="po-tbl po-form"><colgroup><col style="width:110px"><col><col style="width:110px"><col></colgroup><tbody>'
