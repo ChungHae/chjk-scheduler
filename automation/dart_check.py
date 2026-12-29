@@ -24,7 +24,7 @@ def one(f):
     w = [r for r in (a or {}).get("list", []) if f"({ys[1]['y']}." in r["report_nm"] and "감사보고서" in r["report_nm"] and (("연결" in r["report_nm"]) == bool(f.get("con")))]
     if not w: return []
     b = d.zip("document.xml", rcept_no=w[0]["rcept_no"]); p = F.parse_audit(b).get("cur", {})
-    if p.get("op") != -ys[1]["op"]: return []
+    if not any(k in p and p[k] and p[k] == -ys[1].get(k, 0) for k in ("op", "ni")): return ["비교함"]
     sg = lambda v: "-" if v < 0 else "+"
     return ["새 보고서로 읽은 전년 %s%s | 옛 보고서로 읽은 당년 %s%s" % (sg(ys[1]["op"]), sg(ys[1].get("ni", 0)), sg(p["op"]), sg(p.get("ni", 0))),
             "새: " + shape(d.zip("document.xml", rcept_no=f["rcp"])), "옛: " + shape(b)]
