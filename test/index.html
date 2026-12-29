@@ -9975,7 +9975,7 @@ function reloadState() {
     }).join('');
     var tools=d.lines.length?(_poVSeg()+'<span class="po-div"></span><span class="po-lb">대성 DC</span><input type="number" id="poDsRate" class="po-flat" value="'+dsRate+'" min="0" max="89" onchange="poSetRate(this.value)"><span style="font-weight:400">%</span>'
       +'<span class="po-div"></span><span class="po-lb">견적 DC</span><input type="number" id="poThr" class="po-flat" value="'+thr+'" min="0" max="89" onchange="poSetThr(this.value)"><span style="font-weight:400">% 이상</span>'
-      +'<button class="btn" onclick="poSelectThr()">이상만 선택</button><button class="btn" onclick="poSelectAll(true)">전체 선택</button><button class="btn" onclick="poSelectAll(false)">선택 해제</button>'
+      +'<button class="btn po-selb" onclick="poSelectThr()">이상만 선택</button><button class="btn po-selb" onclick="poSelectAll(true)">전체 선택</button><button class="btn po-selb" onclick="poSelectAll(false)">선택 해제</button>'
       +'<span style="flex:1"></span><span class="po-note">견적 DC = 1 − 구매가 ÷ E가 · 매입가 = 대성 대리점가 × (1 − 대성 DC)</span>'):'';
     var sec2='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+tools+'</div>'
       +(d.lines.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>E가</th><th>구매가</th><th>견적 DC</th><th>판매가</th><th title="대리점가 × (1 − 대성 DC)">매입가</th><th>재고</th><th>품목코드</th><th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">대성 품목이 없습니다.</td></tr>')+'</tbody></table></div>')
@@ -10380,24 +10380,25 @@ function reloadState() {
     var box=document.getElementById('pageCdc'); if(!box) return;
     if(!_cdc.from){ _cdc.from=_cdcKst(-90); _cdc.to=_cdcKst(0); }
     var t=_cdc.tab;
-    var seg='<span class="cdc-seg">'+_CDC_TABS.map(function(x){ return '<button class="'+(t===x[0]?'on':'')+'" onclick="cdcTab(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</span>';
+    var seg='';
+    var sub='<nav class="sub-nav cdc-subnav">'+_CDC_TABS.map(function(x){ return '<button class="sub-tab'+(t===x[0]?' active':'')+'" onclick="cdcTab(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</nav>';
     var ctl='';
     if(t==='stock') ctl='<input class="po-flat" id="cdcQ" placeholder="품번 (예: PLJ 06N) · 여러 개는 쉼표로" value="'+_poA(_cdc.q)+'" onkeydown="if(event.key===\'Enter\') cdcSearch()" autocomplete="off"><button class="btn btn-primary po-tbtn" onclick="cdcSearch()">조회</button>';
     else if(t==='payable') ctl='<input type="month" class="po-flat" id="cdcFrom" value="'+_poA(_cdc.from.slice(0,7))+'" style="width:128px" onchange="cdcSetRange()"><span class="po-sub" style="display:inline">~</span><input type="month" class="po-flat" id="cdcTo" value="'+_poA(_cdc.to.slice(0,7))+'" style="width:128px" onchange="cdcSetRange()"><button class="btn btn-primary po-tbtn" onclick="cdcLoad()">조회</button>';
     else ctl='<input type="date" class="po-flat" id="cdcFrom" value="'+_poA(_cdc.from)+'" style="width:128px" onchange="cdcSetRange()"><span class="po-sub" style="display:inline">~</span><input type="date" class="po-flat" id="cdcTo" value="'+_poA(_cdc.to)+'" style="width:128px" onchange="cdcSetRange()">'
       +'<span class="cdc-rgs">'+[['1m','1개월'],['3m','3개월'],['6m','6개월'],['1y','1년']].map(function(p){ return '<button class="btn po-tbtn cdc-rg'+(_cdc.rg===p[0]?' on':'')+'" onclick="cdcRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
-      +'<button class="btn btn-primary po-tbtn" onclick="cdcLoad()">조회</button>'+(t==='purchases'?'<span class="po-div"></span><input class="po-flat" id="cdcPq" placeholder="품번 검색" value="'+_poA(_cdc.pq)+'" oninput="cdcPq(this.value)" style="width:150px" autocomplete="off">':'');
-    box.innerHTML='<div class="po-wrap"><div class="po-toolbar"><span class="po-lb">CDC</span>'+seg+'<span class="po-div"></span>'+ctl+'<span class="po-cnt" id="cdcMsg">'+(_cdc.msg||'')+'</span>'
+      +'<button class="btn btn-primary po-tbtn" onclick="cdcLoad()">새로 받기</button>'+(t==='purchases'?'<span class="po-div"></span><input class="po-flat" id="cdcPq" placeholder="품번 검색" value="'+_poA(_cdc.pq)+'" oninput="cdcPq(this.value)" style="width:150px" autocomplete="off">':'');
+    box.innerHTML='<div class="po-wrap"><div class="cdc-head">'+sub+'<div class="po-toolbar"><span class="po-lb">'+((_CDC_TABS.find(function(x){ return x[0]===t; })||['','CDC'])[1])+'</span><span class="po-div"></span>'+ctl+'<span class="po-cnt" id="cdcMsg">'+(_cdc.msg||'')+'</span>'
       +'<span style="flex:1"></span>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
       +'<button type="button" class="qic" id="cdcExcelBtn" onclick="cdcExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'
-      +'<div class="po-sec" style="margin-top:24px"><div class="po-tw" id="cdcBody"></div></div></div>';
+      +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw" id="cdcBody"></div></div></div>';
     _cdcPaint();
-    if(t!=='stock' && !_cdc.data[t] && !_cdc.busy) cdcLoad();
+    if(t!=='stock') _cdcOpen(t);
   };
   function _cdcMsg(h){ _cdc.msg=h||''; var m=document.getElementById('cdcMsg'); if(m) m.innerHTML=_cdc.msg; }
   function _cdcTable(head, rows, foot, cls){ return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'; }
   function _cdcPaint(){
-    var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdc.data[t];
+    var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdcView(t);
     if(t==='stock'){
       var rows=_cdc.items.map(function(x){ var st=x.stock; return '<tr><td class="cdc-pn">'+esc(x.name||x.pn||'')+'</td><td class="c cdc-code">'+esc(x.code||'')+'</td><td class="r">'+(x.found===false?'':_cdcN(x.price))+'</td>'
         +'<td class="r cdc-stk'+(st===0?' zero':'')+'">'+(x.found===false?'':(st==null?'-':_cdcN(st)))+'</td><td class="r">'+(x.box?_cdcN(x.box):'')+'</td>'
@@ -10427,8 +10428,8 @@ function reloadState() {
     }
   }
   window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; renderCdcPage(); };
-  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); };
-  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; renderCdcPage(); cdcLoad(); };
+  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
+  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; renderCdcPage(); };   // r356: 저장본에서 거르기만
   window.cdcPq=function(v){ _cdc.pq=v; _cdcPaint(); };
   window.cdcSearch=async function(){
     var el=document.getElementById('cdcQ'); var q=String(el?el.value:_cdc.q).trim(); _cdc.q=q; if(!q){ _cdcMsg('품번을 넣어 주세요.'); return; }
@@ -10441,20 +10442,55 @@ function reloadState() {
     }catch(e){ _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'); }
     _cdc.busy=false; _cdcPaint();
   };
-  window.cdcLoad=async function(){
+  // ── r356: 누적 저장 ──
+  var _CDC_STORE_H=3*3600000;
+  function _cdcSUrl(t){ return _fbDbUrl+'/'+_FB_PATH+'_cdc/'+t+'.json'; }
+  function _cdcSl(d){ return String(d||'').replace(/-/g,'/'); }
+  function _cdcDOf(t,x){ return t==='purchases'?(x.specDate||x.taxDate||''):(x.date||''); }
+  function _cdcIn(v,a,z){ return v && v>=a && v<=z; }
+  // 받은 것(fresh, 기간 a~z)으로 저장본(old)의 그 기간을 갈아끼운다
+  function _cdcMerge(t, old, fresh, a, z){
+    if(t==='payable') return Object.assign({}, fresh);
+    var o=old||{}, keepOut=function(L){ return (L||[]).filter(function(x){ return !_cdcIn(_cdcDOf(t,x),a,z); }); };
+    var sortD=function(L, asc){ return L.sort(function(p,q){ var dp=_cdcDOf(t,p), dq=_cdcDOf(t,q); var c=dp<dq?1:dp>dq?-1:0; return asc?-c:c; }); };   // 매입·계산서는 CDC처럼 오래된 것부터, 주문은 최근 것부터
+    var out={ from:(!o.from||a<o.from)?a:o.from, to:(!o.to||z>o.to)?z:o.to };
+    if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
+    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]), true);
+    return out;
+  }
+  function _cdcView(t){
+    var d=_cdc.data[t]; if(!d||t==='payable'||t==='stock') return d;
+    var a=_cdcSl(_cdc.from), z=_cdcSl(_cdc.to), f=function(L){ return (L||[]).filter(function(x){ return _cdcIn(_cdcDOf(t,x),a,z); }); };
+    return t==='orders'?{orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr}:{rows:f(d.rows)};
+  }
+  async function _cdcSGet(t){ try{ var r=await _fbFetch(_cdcSUrl(t)); if(r&&r.ok) return await r.json(); }catch(_e){} return null; }
+  async function _cdcSPut(t, v){ if(_isViewer&&_isViewer()) return; try{ await _fbFetch(_cdcSUrl(t), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)}); }catch(_e){} }
+  async function _cdcOpen(t){
+    if(!_cdc.st) _cdc.st={};
+    if(!(t in _cdc.st)){ _cdc.st[t]=null; var sv=await _cdcSGet(t); _cdc.st[t]=sv||false; if(sv){ _cdc.data[t]=sv; if(_cdc.tab===t){ _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(sv.at)+' 받음 · 저장본</span>'); _cdcPaint(); } } }
+    var sv2=_cdc.st[t]; if(_cdc.busy||_cdc.tab!==t) return;
+    if(!sv2){ cdcLoad(true); return; }   // 처음: 지금 기간(기본 90일)을 받는다
+    if(Date.now()-(sv2.at||0)>_CDC_STORE_H) cdcLoad(true, true);   // 3시간 지남: 최근 30일만 뒤에서
+  }
+  window.cdcLoad=async function(auto, recent){
     var t=_cdc.tab; if(t==='stock'){ cdcSearch(); return; }
-    if(_cdc.busy) return; _cdc.busy=true; _cdcMsg('<span style="color:#6b7280">CDC에서 불러오는 중…</span>');
-    var body=t==='payable'?{from:_cdc.from.slice(0,7), to:_cdc.to.slice(0,7)}:{from:_cdc.from, to:_cdc.to};
+    if(_cdc.busy) return; _cdc.busy=true;
+    var a=_cdc.from, z=_cdc.to; if(recent){ a=_cdcKst(-30); z=_cdcKst(0); }
+    _cdcMsg('<span style="color:#6b7280">CDC에서 '+(recent?'최근 30일 ':'')+'받는 중…</span>'+(_cdc.data[t]?' <span style="color:#9ca3af">(받는 동안 저장본을 보여 줍니다)</span>':''));
+    var body=t==='payable'?{from:a.slice(0,7), to:z.slice(0,7)}:{from:a, to:z};
     try{
+      var fresh;
       if(t==='orders'){
         var pair=await Promise.all([_cdcCall('/orders', body), _cdcCall('/confirmed', body).catch(function(e){ return {err:String(e&&e.message||e)}; })]);
-        _cdc.data[t]={orders:pair[0].orders||[], confirmed:pair[1].orders||[], cErr:pair[1].err||''};
-      } else _cdc.data[t]=await _cdcCall('/'+t, body);
-      _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(Date.now())+' 받음</span>'+(t==='orders'&&_cdc.data[t].cErr?' <span style="color:#b45309">· 확정된 주문은 못 읽었습니다 (서버 코드를 새로 붙여넣어야 합니다)</span>':''));
-    }
-    catch(e){ _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'); }
+        fresh={orders:pair[0].orders||[], confirmed:pair[1].orders||[], cErr:pair[1].err||''};
+      } else fresh=await _cdcCall('/'+t, body);
+      var m=_cdcMerge(t, _cdc.data[t], fresh, _cdcSl(a), _cdcSl(z)); m.at=Date.now();
+      _cdc.data[t]=m; if(!_cdc.st) _cdc.st={}; _cdc.st[t]=m; _cdcSPut(t, m);
+      _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(m.at)+' 받음</span>'+(t==='orders'&&m.cErr?' <span style="color:#b45309">· 확정된 주문은 못 읽었습니다 (서버 코드를 새로 붙여넣어야 합니다)</span>':''));
+    }catch(e){ _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'+(_cdc.data[t].at?' <span style="color:#9ca3af">· 저장본 '+_cdcAt(_cdc.data[t].at)+'</span>':'')); }
     _cdc.busy=false; if(_cdc.tab===t) _cdcPaint();
   };
+
   window.cdcExcel=function(){
     if(typeof XLSX==='undefined'){ showInfoModal('엑셀','엑셀 도구를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
     var tb=document.getElementById('cdcTbl'); if(!tb||!tb.tBodies[0]||tb.querySelector('td.po-emp')){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
@@ -10467,7 +10503,7 @@ function reloadState() {
   };
   (function(){ if(document.getElementById('cdcCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='cdcCss';
     st.textContent=(po?po.textContent.split('#pageOrder').join('#pageCdc'):'')+'\n'+[
-      '#pageCdc .cdc-seg{ display:inline-flex; } #pageCdc .cdc-seg button{ height:26px; padding:0 11px; border:1px solid #c8d2de; background:#fff; color:#14305c; font-size:12px; font-family:inherit; cursor:pointer; margin-left:-1px; border-radius:0; }',
+      '#pageCdc .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageCdc .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageCdc .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageCdc .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageCdc .cdc-head{ margin-left:-8px; margin-right:-8px; } } #pageCdc .cdc-seg{ display:inline-flex; } #pageCdc .cdc-seg button{ height:26px; padding:0 11px; border:1px solid #c8d2de; background:#fff; color:#14305c; font-size:12px; font-family:inherit; cursor:pointer; margin-left:-1px; border-radius:0; }',
       '#pageCdc .cdc-seg button.on{ background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; position:relative; z-index:1; }',
       '#pageCdc .cdc-rgs{ display:inline-flex; gap:4px; } #pageCdc .cdc-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; } #pageCdc .cdc-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
       '#pageCdc .po-toolbar input#cdcQ{ width:300px; } #pageCdc #cdcMsg{ white-space:normal; min-width:0; }',
@@ -10482,7 +10518,7 @@ function reloadState() {
   // ─── r352: 발주 — 품목을 발주처(대성 SMC · CDC · 닛다)로 나누고 CDC 웹발주에 바로 발주 ───
   //  줄 l.v = 'ds' | 'cdc' | 'nt' (없으면 'ds'). 서버 = 메일 Worker v9 /cdc/items · /cdc/item · /cdc/order. CDC 는 '저장 = 주문 접수'.
   //  발주 기록은 대성과 같은 견적 dsOrders 에 v:'cdc' 를 붙여 남긴다(서버 병합·업체 이력이 그대로 동작).
-  var _PO_V=[['ds','대성 (SMC)'],['cdc','CDC'],['nt','NITTA MOORE']];
+  var _PO_V=[['ds','SMC (대성)'],['cdc','CDC'],['nt','NITTA MOORE']];
   function _poVOf(l){ return (l&&l.v)||'ds'; }
   function _poVName(v){ return v==='cdc'?'CDC':v==='nt'?'NITTA MOORE':'대성'; }
   function _poVLines(v){ return _ds?_ds.lines.filter(function(l){ return _poVOf(l)===v; }):[]; }
@@ -10615,6 +10651,7 @@ function reloadState() {
     '#pageOrder .po-vseg button.on{ background:#1B3A6B; color:#fff; font-weight:700; }',
     '@media (max-width:700px){ #pageOrder .po-vseg button{ min-width:0; padding:3px 7px; font-size:11.5px; } }',
     '#pageOrder .po-mv{ padding:7px 4px; font-size:12px; cursor:pointer; }',
+    '#pageOrder .po-selb{ width:92px; padding-left:0; padding-right:0; text-align:center; justify-content:center; }',
     '#pageOrder .po-go-cdc, #pageOrder .po-go-cdc:hover{ background:#6d28d9; border-color:#6d28d9; }'
   ].join('\n'); document.head.appendChild(st); })();
   // ─── r272: 휴대폰 견적 — 표 대신 카드(규격·품목·수량±·판매가·금액, 펼치면 E가·구매가·DC·마진) ───
