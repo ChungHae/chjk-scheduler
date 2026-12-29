@@ -2121,6 +2121,7 @@
     }
     #qCart .qc-in:focus { background:#f2f4f7; box-shadow:none; }
     #qCart .qc-in::placeholder { color:#c7d0da; }
+    #qCart .qc-in[data-mf="eta"]::placeholder { color:#9ca3af; opacity:1; } /* r362 */
     /* NEGO 입력: 본문 칸과 동일하게 입력박스 없이 바로 커서 */
     #qCart .qc-nego { box-sizing:border-box; margin:0; padding:2px 4px; border:none; background:transparent;
                       outline:none; border-radius:0; font-family:inherit; font-size:13px; font-weight:800; color:#dc2626; }
@@ -3100,6 +3101,7 @@
       <button class="qic" id="qRecentBtn" onclick="qOpenRecent(event)" data-tip="최근 작업한 견적" aria-label="최근 작업한 견적" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
       <button class="qic" id="qHistBtn" onclick="qhOpen()" data-tip="업체 이력 (지난 견적·메일·진행 상태)" aria-label="업체 이력" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg></button><!-- r348 -->
       <button class="qic" id="qSaveBtn" onclick="qSaveQuote()" data-tip="견적 저장하기" aria-label="견적 저장하기" style="border-color:#1a1a1a;color:#1a1a1a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10.2a2 2 0 0 1 1.4.6l2.8 2.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7V3"/><path d="M7 21v-6h10v6"/></svg></button>
+      <button class="qic" id="qSmcEtaBtn" onclick="qSmcEta()" data-tip="SMC 예상납기 조회" aria-label="SMC 예상납기 조회" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h11v10h-11z"/><path d="M13.5 9.5h4l3.5 3.5v3h-7.5z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></button><!-- r359 -->
       <button class="qic" id="qBulkBtn" onclick="qBulkRateOpen()" data-tip="마진율·DC율 일괄 적용" aria-label="마진율·DC율 일괄 적용" style="border-color:#0d9488;color:#0d9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg></button>
       <span class="qic-div" style="width:1px;align-self:stretch;background:#d3dae4;margin:2px 4px"></span>
       <button class="qic" onclick="qCartClear()" data-tip="비우기" aria-label="비우기" style="border-color:#cfd4da;color:#6b7280"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.9"/><path d="M6.5 6.5 7.4 19a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9l.9-12.5"/><path d="M10.5 10.5v6M13.5 10.5v6"/></svg></button>
@@ -3107,6 +3109,7 @@
       <button class="qic" onclick="qOpenDownloadMenu()" data-tip="견적 다운로드" aria-label="견적 다운로드" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
     </div>
     <div id="qResults"></div>
+    <div id="qSmcBar"></div><!-- r359 -->
     <div id="qCart"></div>
     </div>
     <div id="qSubHist" style="display:none"></div><!-- r348 -->
@@ -7296,6 +7299,7 @@ function reloadState() {
     if(_qCart.length===1 && !_qCartHasContent()) _qCart=[];   // 빈 첫 줄이면 이 항목으로 대체
     _qCart.push({vid:_qCurId, vname:_qVName(_qCurId), spec:r.spec, name:r.name||'', e:r.e, buy:r.buy, small:(r.small!=null?r.small:null), pl:r.pl?true:false, sell:(_qOwnRow(r)?r.sell:null), disc:r.disc||'', eta:(_qOwnRow(r)?(r.eta||''):''), qty:1, psrc:_qNorm(r.spec||'')});   // r200 · r260
     try{ _qCartCopyAbove(_qCart.length-1); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로
+    _setaQueue(_qCart[_qCart.length-1]);   // r359
     _qCartSave(); renderQCart();
   }
   function _qShowDupChoice(r, ex){
@@ -7377,11 +7381,11 @@ function reloadState() {
       +'</div>';
     ov.style.display='flex';
   };
-  window.qCartQty = function(i,val){ if(!_qCart[i]) return; _qCart[i].qty=Math.max(1,Math.round(Number(String(val).replace(/[^\d]/g,''))||1)); _qCartSave(); renderQCart(); };
+  window.qCartQty = function(i,val){ if(!_qCart[i]) return; _qCart[i].qty=Math.max(1,Math.round(Number(String(val).replace(/[^\d]/g,''))||1)); _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r359
   window.qCartQtyTab = function(e,i){
     qCartGridKey(e, e.target);   // 탭 → 오른쪽 칸 (다른 칸들과 동일하게 동작)
   };
-  window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _qCartSave(); renderQCart(); };
+  window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };
   window.qCartDel = function(i){ if(!_guardW()) return; _qPushUndo(); _qCart.splice(i,1);
     if(typeof _qgSel!=='undefined' && _qgSel){ var _keep=new Set(); _qgSel.set.forEach(function(k){ if(+k.split(',')[0] < _qCart.length) _keep.add(k); }); if(_keep.size){ _qgSel.set=_keep; } else { _qgSel=null; } }
     _qCartSave(); renderQCart(); try{ if(typeof _qgPaint==='function') _qgPaint(); }catch(e){} };
@@ -13276,7 +13280,7 @@ function reloadState() {
       var cVname=esc(c.vname);
       var cName=_m?('<input class="qc-in qc-fit" data-mf="name" autocomplete="off" value="'+esc(c.name||'')+'" oninput="qCartNameInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartNameKey(event,'+i+')" style="'+_iC+'">'):esc(c.name||'');
       var cSpec=(_m?('<input class="qc-in" data-mf="spec" autocomplete="off" placeholder="'+(_lockInput?'거래처를 먼저 선택하세요':'규격 입력')+'" value="'+esc(c.spec||'')+'" data-orig="'+esc(c.spec||'')+'" oninput="qCartSpecInput('+i+',this)" onchange="qCartSpecChanged('+i+',this)" onkeydown="qCartSpecKey(event,'+i+')" style="'+_iC+'">'):esc(c.spec))+((c.changed||_hasDisc)?' <span style="font-size:9px;color:#dc2626;font-weight:700;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:1px 4px;white-space:nowrap;vertical-align:middle">단종/변경</span>':'');
-      var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+esc(c.eta||'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
+      var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+(_setaAuto(c)?'':esc(c.eta||''))+'" placeholder="'+(_setaAuto(c)?esc(c.eta):'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
       var cOnce='<label title="켜면 이 견적에만 적용됩니다 (원장을 바꾸지 않음)" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><input type="checkbox" '+(c.once?'checked':'')+' onchange="qCartOnce('+i+',this.checked)" style="width:13px;height:13px;margin:0;cursor:pointer"></label>';
       var cInfo=_cartInfo[_qRowKey(c.spec)]?('<button onclick="qShowInfoSpec('+i+')" title="추가 정보 (브랜드·구매처·구매링크·비고)" style="border:none;background:none;color:#1B3A6B;font-size:11px;line-height:1;padding:2px 3px;cursor:pointer">ℹ️</button>'):'<span style="color:#d5dbe3">·</span>';
       /* r314: 브랜드 표시 끔 (되살리려면 → cInfo=_qBrandChip(c, cInfo, i);) */
@@ -13370,6 +13374,7 @@ function reloadState() {
     _qFitDiscCells();
     _qFitInputs();
     try{ _qpbAutoAsk(); }catch(_e){}   // r226
+    try{ _setaBar(); }catch(_e){}   // r359
     if(!_qcFocusWanted() && _fp){   // 이동 목표가 없으면 원래 있던 칸으로 복귀
       var _g=_qcGrid(), _row=_g[_fp.r];
       if(_row){ var _t=_row[Math.min(_fp.c, _row.length-1)]; if(_t){ _t.focus(); try{ _t.select(); }catch(_e){} } }
@@ -14252,6 +14257,7 @@ function reloadState() {
   function _qCartOnSpecChanged(i){
     var c=_qCart[i]; if(!c) return '';
     var key=_qNorm(c.spec||'');
+    if(key) _setaQueue(c);   // r359
     if(key && key===String(c.psrc==null?'':c.psrc)) return '';   // 가격이 온 규격 그대로면 건드리지 않는다
     if(!key){   // 규격을 지운 줄 — 자동으로 채워졌던 가격만 지운다
       if(c.psrc && _qHasAnyPrice(c)){ _qClearRowPrices(c); return 'cleared'; }
@@ -14274,7 +14280,7 @@ function reloadState() {
       if(p.buy!=null && p.buy!=='' && !same(c.buy,p.buy)){ c.buy=p.buy; ch=true; }       // 구매가가 같으면 DC율(역산)도 같다
       if(p.sell!=null && p.sell!=='' && !same(c.sell,p.sell)){ c.sell=p.sell; ch=true; } // 판매가가 같으면 마진율(역산)도 같다
       if(p.small!=null && p.small!=='' && (c.small==null||c.small==='')) c.small=p.small;
-      if(p.eta && !c.eta) c.eta=p.eta;
+      if(p.eta && !c.eta){ c.eta=p.eta; if(p.smcEta) c.smcEta=p.smcEta; }   // r359
       if(p.name && !c.name) c.name=p.name;
       if(ch) _qMarkPriceSrc(c);   // r200
       return ch;
@@ -14302,7 +14308,7 @@ function reloadState() {
         if(!has(p.sell) && has(src.sell)){ p.sell=src.sell; n++; }
         if(!has(p.small) && has(src.small)) p.small=src.small;
         if(!p.name && src.name) p.name=src.name;
-        if(!p.eta && src.eta) p.eta=src.eta;
+        if(!p.eta && src.eta){ p.eta=src.eta; if(src.smcEta) p.smcEta=src.smcEta; }   // r359
         _qMarkPriceSrc(p);   // r200
       });
     });
@@ -14330,6 +14336,100 @@ function reloadState() {
       tgt.forEach(function(j){ var p=_qCart[j]; p.sell=c.sell; p.buy=c.buy; if(c.e!=null&&c.e!=='') p.e=c.e; });
       _qCartSave(); renderQCart();
     }, '적용', '#1B3A6B');
+  }
+  // ─── r359: SMC 예상납기 — 한국SMC 재고정보 페이지(로그인 없음)를 메일 Worker /smc/stock 으로 조회해 예상납기 칸을 채운다 ───
+  //  페이지는 납기가 아니라 대전 물류창고의 여유/부족/없음만 준다 → 사용자 기준(12-07 쇼핑몰 납기 문구)으로 바꿔 적는다.
+  //  c.smcEta = 자동으로 넣은 문구. c.eta 와 같을 때만 '자동'으로 보고 다시 바꾼다. 직접 적은 납기·원장 납기는 [바꾸기]를 눌러야 바뀐다.
+  var _SETA_TXT={ '여유':'3~5일', '부족':'2~4주 예상', '없음':'2~4주 예상' };
+  var _setaQ=[], _setaT=null, _setaRes={}, _setaBusy=false, _setaErr='', _setaOld=false, _setaHide=false, _SETA_TTL=600000;
+  function _setaPn(c){ return String(c&&c.spec||'').trim().toUpperCase(); }
+  function _setaQty(c){ return Math.min(999999, Math.max(1, Math.ceil(Number(c&&c.qty)||1))); }
+  function _setaKey(c){ return _setaPn(c)+'|'+_setaQty(c); }
+  function _setaAuto(c){ return !!(c.smcEta && c.smcEta===c.eta); }
+  function _setaRow(c){   // 조회할 줄: SMC 이거나 메이커를 모르는 줄. 단종·변경 제안 줄은 빼고
+    if(!c || c.altOf || c.altOff || (c.disc!=null&&String(c.disc).trim()!=='')) return false;
+    var pn=_setaPn(c); if(pn.length<3 || pn.length>60 || !/^[A-Z0-9][A-Z0-9 .,_\/+()*=#-]*$/.test(pn) || !/\d/.test(pn)) return false;
+    var m=_qhMakerOf(c); return m.cls==='SMC' || !m.name;
+  }
+  function _setaVal(c, r){ return (r && r.check==='정품번') ? (_SETA_TXT[r.stock]||'') : ''; }   // 정품번으로 확인된 것만 채운다
+  function _setaPut(c, v){
+    c.eta=v; if(v) c.smcEta=v; else delete c.smcEta;
+    var tr=document.querySelectorAll('#qCart .qcart-tbl tbody tr')[_qCart.indexOf(c)], inp=tr&&tr.querySelector('input[data-mf="eta"]');
+    if(inp){ inp.value=''; inp.placeholder=v; if(inp.parentNode) inp.parentNode.title=v; }   // r362 회색 글씨. 다시 그리지 않는다 — 옆 칸에 적고 있는 글이 날아가지 않게
+  }
+  function _setaApply(list, force){
+    var n=0; list.forEach(function(c){
+      if(_qCart.indexOf(c)<0 || !_setaRow(c)) return;
+      var r=_setaRes[_setaKey(c)]; if(!r) return;
+      var v=_setaVal(c,r), blank=!String(c.eta||'').trim();
+      if(!(blank || _setaAuto(c) || (force&&v)) || (blank&&!v) || v===(c.eta||'')) return;
+      _setaPut(c, v); n++;
+    });
+    if(n){ _qCartSave(); try{ _qFitInputs(); }catch(_e){} }
+    return n;
+  }
+  async function _setaFetch(list){
+    if(!_qPriceIdx && _fbDbUrl){ try{ await _qBuildPriceIdx(); }catch(_e){} }   // 메이커 판별용
+    var now=Date.now(), want={};
+    list.forEach(function(c){ if(_qCart.indexOf(c)<0 || !_setaRow(c)) return; var k=_setaKey(c), r=_setaRes[k]; if(!r || now-r.at>_SETA_TTL) want[k]={pn:_setaPn(c), qty:_setaQty(c)}; });
+    var ks=Object.keys(want); if(!ks.length) return;
+    var m=await _mailLoadCfg(); if(!m || m._loadErr || !m.url || !m.key) throw new Error('서버 연결 설정이 필요합니다 (견적 > 다운로드 > 메일 설정)');
+    for(var i=0;i<ks.length;i+=100){
+      var r=await fetch(_mailUrl(m,'/smc/stock'), {method:'POST', headers:{'Content-Type':'application/json','X-Mail-Key':m.key}, body:JSON.stringify({items:ks.slice(i,i+100).map(function(k){ return want[k]; })})});
+      var j=null; try{ j=await r.json(); }catch(_e){}
+      if(r.status===404 || (j&&!j.ok&&/받는 사람이 없습니다/.test(j.error||''))){ _setaOld=true; throw new Error('서버가 옛 버전입니다. Cloudflare 의 메일 Worker(chjk-mail) 코드를 mail/worker.js(v12)로 바꿔 주세요'); }
+      if(!j || !j.ok) throw new Error((j&&j.error)||('서버 응답 이상 (HTTP '+r.status+')'));
+      _setaOld=false; j.items.forEach(function(x){ x.at=Date.now(); _setaRes[x.pn+'|'+x.qty]=x; });
+    }
+  }
+  // 규격·수량을 적은 줄을 모아 두었다가 한 번에 조회 (빈 칸과 자동으로 넣은 칸만 바뀐다)
+  function _setaQueue(c){
+    if(!c || _setaOld || (typeof _isViewer==='function'&&_isViewer())) return;
+    if(_setaQ.indexOf(c)<0) _setaQ.push(c);
+    clearTimeout(_setaT); _setaT=setTimeout(_setaRun, 900);
+  }
+  async function _setaRun(){
+    if(_setaBusy){ clearTimeout(_setaT); _setaT=setTimeout(_setaRun, 500); return; }
+    var list=_setaQ.filter(function(c){ return _qCart.indexOf(c)>=0; }); _setaQ=[]; if(!list.length) return;
+    _setaBusy=true; _setaErr='';
+    try{ await _setaFetch(list); _setaHide=false; _setaApply(list,false);
+      list.forEach(function(c){ if(_qCart.indexOf(c)>=0 && _setaRow(c) && !_setaRes[_setaKey(c)]) _setaQueue(c); });   // 조회 중에 수량·규격이 바뀐 줄
+    }catch(e){ if(!_setaOld){ _setaErr=String(e&&e.message||e); _setaHide=false; } }
+    finally{ _setaBusy=false; _setaBar(); }
+  }
+  window.qSmcEta=async function(){   // 윗줄 단추: 견적 전체
+    if(!_guardW() || _setaBusy) return;
+    if(!_qCart.some(function(c){ return String(c&&c.spec||'').trim(); })){ showInfoModal('SMC 예상납기','먼저 규격을 적어 주세요.'); return; }
+    _setaBusy=true; _setaErr=''; _setaHide=false; _setaBar();
+    try{ var l=_qCart.slice(); l.forEach(function(c){ delete _setaRes[_setaKey(c)]; }); await _setaFetch(l); _qPushUndo(); _setaApply(l,false);
+      if(!_qCart.some(function(c){ return _setaRow(c)&&_setaRes[_setaKey(c)]; })){ _setaBusy=false; showInfoModal('SMC 예상납기','이 견적에는 조회할 SMC 품번이 없습니다.'); }
+    }catch(e){ _setaErr=String(e&&e.message||e); }
+    finally{ _setaBusy=false; _setaBar(); }
+  };
+  window.qSmcEtaForce=function(){ if(!_guardW()) return; _qPushUndo(); _setaApply(_qCart.slice(),true); _setaBar(); };
+  window.qSmcEtaHide=function(){ _setaHide=true; _setaErr=''; _setaBar(); };
+  function _setaBar(){
+    var el=document.getElementById('qSmcBar'); if(!el) return;
+    var h='', btn=function(f,t){ return '<button type="button" onclick="'+f+'" style="border:1px solid #1B3A6B;background:#fff;color:#1B3A6B;border-radius:0;font:inherit;font-size:12px;padding:2px 9px;cursor:pointer;white-space:nowrap">'+t+'</button>'; };
+    if(_setaBusy) h='<span>SMC 재고 조회 중…</span>';
+    else if(_setaErr) h='<span>SMC 재고를 조회하지 못했습니다. 예상납기는 그대로 두었습니다. ('+esc(_setaErr)+')</span>'+btn('qSmcEta()','다시 조회')+btn('qSmcEtaHide()','닫기');
+    else if(!_setaHide){
+      var ok=0, no=0, chk=[], keep=0, cons=[], at=0;
+      _qCart.forEach(function(c){
+        if(!_setaRow(c)) return; var r=_setaRes[_setaKey(c)]; if(!r) return;
+        var v=_setaVal(c,r), smc=_qhMakerOf(c).cls==='SMC';
+        if(!v){ if(!smc) return; chk.push(c.spec+' ('+(r.old?'구형 · ':'')+(r.check==='정품번'?'재고 표시 없음':(r.check||'확인 안 됨'))+')'); }
+        else { if(r.stock==='여유') ok++; else no++; if(v!==(c.eta||'')) keep++; }
+        if(r.consign) cons.push(c.spec); at=Math.max(at,r.at);
+      });
+      if(at){
+        var d=new Date(at), p=[]; if(ok) p.push('재고 여유 <b>'+ok+'줄</b> ('+_SETA_TXT['여유']+')'); if(no) p.push('재고 부족·없음 <b>'+no+'줄</b> ('+_SETA_TXT['없음']+')');
+        if(chk.length) p.push('SMC에 확인 필요 <b>'+chk.length+'줄</b>: '+esc(chk.slice(0,4).join(', '))+(chk.length>4?' 외 '+(chk.length-4)+'줄':''));
+        if(cons.length) p.push('위탁점 재고 있음: '+esc(cons.slice(0,4).join(', ')));
+        h='<span><b>SMC 재고</b> '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' 조회 — '+p.join(' · ')+(keep?' · 이미 적힌 납기 <b>'+keep+'줄</b>은 그대로 두었습니다':'')+'</span>'+(keep?btn('qSmcEtaForce()','조회 결과로 바꾸기'):'')+btn('qSmcEtaHide()','닫기');
+      }
+    }
+    el.innerHTML=h?('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;font-size:13px;border-radius:0">'+h+'</div>'):'';
   }
   window.qCartSpecChanged = function(i, el){
     qCartCommit(i);
@@ -14421,7 +14521,7 @@ function reloadState() {
       if(c.pl) row.pl=true; else if(row.pl) delete row.pl;
       row.sell=(c.sell!=null&&c.sell!=='')?Number(c.sell):null;
       if(c.disc!=null&&String(c.disc).trim()!=='') row.disc=c.disc; else delete row.disc;   // 단종/변경 동기화 (숫자 판매가로 바꾸면 해제)
-      row.eta =c.eta||'';
+      if(!_setaAuto(c)) row.eta =c.eta||'';
       if(c.mk && String(c.mk).trim()){ row.info=row.info||{}; row.info.maker=String(c.mk).trim(); }   // r309: 직접 입력한 브랜드를 원장에도
       changed=true;
     });
@@ -14607,7 +14707,7 @@ function reloadState() {
     var out=[]; for(var i=0;i<h;i++){ var ln=[]; for(var j=0;j<w;j++){ var v=rows[i%R][j%C]; ln.push(v==null?'':v); } out.push(ln.join('\t')); }
     return out.join('\n');
   }
-  function _qgBuildTSV(){ var b=_qgBounds(); if(!b) return null; var g=_qcGrid(),lines=[]; for(var r=b.r0;r<=b.r1;r++){ var cells=[]; for(var c=b.c0;c<=b.c1;c++){ var inp=(g[r]||[])[c]; cells.push(inp?String(inp.value||''):''); } lines.push(cells.join('\t')); } return lines.join('\n'); }
+  function _qgBuildTSV(){ var b=_qgBounds(); if(!b) return null; var g=_qcGrid(),lines=[]; for(var r=b.r0;r<=b.r1;r++){ var cells=[]; for(var c=b.c0;c<=b.c1;c++){ var inp=(g[r]||[])[c]; cells.push(inp?String(inp.value||(inp.getAttribute('data-mf')==='eta'?inp.placeholder:'')||''):''); } lines.push(cells.join('\t')); } return lines.join('\n'); }
   function _qgSetInput(inp,val){ if(!inp||inp.readOnly||inp.disabled) return; inp.value=val; try{ inp.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} try{ inp.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} }
   function _qgDelete(){ if(!_qgSel||!_qgSel.set.size) return; var g=_qcGrid(),targets=[]; _qgSel.set.forEach(function(k){ var p=k.split(','); var inp=(g[+p[0]]||[])[+p[1]]; if(inp&&!inp.readOnly&&!inp.disabled) targets.push(inp); }); if(!targets.length) return; _qgSuspend=true; try{ targets.forEach(function(inp){ _qgSetInput(inp,''); }); } finally { _qgSuspend=false; } renderQCart(); _qgPaint(); }
   // ── r178: 붙여넣은 규격의 가격 채우기 — 규격칸에 직접 입력할 때와 같은 기준 ──
@@ -14961,7 +15061,7 @@ function reloadState() {
     if(!_qOwnRow(r)){ c.sell=null; c.eta=''; }   // r260
     _qMarkPriceSrc(c);   // r200
     try{ _qCartCopyAbove(i); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로
-    _qCartSave(); _qcsHide(); renderQCart();
+    _qCartSave(); _qcsHide(); renderQCart(); _setaQueue(c);   // r359
     if(advance) _qCartNextRow(i);
   };
   // ─ 품목(이름) 자동완성: 원장에 등록된 품목명들만 중복 제거해 필터로 보여주고, 선택 시 '품목칸'만 채운다 ─
@@ -15053,7 +15153,9 @@ function reloadState() {
     return pre.concat(sub);
   }
   window.qCartEtaInput = function(i, el){
-    qCartFieldNoRender(i,'eta',el.value);
+    var _sc=_qCart[i], _sv='';   // r362: 적으면 직접 쓴 납기, 다 지우면 조회 결과가 회색으로 다시
+    if(_sc){ if(String(el.value||'').trim()==='' && _setaRow(_sc)){ _sv=_setaVal(_sc,_setaRes[_setaKey(_sc)])||(_setaAuto(_sc)?_sc.eta:''); if(_sv) _sc.smcEta=_sv; else { delete _sc.smcEta; if(_sc.eta) _setaQueue(_sc); } } else delete _sc.smcEta; el.placeholder=_sv; }
+    qCartFieldNoRender(i,'eta',_sv||el.value); if(el.parentNode) el.parentNode.title=_sv||el.value;
     _qcsHide(); return;   // r298: 납기 자동완성 끔 — 적은 그대로 들어간다
     var q=_qNorm(el.value);
     if(!q){ _qcsHide(); return; }
