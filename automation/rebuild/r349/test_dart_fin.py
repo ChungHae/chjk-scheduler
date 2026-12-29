@@ -31,6 +31,8 @@ p = F.parse_audit([doc(note=False, loss=False, unit="천원", basis="한정의�
 ok(p["cur"]["as"] == 10**12 and p["cur"]["op"] == -10**11 and p["prev"]["op"] == 2*10**10 and p["op"] == "한정" and p["gc"], p)
 q = F.parse_audit([doc().replace("20,000,000", "(20,000,000)").encode("utf-8")])
 ok(q["cur"]["op"] == -100000000 and q["prev"]["op"] == 20000000, "'영업손실' 줄에서 괄호로 적힌 전기는 이익으로 읽는다")
+q = F.parse_audit([doc().replace("영 업 손 실", "영업손실(이익)").replace("20,000,000", "(20,000,000)").encode("utf-8")])
+ok(q["cur"]["op"] == -100000000 and q["prev"]["op"] == 20000000, "'영업손실(이익)' 줄은 부호를 뒤집어 읽는다")
 ok("cur" not in F.parse_audit([doc(liab="700,000,000").encode()]), "자산≠부채+자본 이면 버린다")
 
 def z(*b):
