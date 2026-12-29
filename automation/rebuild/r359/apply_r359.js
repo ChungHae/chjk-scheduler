@@ -15,11 +15,15 @@ rep(`    _qCartSave(); _qcsHide(); renderQCart();
     if(advance) _qCartNextRow(i);`,`    _qCartSave(); _qcsHide(); renderQCart(); _setaQueue(c);   // r359
     if(advance) _qCartNextRow(i);`);
 rep(`    try{ _qCartCopyAbove(_qCart.length-1); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로`,`    try{ _qCartCopyAbove(_qCart.length-1); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로\n    _setaQueue(_qCart[_qCart.length-1]);   // r359`);
-rep(`else delete _qCart[i].unit; } _qCartSave(); renderQCart(); };   // r315 단위`,`else delete _qCart[i].unit; } _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r315 단위 · r359`);
+if(s.includes('_qQtyParse(val)')) rep(`else delete _qCart[i].unit; } _qCartSave(); renderQCart(); };   // r315 단위`,`else delete _qCart[i].unit; } _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r315 단위 · r359`);
+else rep(`||1)); _qCartSave(); renderQCart(); };
+  window.qCartQtyTab`,`||1)); _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r359
+  window.qCartQtyTab`);   // 정식(r315 단위 없음)
 rep(`window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _qCartSave();`,`window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _qCartSave(); if(_setaAuto(_qCart[i])) _setaQueue(_qCart[i]);`);
 // 같은 규격 줄로 납기를 옮길 때 '자동' 표시도 같이
 rep(`      if(p.eta && !c.eta) c.eta=p.eta;`,`      if(p.eta && !c.eta){ c.eta=p.eta; if(p.smcEta) c.smcEta=p.smcEta; }   // r359`);
 rep(`        if(!p.eta && src.eta) p.eta=src.eta;`,`        if(!p.eta && src.eta){ p.eta=src.eta; if(src.smcEta) p.smcEta=src.smcEta; }   // r359`);
 // 오늘 재고로 넣은 납기는 원장에 남기지 않는다 (다음 견적에 옛 재고가 나오지 않게)
-rep(`      if(!c.altOf) row.eta =c.eta||'';`,`      if(!c.altOf && !_setaAuto(c)) row.eta =c.eta||'';`);
+if(s.includes('if(!c.altOf) row.eta')) rep(`      if(!c.altOf) row.eta =c.eta||'';`,`      if(!c.altOf && !_setaAuto(c)) row.eta =c.eta||'';`);
+else rep(`      row.eta =c.eta||'';`,`      if(!_setaAuto(c)) row.eta =c.eta||'';`);
 fs.writeFileSync(OUT,s); console.log('ok');

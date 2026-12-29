@@ -2122,6 +2122,7 @@
     }
     #qCart .qc-in:focus { background:#f2f4f7; box-shadow:none; }
     #qCart .qc-in::placeholder { color:#c7d0da; }
+    #qCart .qc-in[data-mf="eta"]::placeholder { color:#9ca3af; opacity:1; } /* r362 */
     /* NEGO 입력: 본문 칸과 동일하게 입력박스 없이 바로 커서 */
     #qCart .qc-nego { box-sizing:border-box; margin:0; padding:2px 4px; border:none; background:transparent;
                       outline:none; border-radius:0; font-family:inherit; font-size:13px; font-weight:800; color:#dc2626; }
@@ -15469,7 +15470,7 @@ function reloadState() {
       var cVname=esc(c.vname);
       var cName=_m?('<input class="qc-in qc-fit" data-mf="name" autocomplete="off" value="'+esc(c.name||'')+'" oninput="qCartNameInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartNameKey(event,'+i+')" style="'+_iC+'">'):esc(c.name||'');
       var cSpec=(_m?('<input class="qc-in" data-mf="spec" '+_qSpecAttrs(c,i)+' autocomplete="off" placeholder="'+(_lockInput?'거래처를 먼저 선택하세요':'규격 입력')+'" value="'+esc(c.spec||'')+'" data-orig="'+esc(c.spec||'')+'" oninput="qCartSpecInput('+i+',this)" onchange="qCartSpecChanged('+i+',this)" onkeydown="qCartSpecKey(event,'+i+')" style="'+_iC+'">'):esc(c.spec))+((c.changed||_hasDisc)?' <span style="font-size:9px;color:#dc2626;font-weight:700;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:1px 4px;white-space:nowrap;vertical-align:middle">단종/변경</span>':'')+(c.qp?' <span class="q-qp" onclick="qCartQpToggle('+i+')" title="수량별 가격 — 같은 규격의 다른 줄과 가격을 맞추지 않고, 거래처 단가(원장)에도 저장하지 않습니다. 누르면 해제" style="font-size:9px;color:#7c3aed;font-weight:700;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:4px;padding:1px 4px;white-space:nowrap;vertical-align:middle;cursor:pointer">수량별</span>':'');
-      var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+esc(c.eta||'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
+      var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+(_setaAuto(c)?'':esc(c.eta||''))+'" placeholder="'+(_setaAuto(c)?esc(c.eta):'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
       var cOnce='<label title="켜면 이 견적에만 적용됩니다 (원장을 바꾸지 않음)" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><input type="checkbox" '+(c.once?'checked':'')+' onchange="qCartOnce('+i+',this.checked)" style="width:13px;height:13px;margin:0;cursor:pointer"></label>';
       var cInfo=_cartInfo[_qRowKey(c.spec)]?('<button onclick="qShowInfoSpec('+i+')" title="추가 정보 (브랜드·구매처·구매링크·비고)" style="border:none;background:none;color:#1B3A6B;font-size:11px;line-height:1;padding:2px 3px;cursor:pointer">ℹ️</button>'):'<span style="color:#d5dbe3">·</span>';
       /* r314: 브랜드 표시 끔 (되살리려면 → cInfo=_qBrandChip(c, cInfo, i);) */
@@ -16567,7 +16568,7 @@ function reloadState() {
   function _setaPut(c, v){
     c.eta=v; if(v) c.smcEta=v; else delete c.smcEta;
     var tr=document.querySelectorAll('#qCart .qcart-tbl tbody tr')[_qCart.indexOf(c)], inp=tr&&tr.querySelector('input[data-mf="eta"]');
-    if(inp) inp.value=v;   // 다시 그리지 않는다 — 옆 칸에 적고 있는 글이 날아가지 않게
+    if(inp){ inp.value=''; inp.placeholder=v; if(inp.parentNode) inp.parentNode.title=v; }   // r362 회색 글씨. 다시 그리지 않는다 — 옆 칸에 적고 있는 글이 날아가지 않게
   }
   function _setaApply(list, force){
     var n=0; list.forEach(function(c){
@@ -16920,7 +16921,7 @@ function reloadState() {
     var out=[]; for(var i=0;i<h;i++){ var ln=[]; for(var j=0;j<w;j++){ var v=rows[i%R][j%C]; ln.push(v==null?'':v); } out.push(ln.join('\t')); }
     return out.join('\n');
   }
-  function _qgBuildTSV(){ var b=_qgBounds(); if(!b) return null; var g=_qcGrid(),lines=[]; for(var r=b.r0;r<=b.r1;r++){ var cells=[]; for(var c=b.c0;c<=b.c1;c++){ var inp=(g[r]||[])[c]; cells.push(inp?String(inp.value||''):''); } lines.push(cells.join('\t')); } return lines.join('\n'); }
+  function _qgBuildTSV(){ var b=_qgBounds(); if(!b) return null; var g=_qcGrid(),lines=[]; for(var r=b.r0;r<=b.r1;r++){ var cells=[]; for(var c=b.c0;c<=b.c1;c++){ var inp=(g[r]||[])[c]; cells.push(inp?String(inp.value||(inp.getAttribute('data-mf')==='eta'?inp.placeholder:'')||''):''); } lines.push(cells.join('\t')); } return lines.join('\n'); }
   function _qgSetInput(inp,val){ if(!inp||inp.readOnly||inp.disabled) return; inp.value=val; try{ inp.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} try{ inp.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} }
   function _qgDelete(){ if(!_qgSel||!_qgSel.set.size) return; var g=_qcGrid(),targets=[]; _qgSel.set.forEach(function(k){ var p=k.split(','); var inp=(g[+p[0]]||[])[+p[1]]; if(inp&&!inp.readOnly&&!inp.disabled) targets.push(inp); }); if(!targets.length) return; _qgSuspend=true; try{ targets.forEach(function(inp){ _qgSetInput(inp,''); }); } finally { _qgSuspend=false; } renderQCart(); _qgPaint(); }
   // ── r178: 붙여넣은 규격의 가격 채우기 — 규격칸에 직접 입력할 때와 같은 기준 ──
@@ -17368,7 +17369,9 @@ function reloadState() {
     return pre.concat(sub);
   }
   window.qCartEtaInput = function(i, el){
-    qCartFieldNoRender(i,'eta',el.value);
+    var _sc=_qCart[i], _sv='';   // r362: 적으면 직접 쓴 납기, 다 지우면 조회 결과가 회색으로 다시
+    if(_sc){ if(String(el.value||'').trim()==='' && _setaRow(_sc)){ _sv=_setaVal(_sc,_setaRes[_setaKey(_sc)])||(_setaAuto(_sc)?_sc.eta:''); if(_sv) _sc.smcEta=_sv; else { delete _sc.smcEta; if(_sc.eta) _setaQueue(_sc); } } else delete _sc.smcEta; el.placeholder=_sv; }
+    qCartFieldNoRender(i,'eta',_sv||el.value); if(el.parentNode) el.parentNode.title=_sv||el.value;
     _qcsHide(); return;   // r298: 납기 자동완성 끔 — 적은 그대로 들어간다
     var q=_qNorm(el.value);
     if(!q){ _qcsHide(); return; }
