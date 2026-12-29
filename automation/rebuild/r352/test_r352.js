@@ -47,7 +47,7 @@ const file=path.resolve(process.argv[2]), SH=process.argv[3]; let pass=0, fail=0
   t=await txt(); ok(/대성 발주 1/.test(t)&&/CDC 발주 1/.test(t),'목록에 대성·CDC 배지');
   await load(); await T(`poTab('cdc')`); await T(`poCdcSubmit()`); await pg.waitForTimeout(300); ok(/이미 CDC에 1번/.test(dlg.join()),'이미 발주한 견적이면 확인창에 경고');
   for(const m of ['unknown','cut']){ mode=m; await load(); await T(`poTab('cdc')`); await T(`poCdcSubmit()`); await pg.waitForTimeout(300); t=await txt(); ok(/확인하지 못했습니다/.test(t)&&await dis('#cdcoGo')&&await T(`_ds.cdc.unsure`),m+': 들어갔는지 모르면 단추 잠금'); }
-  await T(`poCdcUnlock()`); ok(!(await dis('#cdcoGo')),'주문이 없는 것을 확인하면 다시 발주 가능');
+  await T(`_cdc.must={ok:true}; poCdcUnlock()`); ok(!(await dis('#cdcoGo')),'주문이 없는 것을 확인하면 다시 발주 가능');
   for(const m of ['fail','old']){ mode=m; await load(); await T(`poTab('cdc')`); await T(`poCdcSubmit()`); await pg.waitForTimeout(300); t=await txt(); ok(/들어가지 않았습니다/.test(t)&&!(await dis('#cdcoGo')),m+': 확실한 실패는 다시 발주 가능'); }
   mode='ok'; await load(); await T(`poMove(0,'cdc')`); await pg.waitForTimeout(400); ok(await T(`_ds.lines[0].v+_ds.lines[0].st`)==='cdcnone','발주처를 옮기면 그쪽에서 다시 조회');
   await T(`poTab('nt')`); t=await txt(); ok(/UB0640/.test(t)&&/아직 없습니다/.test(t)&&!(await pg.$('#dsGo'))&&!(await pg.$('#cdcoGo')),'닛다 탭: 품목만, 발주 단추 없음');

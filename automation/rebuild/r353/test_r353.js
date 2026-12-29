@@ -37,7 +37,7 @@ const file=path.resolve(process.argv[2]); let pass=0, fail=0; function ok(c,m){ 
     const ex=await pg.evaluate(()=>({n:window.__xn, a:XLSX.utils.sheet_to_json(window.__wb.Sheets.CDC,{header:1})}));
     ok(/^CDC_주문목록_\d{8}\.xlsx$/.test(ex.n)&&ex.a.length===5&&ex.a[2][3]===10,'엑셀 받기 '+ex.n+' '+ex.a.length+'줄'); }
   // 옛 서버(v9): 확정은 건너뛰고 안내
-  oldServer=true; calls.length=0; await pg.evaluate(()=>cdcLoad()); await pg.waitForTimeout(600);
+  oldServer=true; calls.length=0; await pg.evaluate(()=>window.__T("_cdc.data={}; 1")); await pg.evaluate(()=>cdcLoad()); await pg.waitForTimeout(600);
   const r2=await pg.evaluate(()=>document.querySelectorAll('#cdcTbl tbody tr').length);
   ok(r2===1&&/확정된 주문은 못 읽었습니다/.test(await pg.evaluate(()=>document.getElementById('cdcMsg').textContent)),'옛 서버: 미확정만 + 붙여넣기 안내');
   ok(!calls.some(c=>/^order$/.test(c.p)),'발주(저장) 요청 없음');

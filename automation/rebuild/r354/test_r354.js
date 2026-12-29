@@ -11,6 +11,6 @@ const file=path.resolve(process.argv[2]); let pass=0, fail=0; function ok(c,m){ 
   await run({ok:true,orderNo:'',confirmed:true,sum:10,warn:''});
   ok(/바로 확정했습니다/.test(await msg()),'바로 확정된 주문 안내'); ok(await T(`quoteSaved[0].dsOrders[0].no`)==='바로 확정 (번호 없음)','견적 기록에 표시');
   await run({ok:true,orderNo:'CA-1',confirmed:false,sum:10,warn:''}); ok(/주문번호 CA-1/.test(await msg()),'미확정이면 주문번호');
-  await run({ok:false,error:'x'}); await T(`poCdcUnlock()`); ok(/확정된 주문을 모두/.test(dlg.pop()),'다시 발주 전에 확정된 주문도 보라고 안내');
+  await run({ok:false,error:'x'}); await T(`_cdc.must={ok:true}; poCdcUnlock()`); ok(/확정된 주문을 모두/.test(dlg.pop()),'다시 발주 전에 확정된 주문도 보라고 안내');
   ok(!errs.length,'페이지 오류 없음 '+errs.join('|')); console.log(`\n[r354] ${pass}/${pass+fail}`); fs.unlinkSync(tmp); await br.close(); process.exit(fail?1:0);
 })();

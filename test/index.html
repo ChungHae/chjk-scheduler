@@ -10406,6 +10406,7 @@ function reloadState() {
       b.innerHTML=_cdcTable(['품번','CDC 품목코드','단가','재고','박스 단위','상태','조회 시각'], rows, false)+(!_cdc.items.length?'<div class="cdc-help">품번을 넣고 [조회]를 누르면 CDC에서 지금 단가·재고를 바로 가져옵니다. 일부만 넣어도 비슷한 품번을 최대 10개까지 찾습니다.</div>':'');
       return;
     }
+    if(t==='orders'&&_cdcMustWait()){ var me=_cdc.must.err; b.innerHTML='<table class="po-tbl cdc-tbl" id="cdcTbl"><thead><tr><th>주문 목록</th></tr></thead><tbody><tr><td class="po-emp">'+(me?'<b style="color:#dc2626">CDC에서 주문을 받지 못했습니다. 주문이 없다는 뜻이 아닙니다.</b><br>'+esc(me)+'<br><button class="btn" style="margin-top:8px" onclick="cdcMustRetry()">다시 받기</button>':'지금 CDC에 있는 주문을 새로 받는 중입니다…')+'</td></tr></tbody></table>'; return; }
     if(!d){ b.innerHTML=_cdcTable(['불러오는 중…'],[],false); return; }
     if(t==='purchases'){
       var q=String(_cdc.pq||'').trim().toUpperCase().replace(/\s+/g,'');
@@ -10454,7 +10455,7 @@ function reloadState() {
     var o=old||{}, keepOut=function(L){ return (L||[]).filter(function(x){ return !_cdcIn(_cdcDOf(t,x),a,z); }); };
     var sortD=function(L, asc){ return L.sort(function(p,q){ var dp=_cdcDOf(t,p), dq=_cdcDOf(t,q); var c=dp<dq?1:dp>dq?-1:0; return asc?-c:c; }); };   // 매입·계산서는 CDC처럼 오래된 것부터, 주문은 최근 것부터
     var out={ from:(!o.from||a<o.from)?a:o.from, to:(!o.to||z>o.to)?z:o.to };
-    if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
+    if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=fresh.cErr?(o.confirmed||[]):sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
     else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]), true);
     return out;
   }
@@ -10465,10 +10466,23 @@ function reloadState() {
   }
   async function _cdcSGet(t){ try{ var r=await _fbFetch(_cdcSUrl(t)); if(r&&r.ok) return await r.json(); }catch(_e){} return null; }
   async function _cdcSPut(t, v){ if(_isViewer&&_isViewer()) return; try{ await _fbFetch(_cdcSUrl(t), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)}); }catch(_e){} }
+  function _cdcMustWait(){ return !!(_cdc.must&&!_cdc.must.ok); }
+  window.cdcMustRetry=function(){ if(_cdc.must) _cdc.must.err=''; _cdcPaint(); _cdcMustLoad(); };
+  async function _cdcMustLoad(){
+    var m=_cdc.must; if(!m||m.ok||m.run) return; m.run=true;
+    try{
+      if(!_cdc.st) _cdc.st={};
+      if(!_cdc.st.orders){ var sv=await _cdcSGet('orders'); if(!_cdc.st.orders){ _cdc.st.orders=sv||false; if(sv) _cdc.data.orders=sv; } }   // 예전에 쌓인 자료를 먼저 읽어야 저장할 때 지워지지 않는다
+      while(_cdc.busy) await new Promise(function(r){ setTimeout(r,200); });   // 다른 조회가 끝난 뒤에
+      if(_cdc.must!==m||m.ok||_cdc.tab!=='orders') return;   // 탭을 떠났으면 돌아올 때 다시
+      await cdcLoad(true,true);
+    } finally { m.run=false; if(_cdc.must!==m&&_cdcMustWait()&&_cdc.tab==='orders') _cdcMustLoad(); }
+  }
   async function _cdcOpen(t){
+    if(t==='orders'&&_cdcMustWait()){ if(!_cdc.must.err) _cdcMustLoad(); return; }
     if(!_cdc.st) _cdc.st={};
-    if(!(t in _cdc.st)){ _cdc.st[t]=null; var sv=await _cdcSGet(t); _cdc.st[t]=sv||false; if(sv){ _cdc.data[t]=sv; if(_cdc.tab===t){ _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(sv.at)+' 받음 · 저장본</span>'); _cdcPaint(); } } }
-    var sv2=_cdc.st[t]; if(_cdc.busy||_cdc.tab!==t) return;
+    if(!(t in _cdc.st)){ _cdc.st[t]=null; var sv=await _cdcSGet(t); if(_cdc.st[t]) sv=null; else _cdc.st[t]=sv||false; if(sv){ _cdc.data[t]=sv; if(_cdc.tab===t){ _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(sv.at)+' 받음 · 저장본</span>'); _cdcPaint(); } } }
+    var sv2=_cdc.st[t]; if(_cdc.busy||_cdc.tab!==t||(t==='orders'&&_cdcMustWait())) return;
     if(!sv2){ cdcLoad(true); return; }   // 처음: 지금 기간(기본 90일)을 받는다
     if(Date.now()-(sv2.at||0)>_CDC_STORE_H) cdcLoad(true, true);   // 3시간 지남: 최근 30일만 뒤에서
   }
@@ -10476,7 +10490,8 @@ function reloadState() {
     var t=_cdc.tab; if(t==='stock'){ cdcSearch(); return; }
     if(_cdc.busy) return; _cdc.busy=true;
     var a=_cdc.from, z=_cdc.to; if(recent){ a=_cdcKst(-30); z=_cdcKst(0); }
-    _cdcMsg('<span style="color:#6b7280">CDC에서 '+(recent?'최근 30일 ':'')+'받는 중…</span>'+(_cdc.data[t]?' <span style="color:#9ca3af">(받는 동안 저장본을 보여 줍니다)</span>':''));
+    var mu=(t==='orders'&&_cdcMustWait())?_cdc.must:null; if(mu) mu.err='';
+    _cdcMsg('<span style="color:#6b7280">CDC에서 '+(recent?'최근 30일 ':'')+'받는 중…</span>'+(_cdc.data[t]&&!mu?' <span style="color:#9ca3af">(받는 동안 저장본을 보여 줍니다)</span>':''));
     var body=t==='payable'?{from:a.slice(0,7), to:z.slice(0,7)}:{from:a, to:z};
     try{
       var fresh;
@@ -10486,8 +10501,9 @@ function reloadState() {
       } else fresh=await _cdcCall('/'+t, body);
       var m=_cdcMerge(t, _cdc.data[t], fresh, _cdcSl(a), _cdcSl(z)); m.at=Date.now();
       _cdc.data[t]=m; if(!_cdc.st) _cdc.st={}; _cdc.st[t]=m; _cdcSPut(t, m);
+      if(mu){ if(m.cErr) mu.err='확정된 주문을 읽지 못했습니다. '+m.cErr; else if(a>_cdcKst(-1)||z<_cdcKst(0)) mu.err='어제와 오늘이 들어가게 기간을 넣고 다시 받아 주세요.'; else mu.ok=true; }
       _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(m.at)+' 받음</span>'+(t==='orders'&&m.cErr?' <span style="color:#b45309">· 확정된 주문은 못 읽었습니다 (서버 코드를 새로 붙여넣어야 합니다)</span>':''));
-    }catch(e){ _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'+(_cdc.data[t].at?' <span style="color:#9ca3af">· 저장본 '+_cdcAt(_cdc.data[t].at)+'</span>':'')); }
+    }catch(e){ if(mu) mu.err=String(e&&e.message||e); _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'+(_cdc.data[t].at?' <span style="color:#9ca3af">· 저장본 '+_cdcAt(_cdc.data[t].at)+'</span>':'')); }
     _cdc.busy=false; if(_cdc.tab===t) _cdcPaint();
   };
 
@@ -10601,12 +10617,12 @@ function reloadState() {
     }catch(e){
       // 서버가 '저장 안 됨' 이라고 분명히 답한 때만 다시 발주할 수 있게 둔다
       if(e&&e.sure) c.msg='<span style="color:#dc2626">발주 실패 (주문은 들어가지 않았습니다): '+esc(e.message||String(e))+'</span>';
-      else { c.unsure=true; c.msg='<span style="color:#dc2626;font-weight:700">⚠ CDC에 주문이 들어갔는지 확인하지 못했습니다.</span> <span style="color:#6b7280">'+esc(e&&e.message||String(e))+'</span><div style="margin-top:6px"><button class="btn" onclick="poCdcSee()">CDC 주문 목록 보기</button> <button class="btn" onclick="poCdcUnlock()">주문이 없는 것을 확인함</button></div>'; }
+      else { c.unsure=true; _cdc.must=null; c.msg='<span style="color:#dc2626;font-weight:700">⚠ CDC에 주문이 들어갔는지 확인하지 못했습니다.</span> <span style="color:#6b7280">'+esc(e&&e.message||String(e))+'</span><div style="margin-top:6px"><button class="btn" onclick="poCdcSee()">CDC 주문 목록 보기</button> <button class="btn" onclick="poCdcUnlock()">주문이 없는 것을 확인함</button></div>'; }
     }
     c.busy=false; renderOrderPage();
   };
-  window.poCdcSee=function(){ switchPage('cdc'); cdcTab('orders'); };
-  window.poCdcUnlock=function(){ if(!confirm('CDC 주문 목록에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
+  window.poCdcSee=function(){ _cdc.must={at:Date.now(), ok:false, err:'', run:false}; _cdc.from=_cdcKst(-30); _cdc.to=_cdcKst(0); _cdc.rg='1m'; _cdc.tab='orders'; _cdc.msg=''; switchPage('cdc'); renderCdcPage(); };   /* r357 */
+  window.poCdcUnlock=function(){ if(!(_cdc.must&&_cdc.must.ok)){ showInfoModal('CDC 발주','먼저 [CDC 주문 목록 보기]를 눌러 지금 CDC에 있는 주문을 확인해 주세요. 목록을 새로 받아야 다시 발주할 수 있습니다.'); return; } if(!confirm('CDC 주문 목록에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
 
   // ── 화면: ② 품목 · ③ 배송·발주 (CDC · 닛다) ──
   function _poCdcRows(v){
