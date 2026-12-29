@@ -2931,8 +2931,8 @@
   <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->
 </nav>
 <nav class="sub-nav" id="orderSubNav" style="display:none"><!-- r338 발주 -->
-  <button class="sub-tab" data-page="order">대성 발주</button>
-  <button class="sub-tab" data-page="dsstatus">대성 발주현황</button><!-- r339 -->
+  <button class="sub-tab" data-page="order">발주</button>
+  <button class="sub-tab" data-page="dsstatus">대성</button><!-- r339 -->
   <button class="sub-tab" data-page="cdc">CDC</button><!-- r351 -->
 </nav>
 <nav class="sub-nav" id="clientsSubNav" style="display:none"><!-- r328 거래처 -->
@@ -9976,9 +9976,9 @@ function reloadState() {
     var tools=d.lines.length?(_poVSeg()+'<span class="po-div"></span><span class="po-lb">대성 DC</span><input type="number" id="poDsRate" class="po-flat" value="'+dsRate+'" min="0" max="89" onchange="poSetRate(this.value)"><span style="font-weight:400">%</span>'
       +'<span class="po-div"></span><span class="po-lb">견적 DC</span><input type="number" id="poThr" class="po-flat" value="'+thr+'" min="0" max="89" onchange="poSetThr(this.value)"><span style="font-weight:400">% 이상</span>'
       +'<button class="btn" onclick="poSelectThr()">이상만 선택</button><button class="btn" onclick="poSelectAll(true)">전체 선택</button><button class="btn" onclick="poSelectAll(false)">선택 해제</button>'
-      +'<span style="flex:1"></span><span class="po-note">견적 DC = 1 − 구매가 ÷ E가 · 대성가 = 대리점가 × (1 − 대성 DC)</span>'):'';
+      +'<span style="flex:1"></span><span class="po-note">견적 DC = 1 − 구매가 ÷ E가 · 매입가 = 대성 대리점가 × (1 − 대성 DC)</span>'):'';
     var sec2='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+tools+'</div>'
-      +(d.lines.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>E가</th><th>구매가</th><th>견적 DC</th><th>판매가</th><th>대성가</th><th>대성 재고</th><th>대성 코드</th><th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">대성 품목이 없습니다.</td></tr>')+'</tbody></table></div>')
+      +(d.lines.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>E가</th><th>구매가</th><th>견적 DC</th><th>판매가</th><th title="대리점가 × (1 − 대성 DC)">매입가</th><th>재고</th><th>품목코드</th><th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">대성 품목이 없습니다.</td></tr>')+'</tbody></table></div>')
         :'<div class="po-tw"><table class="po-tbl"><tbody><tr><td class="po-emp">위에서 견적을 [불러오기] 하면 품목이 여기에 나옵니다.</td></tr></tbody></table></div>')
       +'</div>';
     // ③ 배송 · 발주 — 견적 아래 NEGO·합계·비고 줄처럼 '이름 칸 | 바로 입력' 표
@@ -9994,7 +9994,7 @@ function reloadState() {
       +'<tr><th>기타요청사항</th><td colspan="3">'+FI('dsRemk',d.remk,'_ds.remk=this.value')+'</td></tr>'
       +'</tbody></table></div>'
       +'<div id="dsMsg" class="po-msg">'+(d.msg||'')+'</div>'
-      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+(cnt+cntNo)+'</b>품목'+(cntNo?' <span style="color:#b45309">(임시품번 '+cntNo+' 포함 · 합계 제외)</span>':'')+' · 대성가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
+      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+(cnt+cntNo)+'</b>품목'+(cntNo?' <span style="color:#b45309">(임시품번 '+cntNo+' 포함 · 합계 제외)</span>':'')+' · 매입가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
       +'<span><button class="btn" onclick="_dsLookup()" '+(d.busy?'disabled':'')+'>대성 다시 확인</button> <button class="btn po-go" id="dsGo" onclick="dsSubmit()" '+((d.busy||!(cnt||cntNo)||d.done)?'disabled':'')+'>'+(d.done?'발주 완료':'대성에 발주')+'</button></span></div>'
       +'</div>');
     // ④ 최근 대성 발주
@@ -10482,9 +10482,9 @@ function reloadState() {
   // ─── r352: 발주 — 품목을 발주처(대성 SMC · CDC · 닛다)로 나누고 CDC 웹발주에 바로 발주 ───
   //  줄 l.v = 'ds' | 'cdc' | 'nt' (없으면 'ds'). 서버 = 메일 Worker v9 /cdc/items · /cdc/item · /cdc/order. CDC 는 '저장 = 주문 접수'.
   //  발주 기록은 대성과 같은 견적 dsOrders 에 v:'cdc' 를 붙여 남긴다(서버 병합·업체 이력이 그대로 동작).
-  var _PO_V=[['ds','대성 (SMC)'],['cdc','CDC'],['nt','닛다']];
+  var _PO_V=[['ds','대성 (SMC)'],['cdc','CDC'],['nt','NITTA MOORE']];
   function _poVOf(l){ return (l&&l.v)||'ds'; }
-  function _poVName(v){ return v==='cdc'?'CDC':v==='nt'?'닛다':'대성'; }
+  function _poVName(v){ return v==='cdc'?'CDC':v==='nt'?'NITTA MOORE':'대성'; }
   function _poVLines(v){ return _ds?_ds.lines.filter(function(l){ return _poVOf(l)===v; }):[]; }
   function _poIdxOf(pn){ return (_qPriceIdx&&_qPriceIdx[_qNorm(pn)])||null; }
   function _poGuessV(pn, mk){
@@ -10594,11 +10594,11 @@ function reloadState() {
   }
   function _poOtherSecs(v){
     var d=_ds, rows=_poCdcRows(v), nt=v==='nt';
-    var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>CDC 단가</th><th>CDC 재고</th><th>박스</th><th>금액</th><th>CDC 코드</th>';
+    var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>매입가</th><th>재고</th><th>박스</th><th>금액</th><th>품목코드</th>';
     var h='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+_poVSeg()+'</div>'
       +'<div class="po-tw"><table class="po-tbl"><thead><tr>'+th+'<th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">'+_poVName(v)+' 품목이 없습니다. 다른 발주처의 품목은 표의 [발주처] 칸에서 옮길 수 있습니다.</td></tr>')+'</tbody></table></div></div>';
     if(!rows) return h;
-    if(nt) return h+'<div class="po-sec"><div class="po-msg" style="color:#b45309">닛다 발주 기능은 아직 없습니다. 지금은 품목만 따로 모아 보여 줍니다.</div></div>';
+    if(nt) return h+'<div class="po-sec"><div class="po-msg" style="color:#b45309">NITTA MOORE 발주 기능은 아직 없습니다. 지금은 품목만 따로 모아 보여 줍니다.</div></div>';
     var c=_poC(), lock=_poLocked('cdc'), dis=lock?' disabled':'', L=_poVLines('cdc').filter(function(l){ return l.on&&l.st==='ok'; }), sum=L.reduce(function(a,l){ return a+(Number(l.price)||0)*l.qty; },0);
     var FI=function(id,k,ph){ return '<input id="'+id+'" class="po-in" value="'+_poA(c[k])+'" placeholder="'+(ph||'')+'"'+dis+' onchange="poCdcF(\''+k+'\',this.value)">'; };
     return h+'<div class="po-sec"><div class="po-sh">③ 배송 · 발주</div><div class="po-tw"><table class="po-tbl po-form"><colgroup><col style="width:110px"><col><col style="width:110px"><col></colgroup><tbody>'
@@ -10607,12 +10607,13 @@ function reloadState() {
       +(c.direct?'<tr><th>배송지</th><td>'+FI('cdcoCust','cust')+'</td><th>전화번호</th><td>'+FI('cdcoTel','tel')+'</td></tr><tr><th>주소</th><td colspan="3">'+FI('cdcoAddr','addr')+'</td></tr>':'')
       +'<tr><th>비고</th><td colspan="3">'+FI('cdcoRemk','remk')+'</td></tr></tbody></table></div>'
       +'<div id="cdcoMsg" class="po-msg">'+(c.msg||'')+'</div>'
-      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+L.length+'</b>품목 · CDC 단가 합계 <b>'+_dsFmt(sum)+'</b>원 <span style="font-size:11px;color:#6b7280">(부가세 별도)</span></span>'
+      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+L.length+'</b>품목 · 매입가 합계 <b>'+_dsFmt(sum)+'</b>원 <span style="font-size:11px;color:#6b7280">(부가세 별도)</span></span>'
       +'<span><button class="btn" onclick="poCdcLookup()"'+dis+'>CDC 다시 확인</button> <button class="btn po-go po-go-cdc" id="cdcoGo" onclick="poCdcSubmit()" '+((lock||!L.length)?'disabled':'')+'>'+(c.done?'발주 완료':'CDC에 발주')+'</button></span></div></div>';
   }
   (function(){ if(document.getElementById('poV352Css')) return; var st=document.createElement('style'); st.id='poV352Css'; st.textContent=[
-    '#pageOrder .po-vseg{ display:inline-flex; border:1px solid #d3dce6; } #pageOrder .po-vseg button{ margin:0; border:none; border-right:1px solid #e4e9f0; background:#fff; color:#475569; padding:3px 12px; font-size:12px; font-weight:400; font-family:inherit; cursor:pointer; white-space:nowrap; } #pageOrder .po-vseg button:last-child{ border-right:none; }',
+    '#pageOrder .po-vseg{ display:inline-flex; border:1px solid #d3dce6; } #pageOrder .po-vseg button{ margin:0; border:none; border-right:1px solid #e4e9f0; background:#fff; color:#475569; padding:3px 8px; min-width:118px; text-align:center; font-size:12px; font-weight:400; font-family:inherit; cursor:pointer; white-space:nowrap; } #pageOrder .po-vseg button:last-child{ border-right:none; }',
     '#pageOrder .po-vseg button.on{ background:#1B3A6B; color:#fff; font-weight:700; }',
+    '@media (max-width:700px){ #pageOrder .po-vseg button{ min-width:0; padding:3px 7px; font-size:11.5px; } }',
     '#pageOrder .po-mv{ padding:7px 4px; font-size:12px; cursor:pointer; }',
     '#pageOrder .po-go-cdc, #pageOrder .po-go-cdc:hover{ background:#6d28d9; border-color:#6d28d9; }'
   ].join('\n'); document.head.appendChild(st); })();
