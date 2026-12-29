@@ -10437,7 +10437,12 @@ function reloadState() {
         '<tr><td colspan="2" class="c">합계</td><td class="r">'+_cdcN(s1)+'</td><td class="r">'+_cdcN(s2)+'</td><td class="r">'+_cdcN(s3)+'</td><td></td><td></td></tr>');
     } else if(t==='payable'){
       var rows2=[]; (d.groups||[]).forEach(function(g){ (g.rows||[]).forEach(function(r,i){ rows2.push('<tr'+(i===0?' class="cdc-g"':'')+'><td class="c">'+(i===0?'<b>'+esc(g.title)+'</b>':'')+'</td><td>'+esc(r[0])+'</td><td class="r'+(/합계/.test(r[0])?' cdc-b':'')+'">'+_cdcN(r[1])+'</td></tr>'); }); });
-      b.innerHTML=_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay');
+      var G=d.groups||[], op=['','+','−','='];
+      var cards=G.map(function(g,gi){ var R=g.rows||[], tot=R.filter(function(r){ return /합계/.test(r[0]); })[0], items=R.filter(function(r){ return !/합계/.test(r[0]); });
+        return (gi?'<div class="cdc-pop">'+(op[gi]||'')+'</div>':'')+'<div class="cdc-pc'+(gi===G.length-1?' last':'')+'"><div class="cdc-pch">'+esc(g.title)+'</div><div class="cdc-pct">'+_cdcN(tot?tot[1]:items.reduce(function(a,r){ return a+(Number(r[1])||0); },0))+'<span>원</span></div>'
+          +items.map(function(r){ return '<div class="cdc-pcr"><span>'+esc(r[0])+'</span><b>'+_cdcN(r[1])+'</b></div>'; }).join('')+'</div>'; }).join('');
+      b.innerHTML=(G.length?'<div class="cdc-pay-cards">'+cards+'</div><div class="cdc-help" style="padding:10px 2px">'+esc((_cdc.from||'').slice(0,7))+' ~ '+esc((_cdc.to||'').slice(0,7))+' · CDC 외상매입금 화면 기준</div>':'')
+        +'<div style="'+(G.length?'display:none':'')+'">'+_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay')+'</div>';   // 엑셀용 표
     } else if(t==='orders'){
       var oRows=[];
       (d.orders||[]).filter(function(o){ return o.confirm!=='Y'; }).forEach(function(o){ oRows.push('<tr><td class="c">'+esc(o.date)+'</td><td class="c"><span class="cdc-dim">미확정</span></td><td class="c">'+esc(o.orderNo||('순번 '+(o.seq||'')))+'</td><td colspan="4" class="cdc-dim">품목 '+_cdcN(o.n)+'개 · CDC에서 아직 확정 전</td><td class="c">'+esc(o.chulDate||'')+'</td><td>'+esc(o.memo||'')+'</td></tr>'); });
@@ -10473,13 +10478,15 @@ function reloadState() {
     var sortD=function(L, asc){ return L.sort(function(p,q){ var dp=_cdcDOf(t,p), dq=_cdcDOf(t,q); var c=dp<dq?1:dp>dq?-1:0; return asc?-c:c; }); };   // 매입·계산서는 CDC처럼 오래된 것부터, 주문은 최근 것부터
     var out={ from:(!o.from||a<o.from)?a:o.from, to:(!o.to||z>o.to)?z:o.to };
     if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=fresh.cErr?(o.confirmed||[]):sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
-    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]), true);
+    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]));   // r376: 최신 것부터
     return out;
   }
   function _cdcView(t){
     var d=_cdc.data[t]; if(!d||t==='payable'||t==='stock') return d;
     var a=_cdcSl(_cdc.from), z=_cdcSl(_cdc.to), f=function(L){ return (L||[]).filter(function(x){ return _cdcIn(_cdcDOf(t,x),a,z); }); };
-    return t==='orders'?{orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr}:{rows:f(d.rows)};
+    if(t==='orders') return {orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr};
+    var R=f(d.rows).map(function(x,i){ return [x,i]; }); R.sort(function(p,q){ var a=_cdcDOf(t,p[0]), b=_cdcDOf(t,q[0]); return a<b?1:a>b?-1:p[1]-q[1]; });   // r376: 최신 것부터 (같은 날은 받은 순서)
+    return {rows:R.map(function(x){ return x[0]; })};
   }
   async function _cdcSGet(t){ try{ var r=await _fbFetch(_cdcSUrl(t)); if(r&&r.ok) return await r.json(); }catch(_e){} return null; }
   async function _cdcSPut(t, v){ if(_isViewer&&_isViewer()) return; try{ await _fbFetch(_cdcSUrl(t), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)}); }catch(_e){} }
@@ -10537,6 +10544,12 @@ function reloadState() {
   };
   (function(){ if(document.getElementById('cdcCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='cdcCss';
     st.textContent=(po?po.textContent.split('#pageOrder').join('#pageCdc'):'')+'\n'+[
+      '#pageCdc .cdc-pay-cards{ display:flex; align-items:stretch; gap:0; } #pageCdc .cdc-pc{ flex:1 1 0; min-width:0; border:1px solid #e4e9f0; background:#fff; } #pageCdc .cdc-pc.last{ border-color:#1B3A6B; }',
+      '#pageCdc .cdc-pch{ background:#fafafa; color:#888; font-size:12px; padding:8px 14px; border-bottom:1px solid #e4e9f0; } #pageCdc .cdc-pc.last .cdc-pch{ background:#1B3A6B; color:#fff; font-weight:700; }',
+      '#pageCdc .cdc-pct{ font-size:22px; font-weight:700; color:#14305c; padding:14px 14px 10px; text-align:right; } #pageCdc .cdc-pct span{ font-size:12px; font-weight:400; color:#6b7280; margin-left:3px; } #pageCdc .cdc-pc.last .cdc-pct{ color:#dc2626; }',
+      '#pageCdc .cdc-pcr{ display:flex; justify-content:space-between; padding:6px 14px; font-size:12.5px; color:#6b7280; border-top:1px solid #f1f4f8; } #pageCdc .cdc-pcr b{ color:#374151; font-weight:600; }',
+      '#pageCdc .cdc-pop{ flex:0 0 36px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#9ca3af; font-weight:700; }',
+      '@media (max-width:700px){ #pageCdc .cdc-pay-cards{ flex-direction:column; } #pageCdc .cdc-pop{ flex-basis:22px; } }',
       '#pageCdc .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageCdc .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageCdc .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageCdc .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageCdc .cdc-head{ margin-left:-8px; margin-right:-8px; } } #pageCdc .cdc-seg{ display:inline-flex; } #pageCdc .cdc-seg button{ height:26px; padding:0 11px; border:1px solid #c8d2de; background:#fff; color:#14305c; font-size:12px; font-family:inherit; cursor:pointer; margin-left:-1px; border-radius:0; }',
       '#pageCdc .cdc-seg button.on{ background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; position:relative; z-index:1; }',
       '#pageCdc .cdc-rgs{ display:inline-flex; gap:4px; } #pageCdc .cdc-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; } #pageCdc .cdc-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
