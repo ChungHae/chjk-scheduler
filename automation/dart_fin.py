@@ -29,7 +29,7 @@ import zipfile
 API = "https://opendart.fss.or.kr/api/"
 PREFIXES = ("teamdata_test", "teamdata_stage")  # 본 페이지 · 테스트 페이지
 SOURCE_PREFIX = "teamdata_test"
-VER = 1          # 읽는 방법이 바뀌면 올린다 → 다음 실행 때 모두 다시 읽는다
+VER = 2          # 읽는 방법이 바뀌면 올린다 → 다음 실행 때 모두 다시 읽는다
 YEARS = 3
 KST = dt.timezone(dt.timedelta(hours=9))
 
@@ -263,7 +263,10 @@ def parse_audit(blobs):
                     if a is None:
                         continue
                     if "손실" in lab and "이익" not in lab:
-                        a, p = -abs(a), (-abs(p) if p is not None else None)
+                        # '영업손실' 줄의 당기는 손실이다. 전기 부호가 당기와 반대로 적혀 있으면 전기는 이익이었다.
+                        if p is not None:
+                            p = abs(p) if a and p and (a < 0) != (p < 0) else -abs(p)
+                        a = -abs(a)
                     cur[k] = a * mul
                     if p is not None:
                         prev[k] = p * mul

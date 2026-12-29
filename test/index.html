@@ -10033,7 +10033,7 @@ function reloadState() {
       .filter(function(x){ return x.pn && !x.off; }).map(function(x){ return {v:_poGuessV(x.pn,x.mk), pn:x.pn, qty:x.qty, alt:x.alt, e:x.e, buy:x.buy, sell:x.sell, small:x.small, on:true, st:'wait'}; });
     _ds.remk='';   // r270: 기타요청사항은 비워 둔다 (사용자 11-13)
     if(!_ds.lines.length){ _ds.msg='<span style="color:#b45309">이 견적에 품번이 있는 줄이 없습니다.</span>'; renderOrderPage(); return; }
-    _ds.vt=(_PO_V.find(function(x){ return _poVLines(x[0]).length; })||_PO_V[0])[0];
+    _ds.vt=(_poWant&&_poVLines(_poWant).length)?_poWant:(_PO_V.find(function(x){ return _poVLines(x[0]).length; })||_PO_V[0])[0]; _poWant='';
     _dsLookup(); if(_poVLines('cdc').length) _poCdcLookup();
   };
   async function _dsLookup(){
@@ -10396,7 +10396,7 @@ function reloadState() {
       +'<span class="cdc-rgs">'+[['1m','1개월'],['3m','3개월'],['6m','6개월'],['1y','1년']].map(function(p){ return '<button class="btn po-tbtn cdc-rg'+(_cdc.rg===p[0]?' on':'')+'" onclick="cdcRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
       +'<button class="btn btn-primary po-tbtn" onclick="cdcLoad()">새로 받기</button>'+(t==='purchases'?'<span class="po-div"></span><input class="po-flat" id="cdcPq" placeholder="품번 검색" value="'+_poA(_cdc.pq)+'" oninput="cdcPq(this.value)" style="width:150px" autocomplete="off">':'');
     box.innerHTML='<div class="po-wrap"><div class="cdc-head">'+sub+'<div class="po-toolbar"><span class="po-lb">'+((_CDC_TABS.find(function(x){ return x[0]===t; })||['','CDC'])[1])+'</span><span class="po-div"></span>'+ctl+'<span class="po-cnt" id="cdcMsg">'+(_cdc.msg||'')+'</span>'
-      +'<span style="flex:1"></span>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
+      +'<span style="flex:1"></span><button class="btn po-tbtn" onclick="cdcGoOrder()">견적 불러와 발주</button>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
       +'<button type="button" class="qic" id="cdcExcelBtn" onclick="cdcExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'
       +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw" id="cdcBody"></div></div></div>';
     _cdcPaint();
@@ -10407,7 +10407,7 @@ function reloadState() {
   function _cdcPaint(){
     var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdcView(t);
     if(t==='stock'){
-      var rows=_cdc.items.map(function(x){ var st=x.stock; return '<tr><td class="cdc-pn">'+esc(x.name||x.pn||'')+'</td><td class="c cdc-code">'+esc(x.code||'')+'</td><td class="r">'+(x.found===false?'':_cdcN(x.price))+'</td>'
+      var rows=_cdc.items.map(function(x){ var st=x.stock; return '<tr><td class="cdc-pn">'+esc(x.name||x.pn||'')+_cdcSpecHtml(x.name||x.pn)+'</td><td class="c cdc-code">'+esc(x.code||'')+'</td><td class="r">'+(x.found===false?'':_cdcN(x.price))+'</td>'
         +'<td class="r cdc-stk'+(st===0?' zero':'')+'">'+(x.found===false?'':(st==null?'-':_cdcN(st)))+'</td><td class="r">'+(x.box?_cdcN(x.box):'')+'</td>'
         +'<td class="c">'+(x.found===false?'<span class="cdc-no">CDC에 없는 품번</span>':(st>0?'<span class="cdc-ok">재고 있음</span>':'<span class="cdc-zero">재고 없음</span>'))+'</td><td class="c cdc-at">'+_cdcAt(_cdc.at)+'</td></tr>'; });
       b.innerHTML=_cdcTable(['품번','CDC 품목코드','단가','재고','박스 단위','상태','조회 시각'], rows, false)+(!_cdc.items.length?'<div class="cdc-help">품번을 넣고 [조회]를 누르면 CDC에서 지금 단가·재고를 바로 가져옵니다. 일부만 넣어도 비슷한 품번을 최대 10개까지 찾습니다.</div>':'');
@@ -10519,7 +10519,7 @@ function reloadState() {
     var tb=document.getElementById('cdcTbl'); if(!tb||!tb.tBodies[0]||tb.querySelector('td.po-emp')){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
     var num=function(s){ var t=String(s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t)?Number(t):s; };
     var rows=[[].map.call(tb.tHead.rows[0].cells,function(c){ return c.textContent.trim(); })];
-    [].forEach.call(tb.tBodies[0].rows,function(r){ rows.push([].map.call(r.cells,function(c){ return num(c.textContent.trim()); })); });
+    [].forEach.call(tb.tBodies[0].rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
     var ws=XLSX.utils.aoa_to_sheet(rows); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CDC');
     var nm=(_CDC_TABS.find(function(x){ return x[0]===_cdc.tab; })||['','CDC'])[1].replace(/[·\s]/g,'');
     XLSX.writeFile(wb, 'CDC_'+nm+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
@@ -10637,13 +10637,13 @@ function reloadState() {
   function _poCdcRows(v){
     return _ds.lines.map(function(l,k){
       if(_poVOf(l)!==v) return '';
-      var lock=_poLocked(v), head='<td style="font-weight:700;color:#14305c">'+esc(l.pn)+(l.alt?' <span style="font-size:10.5px;font-weight:400;color:#7c3aed">변경 제안</span>':'')+'</td>';
+      var lock=_poLocked(v), head='<td style="font-weight:700;color:#14305c">'+esc(l.pn)+(l.alt?' <span style="font-size:10.5px;font-weight:400;color:#7c3aed">변경 제안</span>':'')+(v==='cdc'?_cdcSpecHtml(l.pnUsed||l.pn):'')+'</td>';
       var qty='<td class="po-inc"><input type="number" class="po-in" min="1" value="'+l.qty+'"'+(lock?' disabled':'')+' onchange="poCdcQty('+k+',this.value)" style="text-align:right"></td>';
       var tail='<td class="po-inc">'+_poMoveSel(k)+'</td><td class="c" style="padding:4px"><button class="btn po-del" onclick="poCdcDel('+k+')" title="이 줄 빼기"'+(lock?' disabled':'')+' style="padding:1px 8px;color:#dc2626;border-color:#fecaca">×</button></td>';
       if(!_poVDef(v)[4]) return '<tr>'+head+qty+'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'+tail+'</tr>';
       var ok=l.st==='ok', gain=(ok&&l.buy>0)?(l.buy-l.price):null, low=ok&&l.stock!=null&&l.stock<l.qty, odd=ok&&l.box>1&&l.qty%l.box!==0;
       var st=ok?'<span style="color:#15803d">✔ '+esc(l.code)+'</span>'+(l.pnUsed&&l.pnUsed!==l.pn?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':'')
-        :l.st==='none'?'<span style="color:#dc2626">CDC에 없음</span>'+((l.cands||[]).length?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.map(function(x,n){ return '<a href="javascript:;" onclick="poCdcPick('+k+','+n+')" style="color:#1B3A6B">'+esc(x.name)+'</a>'; }).join(', ')+'</div>':'')
+        :l.st==='none'?'<span style="color:#dc2626">CDC에 없음</span>'+((l.cands||[]).length?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.map(function(x,n){ return '<a href="javascript:;" onclick="poCdcPick('+k+','+n+')" style="color:#1B3A6B">'+esc(x.name)+'</a>'+_cdcColTag(x.name); }).join(', ')+'</div>':'')
         :l.st==='err'?'<span style="color:#9ca3af">CDC 미확인</span>':'<span style="color:#9ca3af">확인 중…</span>';
       return '<tr'+(l.on?'':' class="po-off"')+'><td class="c"><input type="checkbox" '+(l.on?'checked':'')+((ok&&!lock)?'':' disabled')+' onchange="poCdcToggle('+k+',this.checked)"></td>'+head+qty
         +'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'
@@ -10706,6 +10706,122 @@ function reloadState() {
     var ws=XLSX.utils.aoa_to_sheet([['품번','수량']].concat(L.map(function(l){ return [l.pn,l.qty]; }))); ws['!cols']=[{wch:28},{wch:8}];
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '발주'); XLSX.writeFile(wb, '발주_'+_poVName(v).replace(/\s/g,'')+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
   };
+  var _CDC_NM=[];
+// CDC 품번 → 재질·색깔. 출처: 재질 = CDC 카탈로그(피팅편·배관자재편)의 재질 칸·구조도·제품 분류명, 색깔 = cdcpneumatics.com 제품 사진과 튜브 색상표 (2026-12-29 확인)
+// cdcSpec('MPL 06-01') → {mat:'황동 + 나일론(PA66)', color:'검정 몸통·파란 슬리브 / 연회색', ask:'…'} · 모르면 null · 확인 안 된 칸은 ''
+// ask = 품번만으로 정해지지 않아 주문할 때 확인할 것. 앞에 있는 규칙이 먼저.
+(function(root){
+  var BL='검정 몸통·파란 슬리브', TWO='검정(파란 슬리브) / 연회색', A2='같은 품번에 검정과 연회색이 있습니다. 색을 확인하세요.', NI='은색', B='황동(금색)';
+  var RESIN='PL45|PLLP|PLL|PLF|PLM|PLJ|PL|PTF|PTJ|PT|PST|PSJ|PWT|PWJ|PW|PKD|PKG|PKJ|PXT|PXG|PXJ|PHF|PHL|PHT|PH|PAF|PAT|PA|PUC|PUL|PUT|PYJ|PY|PGT|PGJ|PG|PZA|PMG';
+  var METAL='PCF|PCP|PC|POC|PMM|PMF';
+  var R=[
+    // 캠록 (에어건 CA·CB01, 투터치 CC 와 글자가 같아 크기 꼴로 구분)
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?\(?SUS\)?$/,'스테인리스','은색',''],
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?\(?AL\)?$/,'알루미늄','은색',''],
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?$/,'','은색','스테인리스(SUS)와 알루미늄(AL)이 있습니다. 재질을 확인하세요.'],
+    [/^CA\d/,'엔지니어링 플라스틱','검정 몸통·빨간 손잡이',''],[/^CB01/,'엔지니어링 플라스틱','파란색',''],
+    // 튜브
+    [/^E?PU\d/,'폴리우레탄','TUBE',''],[/^E?UC\d/,'폴리우레탄','COIL',''],[/^PE\d/,'폴리에틸렌','TUBE',''],[/^PA(?:04(?:25)|0640|0860|1008|1075|1209)(?!-\d|-G|-M)/,'나일론','TUBE',''],
+    // 스테인리스
+    [/^(?:SS-?P|SUS-?P)(?:CF|C|MF|MM|L|T|UC|UL|UT)/,'스테인리스 SUS316L',NI,''],[/^S-P(?:CF|C|MF|MM|L|T|UC|UL|UT)|^S-NSC/,'스테인리스 SUS304',NI,''],
+    [/^SMP[CLT]|^SMS[CF]/,'스테인리스 SUS303 + 나일론(PA66)','연회색 몸통·은색 금속',''],
+    [/^TSPM?-?\d.*SUS|^SUS-?TSP|^SP-?\d.*SUS|^SUS-?SP\d/,'스테인리스 SUS304',NI,''],[/^TSP-?\d+TM/,'','','황동(금색)과 스테인리스(은색)가 같은 품번을 씁니다. 재질을 확인하세요.'],[/^TSPM?-?\d|^SP-?\d+-?[SP]/,'황동','금색',''],
+    [/^(?:SMH|SFF|SRFF|SMM|SFUL45|SFUL|SFUT|SFU|SFRL|SFML|SFRT|SMFU|SMP|SFC|SSN|SMN|SLN|SSF|SSP)-?\d/,'스테인리스',NI,''],[/^(?:SSNA|SELA|SSND)/,'스테인리스 SUS304',NI,''],
+    [/^[123]PC-?SB|^SBFF?\d|^SB(?:MF|MM)/,'스테인리스','은색·파란 손잡이',''],[/^SY-?\d/,'스테인리스',NI,''],
+    // 신형 M · 표준형 E
+    [/^MSC|^MSF/,'황동 + 나일론(PA66)','연회색 몸통·은색 금속',''],[/^M(?:PCF|PC|POC|PMM|PMF)-?\d/,'황동 (슬리브 나일론 PA66)','은색·슬리브 파랑 / 연회색','같은 품번에 파란 슬리브와 연회색 슬리브가 있습니다. 색을 확인하세요.'],
+    [new RegExp('^M(?:'+RESIN+'|PPF|PMP)-?\\d'),'P66',TWO,A2],[/^MCVPU|^MEV[US]/,'',TWO,A2],[/^GSC|^EPSC/,'','연회색',''],
+    [/^E(?:PCF|PC|PMM|PMF)-?(?:\d+-?)?G?\d/,'황동','EG',''],[new RegExp('^E(?:'+RESIN+')-?\\d'),'수지 몸통',BL,''],[/^ENS[CF]/,'수지 몸통 + 금속',BL,''],[/^EHVU|^EBUC/,'','EH',''],[/^ECVPU/,'',BL,''],
+    // 컴팩트 (-C)
+    [new RegExp('^(?:'+METAL+')-?\\d.*-C$'),'황동 니켈 도금 (슬리브 POM)','은색·검정 슬리브',''],[new RegExp('^(?:'+RESIN+')-?\\d.*-C$'),'황동 니켈 도금 + PBT','검정 몸통·검정 슬리브',''],
+    // 밸브류
+    [/^NSCF|^NSF[FP]/,'','은색 금속',''],[/^NSC?P|^NSSP/,'','검정 몸통·파란 손잡이',''],[/^NS(?:C|S|FB|F)-?\d/,'황동 + PBT (슬리브 POM)',BL,''],
+    [/^HV(?:C|F|U|M)-?G?\d/,'황동 + PBT (손잡이 POM)','검정 몸통·파란 손잡이',''],[/^HSV/,'황동 + 알루미늄','파란색·금색',''],
+    [/^SP(?:C|UM)-?\d/,'황동 (슬리브 POM)','은색·파란 슬리브',''],[/^SP(?:L|U)-?\d/,'황동 + PBT (슬리브 POM)',BL,''],[/^PVSC/,'황동 + PBT (슬리브 POM)',BL,''],[/^PVSF/,'황동 + 아연 합금','은색 금속',''],
+    [/^CVPC/,'황동 (슬리브 POM)','은색·파란 슬리브',''],[/^CVPU-?1[02]/,'알루미늄','은색·파란 슬리브',''],[/^CVPU/,'',BL,''],[/^CVPF|^CVFF/,'','은색 금속',''],[/^ESC/,'',BL,''],
+    // 투터치 · 바브 · 브라스 · 소음기
+    [/^(?:CK|GCK|FCK)\d/,'POM','파란색',''],[/^(?:CC|CL|CT|CUC|CUL|CUT|CSM)-?\d+(?:X\d|$|-)/,'황동','금색',''],[/^(?:BCC|BCLL|BCL|BHC|BHLL|BHL)/,'황동',NI,''],[/^B(?:PC|PL|PT|UC|UL|UT)-?\d/,'황동 (슬리브까지)',NI,''],[/^BSC/,'황동',NI,''],
+    [/^STB|^STC/,'','금색 금속',''],[/^ST-?\d/,'POM (필터 PE)','검정 / 흰색','사진에 검정과 흰색이 있습니다. 색을 확인하세요.'],
+    // 카플러
+    [/^BP(?:M\d|0[12])$/,'황동',NI,''],[/^BS[HMF]\d\d|^BP[HMF]\d\d|^KS[HMF]\d|^KP[HMF]\d/,'황동','금색',''],[/^(?:O?S[HMFN]|P[HMFN]|H[SP][HMFN])(?:20|30|40|400|600|800)$|^O?SN(?:08|10|12)$|^PN(?:08|10|12)$|^H[SP]N(?:08|10|12)$|^O?LC-?0?\d|^RPM/,'스틸',NI,''],
+    // 니플 · 볼밸브 · 밴드 · 게이지
+    [/^BGN[ABC]/,'황동','금색',''],[/^(?:BMH|BMM|BFUL|BFUT|BFML|BMFU|BFMR|BFF|BHH|BMHL|BHUT|BFC|BHUY|BMML|BMP|BFZ|BFH|BMMU|BMR[CLT]|BYH[CML]|BRLL|BRNUT|BRS|BRU|HNUT)-?\d/,'황동','금색',''],
+    [/^IS(?:N[A-FS]|MT|ME)|^IEL[A-ES]|^IHB|^IFA|^IA?PA|^IHSA/,'철 (3가 백색 아연도금)',NI,''],
+    [/^BB-?N/,'황동','금색·은색 손잡이',''],[/^BB/,'황동','금색·빨간 손잡이',''],
+    [/^HB[BDM].*SUS/,'스테인리스 SUS304',NI,''],[/^HBM-?N/,'','은색·노란 손잡이',''],[/^HB[BDM]-?\d/,'',NI,''],
+    [/^G[SV](?:A|BD)-?\d/,'케이스 스틸·나사 황동(비도금)','검정 테두리',''],[/^GO(?:A|BD)-?\d/,'케이스 SUS304·나사 황동(도금)','은색 테두리',''],
+    [/^CSA-?N/,'',NI,''],[/^CSA/,'','검정',''],[/^MF-?\d/,'',NI,''],[/^OEL/,'플라스틱','파란색·주황색',''],
+    // FLUIDFIT
+    [/^HT(?:PL|PT|ST|WT|UC|UL|UT|UY)/,'PPSU','흰색',''],[/^PHP[CL]|^PHBVU|^PHCAS/,'PP','FP',''],[/^HC(?:PL|UC|UT)/,'PVDF','반투명 흰색',''],[/^HACV/,'무연 황동','금색·흰색',''],[/^HCAS-?[FH]/,'황동 + POM','금색·검정',''],[/^HBVU/,'POM','HB',''],
+    [/^(?:HUL|HUT|HPC|HPL|HUC|HCF|HCJ|HLJ|HUY|HGJ|HMM|HPP|HPF|HZA|HCBB|HUFF|HCJB|HLJB|HRPL|HRPT|HRST|HRWT|HTJ|HSJ|HTWD|HBUJ|HBU|HUTT|HCVU|HSL[BU]|HST[BU]|HBMU|HCP|HCVB|HUCP|HULS|HULP|HASV|HESV|HAAV)-?\d/,'POM','POM',''],
+    // 기본 원터치 피팅
+    [/^PMP-?\d|^P(?:P|PF|IJ|IG)-?\d/,'수지','검정',''],[/^CAS-?\d/,'','파란 슬리브',''],[/^PCP-?\d/,'','은색·파란 슬리브',''],[new RegExp('^(?:'+METAL+')-?\\d'),'황동','은색·파란 슬리브',''],[new RegExp('^(?:'+RESIN+')(?:\\(\\d\\))?-?\\d'),'수지 몸통 + 황동 나사',BL,'']
+  ];
+  // 공식 사이트에 검정과 흰색이 같은 품번으로 올라 있는 것
+  var WH={}; 'HPC06R01 HPC06R02 HPC08R01 HPC08R02 HPC10R03 HPC10R04 HPC12R03 HPC12R04 HPL04R01 HPL06R01 HPL06R02 HPL08R02 HPL10R03 HPL12R04 HUC0404 HUC0604 HUC0606 HUC0806 HUC0808 HUC1008 HUC1010 HUC1210 HUC1212 HUL0404 HUL0606 HUL0806 HUL0808 HUL1010 HUL1212 HUT0404 HUT0606 HUT0808 HUT1010 HUT1212'.split(' ').forEach(function(k){ WH[k]=1; });
+  var TC={WT:'흰색',BK:'검정',RD:'빨강',BU:'파랑',YL:'노랑',GR:'초록',GN:'초록',CL:'투명',CR:'투명',SL:'은색',TB:'반투명 파랑'};
+  // 나사가 없는 이음(양쪽 튜브)은 황동 나사 문구를 뺀다
+  var NOTHREAD=/^M?(?:PUC|PUL|PUT|PYJ|PY|PGT|PGJ|PG|PZA|PW|PWJ|PXG|PXJ|PLJ|PTJ|PSJ|PKG|PKJ|PMG|PPF|PMP)-?\d/;
+  function cdcSpec(part){
+    var s=String(part||'').toUpperCase().trim().replace(/\s*([\-\/X*×])\s*/g,'$1').replace(/×/g,'X').replace(/\s+/g,'');
+    // 'S -PC' 'SS-PC' 'SUS PC' 'S-PC' 는 하이픈을 남긴다
+    for(var i=0;i<R.length;i++){ var r=R[i]; if(!r[0].test(s)) continue;
+      var mat=r[1], color=r[2], ask=r[3], m;
+      if(color==='TUBE'||color==='COIL'){ m=s.match(/(WT|BK|RD|BU|YL|GR|GN|CL|CR|SL|TB)$/); if(m) color=TC[m[1]]; else { color=''; ask='품번에 색 코드가 없습니다. 튜브 색을 확인하세요.'; } }
+      else if(color==='EG') color=(/G\d/.test(s)?'은색':'금색')+'·파란 슬리브';
+      else if(color==='EH') color=/^EBUC/.test(s)?BL:'검정 몸통·파란 손잡이';
+      else if(color==='FP') color=/^PHBVU/.test(s)?'흰색·파란 손잡이':'흰색';
+      else if(color==='HB'||color==='POM'){ var f1=/^H[A-Z]+-?\d\/\d/.test(s), inch=f1||(/\d\/\d/.test(s)&&!/^H[A-Z]+-?(?:15|22|28)/.test(s)), hd=color==='HB'||/^H(?:ASV|ESV|AAV)/.test(s)?'·파란 손잡이':'';
+        if(inch||/^H(?:UCP|ULS|ULP|ASV|ESV|AAV)/.test(s)) color='밝은 회색'+hd, ask=color==='밝은 회색·파란 손잡이'&&/^HBVU/.test(s)?'':ask; else color='검정'+hd;
+        if(inch&&!f1&&!/^H(?:UCP|ULS|ULP|ASV|ESV|AAV)/.test(s)) color='';   // 06-1/4 처럼 섞인 크기는 색이 갈린다
+        if(/^HUTT/.test(s)) color='밝은 회색'; if(WH[s]){ color='검정 / 흰색'; ask='같은 품번에 검정과 흰색이 있습니다. 색을 확인하세요.'; } if(/^HBVU/.test(s)&&inch) color='흰색·파란 손잡이'; }
+      if(mat==='P66') mat=NOTHREAD.test(s)?'나일론(PA66)':'황동 + 나일론(PA66)';
+      if(/황동 나사$/.test(mat)&&NOTHREAD.test(s)) mat='수지 몸통'; if(/PBT$/.test(mat)&&/-C$/.test(s)&&NOTHREAD.test(s)) mat='PBT';
+      return {mat:mat,color:color,ask:ask};
+    }
+    return null;
+  }
+  root.cdcSpec=cdcSpec; if(typeof module!=='undefined') module.exports=cdcSpec;
+})(typeof window!=='undefined'?window:globalThis);
+  /* r368 */ // ── CDC 품번 설명: 품번에서 읽히는 것(크기·도금·색상)과 automation/cdc_spec 의 재질·색깔(cdcSpec)을 합쳐 보여 준다. 발주 사이트 품번 끝의 색상 표기(-W, (RED), (BK), (IV), (100M/BLUE))가 있으면 그것이 먼저. 모르는 것은 비운다.
+  function _cdcNameOf(s){ var L=(typeof _QSM_M!=='undefined'&&_QSM_M&&_QSM_M.CDC)||_CDC_NM; for(var i=0;i<L.length;i++) if(L[i][0].test(s)) return L[i][1]; return ''; }
+  var _CDC_COL={BK:'검정',BLACK:'검정',WT:'흰색',WHITE:'흰색',W:'흰색',RD:'빨강',RED:'빨강',BU:'파랑',BLUE:'파랑',YL:'노랑',YELLOW:'노랑',GR:'초록',GN:'초록',GREEN:'초록',CL:'투명',CR:'투명',CLEAR:'투명',SL:'은색',SILVER:'은색',TB:'투명 파랑','TRANS BLUE':'투명 파랑',IV:'아이보리',IVORY:'아이보리',NATURAL:'내추럴(무색)'};
+  function _cdcSpec(pn){
+    var s=String(pn||'').trim().toUpperCase().replace(/\s+/g,' '); if(!s) return null; var name=_cdcNameOf(s); if(!name) return null;
+    var o={name:name, size:[], mat:'', col:'', plate:'', etc:[], ask:''}, m;
+    var tube=/튜브$/.test(name), pre=(s.match(/^(SUS-?\s?[A-Z]+|PL45|[A-Z]+)/)||['',''])[1].replace(/\s/g,''), t=s.slice((s.match(/^(SUS-?\s?[A-Z]+|PL45|[A-Z]+)/)||[''])[0].length).replace(/^[\s-]+/,'');
+    if((m=t.match(/\((?:(\d+)M\/)?([A-Z][A-Z ]*)\)$/))){ if(_CDC_COL[m[2]]){ o.col=_CDC_COL[m[2]]; t=t.slice(0,m.index).trim(); if(m[1]) o.etc.push(m[1]+'m 롤'); } else if(m[2]==='D'){ o.etc.push('드라이버로 조절'); t=t.slice(0,m.index).trim(); } else if(m[2]==='DC') t=t.slice(0,m.index).trim(); }
+    else if((m=t.match(/-W$/))){ o.col='흰색'; t=t.slice(0,m.index); }
+    else if(tube&&(m=t.match(/^(\d{4}(?:-[\d.]+)?)\s*([A-Z]{2})$/))&&_CDC_COL[m[2]]){ o.col=_CDC_COL[m[2]]; t=m[1]; }
+    if(tube){
+      if((m=t.match(/^(\d\d)(\d\d)(?!\d)/))){ var id=+m[2]/10; if(id<2) id=+m[2]; if(id<+m[1]) o.size.push('외경 '+(+m[1])+' × 내경 '+id+'mm'); }
+      else if((m=t.match(/^(\d\/\d+)/))) o.size.push('외경 '+m[1]+'"');
+      if(pre==='UC'&&(m=t.match(/^\d{4}C?-([\d.,]+)/))) o.etc.push('길이 표기 '+m[1].replace(',','.'));
+      _cdcFill(o, pre+' '+t);
+      return o;
+    }
+    t=t.replace(/\(\d\)$/,'');
+    if(/^\S*\dN$/.test(t)){ t=t.slice(0,-1); if(/나사|스피드|황동/.test(name)||/^(SPC|SPL|HVC|CVPC)$/.test(pre)) o.plate='니켈 도금'; }
+    if(/[\dU]C$/.test(t)&&/원터치/.test(name)){ t=t.slice(0,-1); o.etc.push('소형'); }
+    var TH={'1':'1/8','2':'1/4','3':'3/8','4':'1/2'}, th=function(x){ var k; if((k=x.match(/^M(\d+)$/))) return 'M'+k[1]; if(x==='U') return '10-32UNF'; if(x==='N0') return 'NPT1/16'; if((k=x.match(/^([GNR]?)0?([1-4])$/))&&(k[1]||x.length===2)) return ({G:'G',N:'NPT',R:'R','':/암나사/.test(name)?'Rc':'R'})[k[1]]+TH[k[2]]; return ''; };
+    var threaded=/나사/.test(name)&&!/벌크헤드 유니온/.test(name)||/^(NSC|NSS|MSC|SMSC|ESC|NSCP|NSSP|PVSC|SPC|SPL|HVC|CVPC|SMPC|SMPL|SMPT|BPC|BPL|BPT|CK|GCK|CC|CL|CT|SUS-?PC|SUS-?PL|PHT|PHL|PL45)$/.test(pre), pair=/이경|유니온|플러그인|연결관/.test(name)||/^(HVU|HBVU|SPU|SPUM|CVPU|NSF|MSF|SMSF|BUC|BUL|BUT|SUS-?PU[CLT])$/.test(pre);
+    var tu=function(x){ return /\//.test(x)?'튜브 '+x+'"':'튜브 φ'+(+x); };
+    if(threaded&&(m=t.match(/^(\d\d|\d\/\d+)[\s-]*(M\d+|[GNR]?0?[0-4]|U)$/))&&th(m[2])){ o.size.push(tu(m[1])); o.size.push('나사 '+th(m[2])); }
+    else if(pair&&(m=t.match(/^(\d\d|\d\/\d+)(?:[\s-]*(\d\d|\d\/\d+))?$/))){ o.size.push(tu(m[1])+(m[2]&&m[2]!==m[1]?' ↔ '+tu(m[2]).replace('튜브 ',''):'')); }
+    var small=o.etc.indexOf('소형')>=0; _cdcFill(o, pre+' '+t+(small?'-C':''));
+    if(!o.col&&/^MSC$/.test(pre)){ o.color='연회색 / 검정(파란 슬리브)'; o.ask='카탈로그에 연회색과 검정이 함께 있습니다. 색을 확인하세요.'; }
+    if(!o.col&&o.ask&&/^M/.test(pre)) o.ask+=' (CDC에는 끝에 -W가 붙은 흰색 품번이 따로 있기도 합니다.)';
+    return o;
+  }
+  function _cdcFill(o, base){ var x=(typeof cdcSpec==='function')?cdcSpec(base):null; if(x){ o.mat=x.mat||''; o.color=x.color||''; o.ask=x.ask||''; } if(o.col){ o.color=''; if(/색/.test(o.ask)) o.ask=''; } }
+  function _cdcSpecHtml(pn){
+    var o=_cdcSpec(pn); if(!o) return '';
+    var a=[o.name].concat(o.size,o.etc).filter(Boolean).join(' · '), b=[o.col?'<b style="color:#14305c">'+esc(o.col)+'</b>':esc(o.color||''), esc(o.plate), esc(o.mat)].filter(Boolean).join(' · ');
+    return '<div class="cdc-spec">'+esc(a)+(b?'<br>'+b:'')+(o.ask?'<br><span style="color:#b45309">⚠ '+esc(o.ask)+'</span>':'')+'</div>';
+  }
+  function _cdcColTag(pn){ var o=_cdcSpec(pn), a=o?[o.col,o.plate].filter(Boolean).join('·'):''; return a?' <span style="color:#6b7280">('+esc(a)+')</span>':''; }
+  window.cdcGoOrder=function(){ _poWant='cdc'; if(!_ds) _poNew(); if(_ds) _ds.vt='cdc'; switchPage('order'); renderOrderPage(); };
+  var _poWant='';
   function _poOtherSecs(v){
     var d=_ds, rows=_poCdcRows(v), nt=!_poVDef(v)[4];
     var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>매입가</th><th>재고</th><th>박스</th><th>금액</th><th>품목코드</th>';
@@ -10726,6 +10842,7 @@ function reloadState() {
       +'<span><button class="btn" onclick="poCdcLookup()"'+dis+'>CDC 다시 확인</button> <button class="btn po-go po-go-cdc" id="cdcoGo" onclick="poCdcSubmit()" '+((lock||!L.length)?'disabled':'')+'>'+(c.done?'발주 완료':'CDC에 발주')+'</button></span></div></div>';
   }
   (function(){ if(document.getElementById('poV352Css')) return; var st=document.createElement('style'); st.id='poV352Css'; st.textContent=[
+    '.cdc-spec{ margin-top:2px; font-size:11px; line-height:1.5; font-weight:400; color:#6b7280; white-space:normal; }',
     '#pageOrder .po-vseg{ display:inline-flex; border:1px solid #d3dce6; } #pageOrder .po-vseg button{ margin:0; border:none; border-right:1px solid #e4e9f0; background:#fff; color:#475569; padding:3px 8px; min-width:118px; text-align:center; font-size:12px; font-weight:400; font-family:inherit; cursor:pointer; white-space:nowrap; } #pageOrder .po-vseg button:last-child{ border-right:none; }',
     '#pageOrder .po-vseg button.on{ background:#1B3A6B; color:#fff; font-weight:700; }',
     '@media (max-width:700px){ #pageOrder .po-vseg button{ min-width:0; padding:3px 7px; font-size:11.5px; } }',
@@ -14306,7 +14423,23 @@ function reloadState() {
     return a.join('');
   }
   // ─── r358: HTML 견적서 품번별 제품 요약 (SMC = 한국SMC 카탈로그 이름) ───
+  // r366: 부속품은 본체보다 먼저 본다
   var _QSM_R=[
+    [/^(?:CD?Q2|CD?QS|CD?J2|CD?M2|M?D?B|CD?G1|CD?A2|CD?[SUX]|MGP|CX|MH|MSQ|MY|C?D?RA|CRB)[A-Z0-9]*(?:-[A-Z0-9]+)*-PS$/,'실린더·구동기기용 패킹 세트 (교체 부품)',''],
+    [/^AF[MD]?\d+P-\d/,'에어 필터용 교체 부품',''],
+    [/^A[RWCL][A-Z]?\d+P-\d/,'에어 필터·레귤레이터용 부속품',''],
+    [/^AM[EDHFGC]?-EL|^AFF-EL|^ZF[ABC]-EL/,'필터 엘리먼트 (교체 부품)',''],
+    [/^S[YZ]\d0M-\d/,'솔레노이드 밸브용 부속품',''],
+    [/^S[YX]J?1\d\d-\d\d-|^VZ1\d0-\d\d-/,'솔레노이드 밸브용 부속품',''],
+    [/^(?:S[YXZVQJ]J?|V?V?QC?|V?V?S?Q|VFS|VFR|VF|VZ)[1-9]0?00M?-(?:\d{2,3}[A-Z]?|GS|FPG|R)(?:-|$)/,'솔레노이드 밸브용 부속품',''],
+    [/^VBA\d+A?-KT|^KT-VBA/,'증압 밸브용 교체 부품',''],
+    [/^IDF[A-Z]?-[A-Z]/,'에어 드라이어용 부속품',''],
+    [/^HR[SZWLR][A-Z]?-[A-Z]{1,2}\d/,'서모 칠러용 부속품',''],
+    [/^MX[SQPW]-[A-Z]/,'에어 슬라이드 테이블용 부속품 (스트로크 조정 등)',''],
+    [/^MH[A-Z]?\d?-A\d/,'에어 척용 부속품',''],
+    [/^MY-[A-Z]/,'로드레스 실린더용 부속품',''],
+    [/^(?:CG|CQS?|CM|CJ|MB|CA|CS|CU)-(?:[A-Z]{1,2})?\d{2,3}/,'실린더용 부속품',''],
+    [/^CQB-M/,'실린더용 부속품',''],
     [/^VP[57]46/,'3포트 잔압배기 밸브','lock'],
     [/^VQD1\d{3}-V/,'진공·파괴 유니트','eject'],
     [/^JSXF/,'펄스 밸브(집진기용)','dust'],
@@ -14546,7 +14679,7 @@ function reloadState() {
     [/^AWG/,'압력계 내장 필터 레귤레이터','fr'],
     [/^AW\d/,'필터 레귤레이터','fr'],
     [/^AV\d/,'소프트 스타트업 밸브','soft'],
-    [/^AP100/,'압력 조정 밸브(릴리프 밸브)','relief'],
+    [/^AP100(?!\d)/,'압력 조정 밸브(릴리프 밸브)','relief'],
     [/^AD(\d|H|M)/,'오토 드레인 밸브','drain'],
     [/^IR[123]2\d\d/,'레귤레이터','reg'],
     [/^IR[123]0\d\d/,'정밀 레귤레이터','regp'],
@@ -14653,7 +14786,154 @@ function reloadState() {
     [/^PA[PFX]?\d|^PB\d/,'프로세스 펌프','pump'],
     [/^XL[ACFGDS]/,'고진공 L형 밸브','hvac'],
     [/^XT661/,'비접촉 척','ncon'],
-    [/^IP8|^IP5|^IP200/,'포지셔너','posi']
+    [/^IP8|^IP5|^IP200/,'포지셔너','posi'],
+    [/^SJ3A6/,'교축 밸브 부착 진공 파괴 밸브','eject'],
+    [/^DXT1215/,'고속 응답 파일럿식 솔레노이드 밸브','valve'],
+    [/^VPA31[468]5/,'3포트 에어 오퍼레이트 밸브','airop'],
+    [/^VPA4\d[57]0/,'5포트 에어 오퍼레이트 밸브','airop'],
+    [/^VSA4\d{3}/,'4·5포트 에어 오퍼레이트 밸브','airop'],
+    [/^VGA342/,'3포트 에어 오퍼레이트 밸브','airop'],
+    [/^VHA200/,'3포트 볼 밸브','lock'],
+    [/^53-SY[579]\d{3}/,'5포트 솔레노이드 밸브(안전밸브)','sol5'],
+    [/^50-VFE/,'방폭형 5포트 솔레노이드 밸브','sol5'],
+    [/^50-VPE/,'방폭형 3포트 솔레노이드 밸브','sol3'],
+    [/^51-SY/,'본질안전 방폭 시스템 대응 솔레노이드 밸브','sol5'],
+    [/^VPX400/,'안전 배기 밸브(모듈러 접속형)','lock'],
+    [/^SX0?90/,'저배형 2·3포트 솔레노이드 밸브','valve'],
+    [/^IBG\d/,'에어 절약 임팩트 블로건','blow'],
+    [/^IBV\d/,'에어 절약 임팩트 블로 밸브','blowv'],
+    [/^AXTS040/,'펄스 블로 밸브','blowv'],
+    [/^CJ1/,'에어 실린더','cyl'],
+    [/^MD?B2/,'에어 실린더','cyl'],
+    [/^CD?[JG]5[A-Z]/,'스테인리스 실린더','cyl'],
+    [/^HY[BQGDC]/,'하이제닉 디자인 실린더','cyl'],
+    [/^CC[TV]?[HS]?\d/,'에어 하이드로 유니트','cc'],
+    [/^CYP\d/,'클린 로드레스 실린더','rodless'],
+    [/^CYV\d/,'진공 로드레스 실린더','rodless'],
+    [/^MGZR/,'배력 실린더','cyl'],
+    [/^MGZ/,'회전방지 배력 실린더','guide'],
+    [/^CX2|^CD[BP]X2/,'슬라이드 유니트','guide'],
+    [/^CD?LA[BFLCDGT]/,'파인 록 실린더','lockcyl'],
+    [/^RD?LQ/,'록 부착 에어 쿠션 박형 실린더','lockcyl'],
+    [/^MD?LU/,'록 부착 플레이트 실린더','lockcyl'],
+    [/^ML1C/,'브레이크 부착 하이 로드레스 실린더','rodless'],
+    [/^MQ[QMP]/,'저마찰 실린더(메탈 실)','cyl'],
+    [/^RHC/,'하이파워 실린더','cyl'],
+    [/^RZQ/,'3위치 실린더','pos3'],
+    [/^CD?VQM/,'밸브 부착 박형 실린더(가이드 로드형)','vcyl'],
+    [/^CD?VQ/,'밸브 부착 박형 실린더','vcyl'],
+    [/^CD?V[3MSJ]\d?/,'밸브 부착 에어 실린더','vcyl'],
+    [/^MVGQ/,'밸브 부착 가이드 일체형 실린더','vcyl'],
+    [/^MACM/,'센터링 유니트',''],
+    [/^ZCUK/,'진공용 직접 설치 실린더','free'],
+    [/^RMH[ZSF]/,'협동 로봇용 에어 그리퍼','grip'],
+    [/^ZFD\d/,'인라인 에어 필터','vfil'],
+    [/^ZHP\d/,'이젝터 부착 패드','eject'],
+    [/^ZXPE5/,'협동 로봇용 전동 진공 그리퍼','pad'],
+    [/^ZG[SP]\d?/,'진공 그리퍼 시스템','pad'],
+    [/^HAA\d/,'공랭식 애프터 쿨러','acool'],
+    [/^HAW\d/,'수랭식 애프터 쿨러','acool'],
+    [/^ID\d/,'흡착식 에어 드라이어','dryer'],
+    [/^LLB1/,'에어 블로 모듈',''],
+    [/^LLB\d/,'클린 에어 모듈','cfil'],
+    [/^E[234]10-/,'모듈러 어댑터','mod'],
+    [/^VP[57]17-/,'잔압배기 3포트 전자밸브(모듈러 접속)','lock'],
+    [/^AP20-/,'압력 조절 밸브(모듈러 타입)','relief'],
+    [/^VCHR/,'고압용 직동 레귤레이터(릴리프 타입)','reg'],
+    [/^AK1000T/,'일반 가스용 감압밸브','greg'],
+    [/^WF300/,'물용 스트레이너','wstr'],
+    [/^IITV/,'전공 레귤레이터(플러그인 매니폴드 타입)','ep'],
+    [/^VY1/,'전공 하이레그(전공 레귤레이터)','ep'],
+    [/^VE[FP]\d/,'전공 비례 밸브','prop2'],
+    [/^VER\d/,'5포트 전공 비례 밸브','prop2'],
+    [/^JSP\d/,'비례 제어 밸브','prop'],
+    [/^AEP100/,'리퀴드 콜렉터(배기압 이용형)','lcol'],
+    [/^HEP500/,'리퀴드 콜렉터(이젝터 타입)','lcol'],
+    [/^(H|DL|LL|L)\d\d-(\d\d|M)/,'너트 체결 피팅(셀프 얼라인)','fiti'],
+    [/^TB\d|^TBR\d?/,'튜브 스탠드·릴','tbst'],
+    [/^TKS/,'2층 튜브 스트리퍼','tkst'],
+    [/^TQ\d{4}/,'연질 불소수지 2층 튜브','tubep'],
+    [/^PFES/,'리모트 조정 밸브',''],
+    [/^PFGV3/,'플로 센서용 모니터','pmon'],
+    [/^PFUW/,'액체용 클램프 온 타입 플로 센서','flww'],
+    [/^ZVB\d/,'이오나이저 부착 제진 박스','ion'],
+    [/^IZD10/,'표면 전위 센서','esd'],
+    [/^IZE11/,'표면 전위 센서 모니터','pmon'],
+    [/^IZH10/,'핸디 표면 전위계','esd'],
+    [/^VXFA2/,'집진기용 2포트 에어 오퍼레이트 밸브','dust'],
+    [/^VCH\d/,'고압용 파일럿형 2·3포트 솔레노이드 밸브','fluid'],
+    [/^VCC\d/,'수성·용제계 유체용 에어 오퍼레이트 밸브','fluida'],
+    [/^VCK/,'SUS316L 스테인리스 피팅','fits'],
+    [/^LPVA/,'핀치 밸브(에어 오퍼레이트 타입)','proc'],
+    [/^LPV\d/,'핀치 밸브','proc'],
+    [/^JLV\d/,'약액용 에어 오퍼레이트 밸브','chem'],
+    [/^LVP\d/,'염화비닐제 에어 오퍼레이트 밸브','chem'],
+    [/^LVW\d/,'염화비닐제 급속 배수 밸브','chem'],
+    [/^LVN\d/,'불소수지제 니들 밸브','chem'],
+    [/^LSP\d/,'정량 토출 펌프(솔레노이드식)','lsp'],
+    [/^FHIAF/,'냉각수용 스탠드형 석션 필터','lfil'],
+    [/^FHIA/,'스탠드형 석션 필터','lfil'],
+    [/^FH99/,'케이스 부착 석션 필터','lfil'],
+    [/^FHG/,'석션 가드','lfil'],
+    [/^FHBA/,'스탠드형 리턴 필터','lfil'],
+    [/^FH100/,'리턴 필터','lfil'],
+    [/^FH150/,'오일 필터','lfil'],
+    [/^FHM/,'마그넷 세퍼레이터','lfil'],
+    [/^HOWF/,'수랭식 오일 쿨러','ocool'],
+    [/^FG[DEGAC]/,'공업 필터','lfil'],
+    [/^FGF/,'백 필터','lfil'],
+    [/^FGH/,'액체용 고정도 필터','lfil'],
+    [/^FQ1/,'세정액용 필터(급속 교환)','lfil'],
+    [/^FN\d/,'재생 필터','lfil'],
+    [/^HEB/,'펠티에식 서모 항온조','chil'],
+    [/^HED/,'펠티에식 케미컬 서모콘','chil'],
+    [/^INR-244-/,'펠티에식 온조 기기','chil'],
+    [/^INR-49[58]-04[23]/,'서모 칠러(반도체 업계용)','chil'],
+    [/^LATCA/,'카드 모터 컨트롤러','ectl'],
+    [/^LAT3/,'카드 모터','eact'],
+    [/^EQFS/,'전동 액추에이터(컨트롤러 일체형 · 슬라이더 타입)','eact'],
+    [/^EQY/,'전동 액추에이터(컨트롤러 일체형 · 로드 타입)','eact'],
+    [/^LE2FS/,'전동 액추에이터(슬라이더 타입)','eact'],
+    [/^LE2Y/,'전동 액추에이터(로드 타입)','eact'],
+    [/^LET-/,'전동 액추에이터','eact'],
+    [/^LEPY/,'전동 액추에이터(미니어처 로드 타입)','eact'],
+    [/^LEPS/,'전동 액추에이터(미니어처 슬라이드 테이블 타입)','eact'],
+    [/^LEBQ/,'전동 스톱퍼 실린더',''],
+    [/^LD?Z[BC]\d/,'전동 실린더','eact'],
+    [/^LC3F/,'전동 실린더용 드라이버','ectl'],
+    [/^JXD1/,'매니폴드 컨트롤러(전동 액추에이터용)','ectl'],
+    [/^JX-T1/,'전동 액추에이터용 티칭 박스','teach'],
+    [/^XLH/,'알루미늄제 고진공 L형 밸브(수동)','hvac'],
+    [/^XLJ/,'대기 개방 밸브 부착 진공 밸브','hvac'],
+    [/^XM[A-Z]/,'스테인리스제 고진공 L형 밸브','hvac'],
+    [/^XY[A-Z]/,'스테인리스제 고진공 스트레이트형 밸브','hvac'],
+    [/^XSA/,'고진공 전자밸브(상시 닫힘)','hvac'],
+    [/^XVD/,'2단 제어 밸브','hvac'],
+    [/^XGT/,'슬릿 밸브','hvac'],
+    [/^1301-|^IW\d/,'필터 부착 감압 밸브','fr'],
+    [/^IL100/,'부스터 릴레이','brel'],
+    [/^IT60[01]/,'전-공 변환기','ep'],
+    [/^CPA2|^CPS1/,'포지셔너 부착 실린더','posi'],
+    [/^VSR8/,'5포트 솔레노이드 밸브(ISO 규격)','sol5'],
+    [/^VSS8/,'5포트 솔레노이드 밸브(ISO 규격)','sol5'],
+    [/^CRP\d?/,'콤팩트 컴프레서','comp'],
+    [/^RMMA/,'멀티 핸드 어댑터',''],
+    [/^RMT[MA]/,'툴 체인저','tool'],
+    [/^IN778/,'멤브레인 질소 발생기','n2'],
+    [/^NMG/,'멤브레인 질소 발생기','n2'],
+    [/^I?Y-[A-Z]?\d|^I-[A-Z]?\d|^NT-\d|^GKM\d/,'실린더 로드 끝에 쓰는 부속품',''],
+    [/^Y\d{2,3}T?(?:-|$)/,'에어 필터·레귤레이터 연결용 부속품',''],
+    [/^E[2-5]00-/,'배관 어댑터(에어 필터·레귤레이터용)','mod'],
+    [/^BM[A-Z]?\d|^BJ\d|^BQ-?\d|^BHN\d/,'오토 스위치 부착 금구',''],
+    [/^ZS-\d/,'압력·플로 센서용 부속품',''],
+    [/^AXT\d{3}-/,'매니폴드용 부속품',''],
+    [/^PCA-\d/,'커넥터 부착 케이블',''],
+    [/^LEC?-[A-Z]{1,3}\d?-?\d/,'전동 액추에이터용 부속품',''],
+    [/^ZZK2/,'진공 유니트용 매니폴드',''],
+    [/^EX9-/,'필드버스 기기용 부속품',''],
+    [/^SS07[35]/,'솔레노이드 밸브용 매니폴드','mani'],
+    [/^JAF?\d/,'플로팅 조인트','fjoint'],
+    [/^SY[357]0M/,'솔레노이드 밸브용 부속품','']
   ];
   var _QSM_U={
     sol5:'전기 신호로 압축공기의 흐름을 바꿔 실린더 등을 움직이는 밸브',
@@ -15221,18 +15501,346 @@ function reloadState() {
     [/^CRK/,'로봇 핸드 키트 부품',''],
     [/^CDV-|^CRV-(?:16|25)/,'소형 진공 펌프','vpump']]
   };
+  // r366
+  _QSM_M.CDC=[
+    [/^CA[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CB[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CC[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CD[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CE[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CF[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CDC[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^CDP[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s+\d\/\d)?)(?:"|″)?(?:\s*(?:SUS|AL|PP|황동)\S*)?$/,'캠록 커플러','cam'],
+    [/^HPF[\s-]*(?:0[468]|1[0-2]|15|22|\d\/\d+)(?!\d)/,'POM 피팅 (암 마개)','pom'],
+    [/^(?:SUS[\s-]*|SS[\s-]*|S[\s-]+)P(?:CF|MF|MM|C|L|T|UC|UL|UT)[\s-]*[GM]?\d/,'스테인리스 원터치 피팅','fits'],
+    [/^S[\s-]+NSC[\s-]*\d/,'스테인리스 스피드 컨트롤러','spd'],
+    [/^BB[\s-]*(?:N|C|FM|FF)?[\s-]*(?:F[MF])?[\s-]*\d/,'황동 볼 밸브','ballv'],
+    [/^[123]PC[\s-]*SB/,'스테인리스 볼 밸브','ballv']
+  ].concat(_QSM_M.CDC,[
+    [/^EPC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 직선)','fit'],
+    [/^EPCF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 직선)','fit'],
+    [/^EPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 엘보)','fit'],
+    [/^EPLF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 엘보)','fit'],
+    [/^EPT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 티)','fit'],
+    [/^EPMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (벌크헤드 유니온)','fit'],
+    [/^EPMF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (벌크헤드 암나사)','fit'],
+    [/^EPUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (직선 유니온)','fit'],
+    [/^EPUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (엘보 유니온)','fit'],
+    [/^EPUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (티 유니온)','fit'],
+    [/^EPY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (Y 유니온)','fit'],
+    [/^EPG[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 직선)','fit'],
+    [/^EPGT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 티)','fit'],
+    [/^EPW[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 Y)','fit'],
+    [/^MPC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 직선)','fit'],
+    [/^MPOC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 직선)','fit'],
+    [/^MPCF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 직선)','fit'],
+    [/^MPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 엘보)','fit'],
+    [/^MPLF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 엘보)','fit'],
+    [/^MPT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 티)','fit'],
+    [/^MPTF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 티)','fit'],
+    [/^MPST[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 티)','fit'],
+    [/^MPWT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 Y)','fit'],
+    [/^MPXT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 더블 Y)','fit'],
+    [/^MPKD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (수나사 3분기)','fit'],
+    [/^MPHF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 밴조)','fit'],
+    [/^MPAF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (암나사 분기)','fit'],
+    [/^MPMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (벌크헤드 유니온)','fit'],
+    [/^MPMP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (벌크헤드 유니온)','fit'],
+    [/^MPMF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (벌크헤드 암나사)','fit'],
+    [/^MPUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (직선 유니온)','fit'],
+    [/^MPUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (엘보 유니온)','fit'],
+    [/^MPUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (티 유니온)','fit'],
+    [/^MPY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (Y 유니온)','fit'],
+    [/^MPZA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (십자 유니온)','fit'],
+    [/^MPG[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 직선)','fit'],
+    [/^MPGT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 티)','fit'],
+    [/^MPW[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 Y)','fit'],
+    [/^MPKG[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 3분기)','fit'],
+    [/^MPXG[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (이경 더블 Y)','fit'],
+    [/^MPLJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 엘보)','fit'],
+    [/^MPGJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 이경)','fit'],
+    [/^MPYJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 Y)','fit'],
+    [/^MPWJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 이경 Y)','fit'],
+    [/^MPXJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 더블 Y)','fit'],
+    [/^MPSJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 티)','fit'],
+    [/^MPTJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 티)','fit'],
+    [/^MPKJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (플러그인 3분기)','fit'],
+    [/^MPPF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'튜브 마개 (캡)','capt'],
+    [/^CAS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'원터치 피팅 (카트리지)','cart'],
+    [/^ENSC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스피드 컨트롤러','spd'],
+    [/^ENSF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스피드 컨트롤러','spd'],
+    [/^EPSC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스피드 컨트롤러','spd'],
+    [/^GSC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'눈금형 스피드 컨트롤러','spd'],
+    [/^EPU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'우레탄 튜브','tube'],
+    [/^EUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'우레탄 코일 튜브','coil'],
+    [/^EUC[\s-]*C[\s-]*(?:[GNMRU]?\d|[(½¾])/,'우레탄 코일 튜브','coil'],
+    [/^EHVU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'핸드 밸브','hand'],
+    [/^EBUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'핸드 밸브','hand'],
+    [/^ECVPU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'체크 밸브','chk'],
+    [/^MCVPU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'체크 밸브','chk'],
+    [/^MEVU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'급속 배기 밸브','quick'],
+    [/^MEVS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'급속 배기 밸브','quick'],
+    [/^RPM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'로터리 커플러','coup'],
+    [/^TSPM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'TSP 커플러','coup'],
+    [/^TSP[\s-]*TM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'TSP 커플러','coup'],
+    [/^TSP[\s-]*TS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'TSP 커플러','coup'],
+    [/^TSP[\s-]*TP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'TSP 커플러','coup'],
+    [/^LC2A/,'라인 커플러 (여러 갈래)','coup'],
+    [/^LC3A/,'라인 커플러 (여러 갈래)','coup'],
+    [/^OLC 2A/,'라인 커플러 (여러 갈래)','coup'],
+    [/^OLC 3A/,'라인 커플러 (여러 갈래)','coup'],
+    [/^CSA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'쇼크 업소버','shock'],
+    [/^CSA[\s-]*N[\s-]*(?:[GNMRU]?\d|[(½¾])/,'쇼크 업소버','shock'],
+    [/^CSA[\s-]*H[\s-]*(?:[GNMRU]?\d|[(½¾])/,'쇼크 업소버','shock'],
+    [/^CSA[\s-]*NH[\s-]*(?:[GNMRU]?\d|[(½¾])/,'쇼크 업소버','shock'],
+    [/^SBFF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 볼 밸브','ballv'],
+    [/^SBMF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 볼 밸브','ballv'],
+    [/^SBMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 볼 밸브','ballv'],
+    [/^SY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 볼 밸브','ballv'],
+    [/^MF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'에어 분배구','dist'],
+    [/^HBB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'호스 밴드','band'],
+    [/^HBD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'호스 밴드','band'],
+    [/^HBM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'호스 밴드','band'],
+    [/^HBM[\s-]*N[\s-]*(?:[GNMRU]?\d|[(½¾])/,'호스 밴드','band'],
+    [/^GSA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^GSBD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^GVA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^GVBD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^GOA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^GOBD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'압력 게이지','gauge'],
+    [/^BGNA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'그리스 니플','grease'],
+    [/^BGNB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'그리스 니플','grease'],
+    [/^BGNC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'그리스 니플','grease'],
+    [/^BSC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 피팅','fitb'],
+    [/^BMH[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFML[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMFU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFMR[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BHH[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMHL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BHUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BHUY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMML[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFZ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BFH[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMMU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMRC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMRL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BMRT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BYHC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BYHM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BYHL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BRLL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BRNUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BRS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^BRU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^HNUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'황동 니플 (배관 이음쇠)','nip'],
+    [/^ISNA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISNB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISNC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISND[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISNE[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISNF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISNS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELE[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IELS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IHB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IFA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IPA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IAPA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^IHSA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISMT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^ISME[\s-]*(?:[GNMRU]?\d|[(½¾])/,'철 니플 (배관 이음쇠)','nip'],
+    [/^SMH[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SRFF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFUL45[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFRL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFML[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFRT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SMFU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SMP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SFC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SSN[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SMN[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SLN[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SSF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SSP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 니플 (배관 이음쇠)','nip'],
+    [/^SSNA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 유압 니플 (배관 이음쇠)','nip'],
+    [/^SELA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 유압 니플 (배관 이음쇠)','nip'],
+    [/^SSND[\s-]*(?:[GNMRU]?\d|[(½¾])/,'스테인리스 유압 니플 (배관 이음쇠)','nip'],
+    [/^HPC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (수나사 직선)','pom'],
+    [/^HPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (수나사 엘보)','pom'],
+    [/^HCF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (암나사 직선)','pom'],
+    [/^HCJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (스템 어댑터)','pom'],
+    [/^HUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (직선 유니온)','pom'],
+    [/^HUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (엘보 유니온)','pom'],
+    [/^HUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (티 유니온)','pom'],
+    [/^HUY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (Y 분기)','pom'],
+    [/^HLJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 엘보)','pom'],
+    [/^HGJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 이경)','pom'],
+    [/^HMM[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (벌크헤드 유니온)','pom'],
+    [/^HPP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (수 마개)','pom'],
+    [/^HZA[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (십자 유니온)','pom'],
+    [/^HCBB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (바브 연결)','pom'],
+    [/^HUFF[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (암나사 이경)','pom'],
+    [/^HCJB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 바브)','pom'],
+    [/^HLJB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 바브 엘보)','pom'],
+    [/^HRPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (회전 수나사 엘보)','pom'],
+    [/^HRPT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (회전 수나사 티)','pom'],
+    [/^HRST[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (회전 수나사 티)','pom'],
+    [/^HRWT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (회전 수나사 Y)','pom'],
+    [/^HTJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 티)','pom'],
+    [/^HSJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 어댑터)','pom'],
+    [/^HTWD[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (3분기)','pom'],
+    [/^HBU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (U자 연결)','pom'],
+    [/^HBUJ[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (플러그인 U자)','pom'],
+    [/^HUTT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (분배기)','pom'],
+    [/^HUCP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (직선 유니온)','pom'],
+    [/^HULS[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (엘보 유니온)','pom'],
+    [/^HULP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅 (엘보 유니온)','pom'],
+    [/^HCP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅용 잠금 클립',''],
+    [/^HMCP[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅용 고정 클립',''],
+    [/^HRT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'POM 피팅용 스패너',''],
+    [/^HCAS[\s-]*F[\s-]*(?:[GNMRU]?\d|[(½¾])/,'피팅용 카트리지','cart'],
+    [/^HCAS[\s-]*H[\s-]*(?:[GNMRU]?\d|[(½¾])/,'피팅용 카트리지','cart'],
+    [/^HCAS[\s-]*P[\s-]*(?:[GNMRU]?\d|[(½¾])/,'피팅용 카트리지','cart'],
+    [/^PHCAS[\s-]*P[\s-]*(?:[GNMRU]?\d|[(½¾])/,'피팅용 카트리지','cart'],
+    [/^HCVU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'체크 밸브 (POM)','chk'],
+    [/^HCVB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'볼 밸브 (POM)','ballv'],
+    [/^HASV[\s-]*(?:[GNMRU]?\d|[(½¾])/,'볼 밸브 (POM)','ballv'],
+    [/^HESV[\s-]*(?:[GNMRU]?\d|[(½¾])/,'볼 밸브 (POM)','ballv'],
+    [/^HAAV[\s-]*(?:[GNMRU]?\d|[(½¾])/,'볼 밸브 (POM)','ballv'],
+    [/^PHBVU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'볼 밸브 (PP)','ballv'],
+    [/^HSLB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'유량 조절 밸브 (POM)','fval'],
+    [/^HSLU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'유량 조절 밸브 (POM)','fval'],
+    [/^HSTB[\s-]*(?:[GNMRU]?\d|[(½¾])/,'유량 조절 밸브 (POM)','fval'],
+    [/^HSTU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'유량 조절 밸브 (POM)','fval'],
+    [/^HBMU[\s-]*(?:[GNMRU]?\d|[(½¾])/,'필터 여과기 (POM)','strn'],
+    [/^HACV[\s-]*(?:[GNMRU]?\d|[(½¾])/,'앵글 스톱 밸브 (무연 황동)','ballv'],
+    [/^HTPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTPT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTST[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTWT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTUL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^HTUY[\s-]*(?:[GNMRU]?\d|[(½¾])/,'고온·고압용 피팅 (PPSU)','fitgen'],
+    [/^PHPC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'PP 피팅','fitgen'],
+    [/^PHPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'PP 피팅','fitgen'],
+    [/^HCPL[\s-]*(?:[GNMRU]?\d|[(½¾])/,'PVDF 피팅','fitgen'],
+    [/^HCUC[\s-]*(?:[GNMRU]?\d|[(½¾])/,'PVDF 피팅','fitgen'],
+    [/^HCUT[\s-]*(?:[GNMRU]?\d|[(½¾])/,'PVDF 피팅','fitgen']
+  ]);
+  _QSM_M.NITTA=_QSM_M.NITTA.concat([
+    [/^(?:007|010|020|025|030|045|060|064|069|090|110|130|145|150|190)-\d\d/,'유압 배관용 어댑터','hadp'],
+    [/^(?:SA|SO|SC)(?:N30|PW|14|55)?-?\d/,'유압 호스용 피팅 (수나사)','hfit'],
+    [/^(?:SE|SF|SK|SGS|CE|CF)(?:N30|PW|14|55)?-?\d/,'유압 호스용 피팅 (유니온 너트)','hfit'],
+    [/^SL[EKG]?-?\d/,'유압 호스용 피팅 (엘보)','hfit'],
+    [/^A[EFKG](?:45|90)/,'유압 호스용 피팅 (벤드)','hfit'],
+    [/^[VOP]H[NC][A-Z]*-?\d/,'커플러 (H 시리즈)','coup'],
+    [/^(?:LB70|LF70|1000|1100|1400|1500|3130|F3130|N3130|3000|3700|N3000|HT|3R80|5501|3450|34PW)(?:LGY)?-\d\d(?!\d)/,'유압용 수지 호스','hose']
+  ]);
+  _QSM_M.TPC=[
+    [/^U?ACPM?/,'소형(핀) 실린더','cyl'],
+    [/^APM\d?|^APMB/,'패널 설치형 소형(핀) 실린더','cyl'],
+    [/^U?ADQCP/,'박형 실린더(강자장용)','thin'],
+    [/^U?AD?Q2?[A-Z]*\d/,'박형(콤팩트) 실린더','thin'],
+    [/^U?AMR/,'마그넷식 로드레스 실린더','rodless'],
+    [/^APR/,'로드레스 실린더','rodless'],
+    [/^AJM?/,'클램프 실린더','clamp'],
+    [/^ABK/,'록 부착 클램프 실린더','clamp'],
+    [/^ACK/,'클램프 실린더','clamp'],
+    [/^NSK/,'스윙(회전) 클램프 실린더','rclamp'],
+    [/^U?ARD/,'원형 실린더','cyl'],
+    [/^ADR/,'듀얼 로드 실린더','guide'],
+    [/^U?AG[MLX]/,'가이드 실린더','guide'],
+    [/^GX/,'가이드 유니트(실린더용)','gunit'],
+    [/^U?NGQ|^TGQ/,'가이드 부착 박형 실린더','guide'],
+    [/^NDC/,'직접 설치형 실린더(콤팩트)','free'],
+    [/^NDM/,'직접 설치형 실린더','free'],
+    [/^NBP/,'플레이트형 실린더','cyl'],
+    [/^NP[A-Z]?\d/,'플레이트 실린더','cyl'],
+    [/^ASTH/,'수평형 스톱퍼 실린더','stop'],
+    [/^AST|^NST/,'스톱퍼 실린더','stop'],
+    [/^NLGD/,'고정도 슬라이드 테이블 실린더','slide'],
+    [/^NL[PC]/,'테이블 실린더','slide'],
+    [/^ASL[\s-]?\d/,'슬라이드 실린더','slide'],
+    [/^NR[PTC]/,'로터리 실린더(랙·피니언)','rot'],
+    [/^NF[HBWP]|^NFS|^NFC3/,'에어 척','grip'],
+    [/^A(M2?|X|S|L)[A-Z]*\d|^ALX/,'에어 실린더','cyl'],
+    [/^DW\d?/,'2포트 솔레노이드 밸브','fluid'],
+    [/^DZ100/,'3포트 솔레노이드 밸브(직동형)','sol3'],
+    [/^DK100/,'3포트 솔레노이드 밸브(직동 포핏)','sol3'],
+    [/^DVC1/,'콤팩트 파일럿형 5포트 솔레노이드 밸브','sol5'],
+    [/^DV[134]\d/,'5포트 솔레노이드 밸브(파일럿형)','sol5'],
+    [/^RS[124]\d{3}/,'플러그인 5포트 솔레노이드 밸브','sol5'],
+    [/^DS5\d{3}/,'5포트 솔레노이드 밸브(파일럿형)','sol5'],
+    [/^DX[12]/,'ISO 규격 솔레노이드 밸브','sol5'],
+    [/^DMH|^DH\d/,'핸드 밸브','manual'],
+    [/^PC[2-5]/,'에어 콤비네이션(F.R.L.)','frl'],
+    [/^PF[HU][2-5]/,'미세 유분 제거 필터(코어레싱)','mist'],
+    [/^PF[2-5]/,'에어 필터','afil'],
+    [/^PR[2-5]/,'레귤레이터','reg'],
+    [/^PL[2-5]/,'루브리케이터','lub'],
+    [/^PP[2-5]/,'필터 레귤레이터','fr'],
+    [/^PP[HU][34]/,'코어레싱 필터 레귤레이터','fr'],
+    [/^PLV[2-5]/,'록아웃 밸브(잔압배기)','lock'],
+    [/^PCV[2-4]/,'체크 밸브(모듈러)','chk'],
+    [/^PA[2-5]/,'배관 어댑터(모듈러)','mod'],
+    [/^PER[23]/,'정밀 레귤레이터','regp'],
+    [/^PVR3/,'진공 레귤레이터','vreg'],
+    [/^PNR4/,'클린 레귤레이터','regc'],
+    [/^SMS1000/,'압력 스위치','pswm'],
+    [/^E[PMLKS]\d/,'진공 이젝터','eject'],
+    [/^VG\d/,'진공 발생기','eject'],
+    [/^SPSA/,'디지털 압력 센서','psw'],
+    [/^SQ/,'원터치 피팅','fit'],
+    [/^SC(?!\d{4})/,'소형(콤팩트) 원터치 피팅','fit'],
+    [/^SPC/,'파일럿 체크 밸브','pchk'],
+    [/^SPM/,'스피드 컨트롤러(메탈 타입)','spd'],
+    [/^SPS/,'압력 스위치','pswm'],
+    [/^SP(F|[24]\d{3}|\d|-R)/,'스피드 컨트롤러','spd'],
+    [/^SH[FS]/,'핑거 밸브(수동)','manual'],
+    [/^DC\d/,'체크 밸브','chk'],
+    [/^TEC/,'배기 클리너','exh'],
+    [/^RDS/,'파일럿형 솔레노이드 밸브','valve'],
+    [/^TPU/,'폴리우레탄 튜브','tube']
+  ];
+  Object.assign(_QSM_U,{blowv:'압축공기를 끊어서 불어 공기 사용량을 줄이는 밸브',cc:'공기압을 유압으로 바꿔 실린더를 부드럽게 움직이는 기기',pos3:'세 위치에서 멈출 수 있는 공압 실린더',vcyl:'밸브가 실린더에 함께 붙어 있어 배관을 줄인 공압 실린더',acool:'컴프레서에서 나온 뜨거운 압축공기를 식히는 기기',mod:'공기압 조정 기기와 배관을 연결하는 부품',greg:'가스의 압력을 낮춰 일정하게 맞추는 조절기',wstr:'물속의 이물질을 걸러 내는 필터',prop2:'전기 신호에 비례해 유량이나 압력을 조절하는 밸브',lcol:'고인 액체를 빨아들여 회수하는 기기',tbst:'튜브를 감아 두고 풀어 쓰는 받침',tkst:'2층 튜브의 겉층을 벗기는 공구',esd:'정전기의 세기를 재는 기기',lsp:'정해진 양의 액체를 내보내는 펌프',lfil:'액체 속의 이물질을 걸러 내는 필터',ocool:'물로 유압유를 식히는 기기',teach:'전동 액추에이터의 위치와 동작을 설정하는 조작기',brel:'공기 신호의 유량을 키워 주는 기기',comp:'압축공기를 만드는 기기',tool:'로봇 끝의 공구를 바꿔 끼우는 장치',n2:'압축공기에서 질소를 분리해 내는 기기',gunit:'실린더에 붙여 로드가 돌지 않게 하는 가이드',cam:'레버로 호스나 배관을 빠르게 연결하고 분리하는 연결구',pom:'POM 수지로 만든 튜브 이음쇠',fitgen:'튜브를 연결하는 수지 이음쇠',ballv:'손잡이나 레버로 유체의 흐름을 여닫는 밸브',cart:'튜브를 끼워 고정하는 삽입형 부품',dist:'압축공기를 여러 갈래로 나누는 부품',band:'호스를 조여 고정하는 띠',grease:'기계에 그리스를 넣는 주입구',nip:'배관이나 호스를 연결하는 이음쇠',fval:'유체가 흐르는 양을 조절하는 밸브',strn:'유체의 이물질을 걸러 내는 기기',hadp:'유압 호스를 기기나 배관에 연결하는 이음쇠',hfit:'유압 호스 끝에 붙여 기기와 연결하는 이음쇠',hose:'유압 작동유 등을 보내는 호스'});
   Object.assign(_QSM_U,{coil:'용수철처럼 늘어났다 줄어드는 공압 튜브',capp:'쓰지 않는 튜브 구멍을 막는 부품',capt:'튜브 끝을 막는 부품',spdr:'실린더 속도를 맞추고 남은 공기를 빼 주는 밸브',hand:'손으로 여닫고, 잠그면 출구 쪽 남은 공기를 빼 주는 밸브',ball:'손잡이를 돌려 배관을 여닫는 밸브',stopf:'튜브를 빼면 공기가 자동으로 막히는 이음쇠',fitb:'불꽃과 열에 강한 황동 재질의 튜브 이음쇠',fit2:'튜브를 끼우고 너트로 조여, 진동이 있는 곳에 쓰는 이음쇠',cooll:'공작기계에서 절삭유를 원하는 방향으로 뿌리는 호스',fitm:'좁은 곳에 쓰는 소형 튜브 이음쇠',tubek:'구부린 모양이 그대로 유지되는 튜브',tubeb:'고온 살균이 필요한 식품 기계에 쓰는 튜브',tubec:'클린룸 등 청정 배관에 쓰는 튜브',tubem:'튜브 여러 가닥을 하나로 묶은 배관용 튜브',thr:'공기량을 손으로 조절하는 밸브',spat:'용접 불꽃으로부터 피팅 연결부를 보호하는 덮개',vsw:'진공을 켜고 끄는 밸브',ghand:'부풀어 오르는 고무로 물건을 잡는 로봇 핸드',vhand:'진공으로 물건을 흡착해 옮기는 로봇 핸드',vpump:'전기 모터로 진공을 만드는 펌프'});
+  // r370 등록 품번에서 비던 것
+  _QSM_R.push([/^AS-\d{2}[ADL]$/,'스피드 컨트롤러용 브래킷',''],[/^LQ[1-3]/,'불소수지 피팅','fit'],[/^VO3[01]7/,'3포트 솔레노이드 밸브','sol3'],[/^SZ\d{4}/,'5포트 솔레노이드 밸브','sol5'],[/^SS-5J/,'솔레노이드 밸브용 매니폴드','mani'],[/^MD?BW/,'에어 실린더','cyl'],[/^KJL\d/,'미니어처 원터치 피팅','fit'],[/^IR\d{2}P-/,'정밀 레귤레이터용 부속품','']);
+  _QSM_M.CDC=[[/^C(?:DC|DP|[A-F])[\s-]*(?:\d?\s*[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\s*\d\/\d)?)(?:"|″)?\s*\((?:SUS|AL|PP)\)$|^CAMLOCK|^캠록/,'캠록 커플러','cam']].concat(_QSM_M.CDC,[[/^JKB[\s-]*(?:\d|[소중대])|^HBM[\s-]*(?:N\s*)?[소중대]/,'호스 밴드','band'],[/^자바라/,'쿨런트 호스','cooll']]);
+  _QSM_M.NITTA=_QSM_M.NITTA.concat([[/^(?:SA|SO|SC)-[A-Z]{1,3}\d?-?\d/,'유압 호스용 피팅 (수나사)','hfit'],[/^(?:SE|SF|SK)-[A-Z]{1,3}\d?-?\d/,'유압 호스용 피팅 (유니온 너트)','hfit'],[/^(?:007|010|020|025|030|045|060|064|069|090|110|130|145|150|190)-\d{1,2}(?:-\d|\s|$)/,'유압 배관용 어댑터','hadp'],[/^[BS][VOP]H[NC][A-Z]*-?\d/,'커플러 (H 시리즈)','coup']]);
   function _qsmMk(s, cls){
     var L=_QSM_M[cls], f=function(x){ for(var i=0;i<L.length;i++) if(L[i][0].test(x)) return {name:L[i][1], use:_QSM_U[L[i][2]]||''}; return null; };
     return f(s)||(cls==='CONVUM'&&/^B/.test(s)?f(s.slice(1)):null);   // 국내 CONVUM 품번은 앞에 B 가 붙기도 한다
   }
+  function _qsmKey(s){ return String(s||'').toLowerCase().replace(/\s/g,'').replace(/[.#$\/\[\]]/g,function(c){ return '%'+c.charCodeAt(0).toString(16); }); }   // 저장 열쇠에 못 쓰는 글자 바꿈
   // 품번 → {name, use} · 확인되지 않은 품번은 null (추측하지 않는다). 팀이 [옵션 보기]에 적은 시리즈 이름이 먼저.
   function _qsmOf(c, mk){
     var s=String((c&&c.spec)||'').trim().toUpperCase(); if(!s) return null;
     try{ var p=(typeof _qOptParse==='function')?_qOptParse(s):null; if(p && p.seriesName) return {name:String(p.seriesName).trim(), use:''}; }catch(_e){}
-    if(mk && _QSM_M[mk.cls]) return _qsmMk(s, mk.cls);
+    if(mk && mk.name!==undefined && typeof optDict!=='undefined' && optDict && optDict.sum){ var o=optDict.sum[_qsmKey(s)]; if(o) return {name:String(o), use:''}; }   // r366 직접 적은 설명 (그 품번에만)
+    var cls=mk ? (mk.cls||(/TPC|티피씨/i.test(mk.name||'')?'TPC':'')) : '';
+    if(_QSM_M[cls]) return _qsmMk(s, cls);
     if(!mk || mk.cls!=='SMC') return null;
-    var pre='', m=s.match(/^(25A|1[0-3]|2[0-2])-(?=[A-Z])/); if(m){ s=s.slice(m[0].length); pre=(m[1]==='25A')?'2차전지 대응 ':(m[1]==='20'?'동계·불소계 불가 사양 ':'클린 사양 '); }
+    var pre='', m=s.match(/^(25A?|1[0-3]|2[0-2]|30)-(?=[A-Z])/); if(m){ s=s.slice(m[0].length); pre=(m[1]==='25')?'':(m[1]==='30')?'UL 규격 대응 ':(m[1]==='25A')?'2차전지 대응 ':(m[1]==='20'?'동계·불소계 불가 사양 ':'클린 사양 '); }
     var r=null; for(var i=0;i<_QSM_R.length;i++){ if(_QSM_R[i][0].test(s)){ r=_QSM_R[i]; break; } }
     if(!r || !r[1]) return null;
     if(/-X\d{3,}/.test(s)) return {name:pre+r[1]+' (주문제작 사양)', use:''};   // 주문제작은 쓰임이 달라질 수 있어 이름만
@@ -15249,8 +15857,23 @@ function reloadState() {
     var el=document.getElementById('mlHtmlMiss'), cb=document.getElementById('mlAttHtml'); if(!el||!cb) return;
     if(!cb.checked){ el.textContent=''; return; }
     if(typeof _qPriceIdx!=='undefined' && !_qPriceIdx && typeof _qBuildPriceIdx==='function'){ el.textContent='제품 요약 확인 중…'; try{ await _qBuildPriceIdx(); }catch(_e){} if(!cb.checked){ el.textContent=''; return; } }
-    var a=(_qCart||[]).filter(function(c){ return c && String(c.spec||'').trim(); }), miss=a.filter(function(c){ return !_qsmOf(c, _qhMakerOf(c)); }).map(function(c){ return String(c.spec).trim(); });
-    el.textContent='제품 요약 '+(a.length-miss.length)+'/'+a.length+'품목'+(miss.length?(' · 요약 없이 나가는 품번: '+miss.slice(0,8).join(', ')+(miss.length>8?(' 외 '+(miss.length-8)+'개'):'')+(typeof qOptView==='function'?' (규격 우클릭 → 옵션 보기에서 시리즈 이름을 적으면 나옵니다)':'')):'');
+    var a=(_qCart||[]).filter(function(c){ return c && String(c.spec||'').trim(); }), seen={}, miss=[], n=0;
+    a.forEach(function(c){ if(_qsmOf(c, _qhMakerOf(c))) return; n++; var p=String(c.spec).trim(), k=_qsmKey(p); if(!seen[k]){ seen[k]=1; miss.push([p,(_qhMakerOf(c)||{}).name||'']); } });
+    var h='제품 요약 '+(a.length-n)+'/'+a.length+'품목';
+    if(miss.length){
+      var ro=_isViewer(), td='border-bottom:1px solid #e4e9f0;padding:0 8px;height:30px;', th='height:28px;padding:0 8px;background:#fafafa;color:#888;font-weight:500;text-align:left;border-bottom:1px solid #d3dce6;';
+      h+=' · 아래 품번은 설명 없이 나갑니다.'+(ro?'':' 어떤 제품인지 적고 저장하면 이 견적과 다음 견적에 나옵니다.')
+        +'<div style="max-height:190px;overflow:auto;margin-top:6px;border-top:1px solid #d3dce6;border-bottom:1px solid #d3dce6"><table style="width:100%;border-collapse:collapse;font-size:12px;color:#1f2937"><tr><th style="'+th+'width:38%">품번</th><th style="'+th+'width:18%;border-left:1px solid #e4e9f0">메이커</th><th style="'+th+'border-left:1px solid #e4e9f0">설명</th></tr>'
+        +miss.map(function(m){ return '<tr><td style="'+td+'word-break:break-all">'+esc(m[0])+'</td><td style="'+td+'border-left:1px solid #e4e9f0">'+esc(m[1]||'-')+'</td><td style="'+td+'padding:0;border-left:1px solid #e4e9f0">'+(ro?'':'<input class="qsm-in" data-pn="'+esc(m[0])+'" maxlength="60" placeholder="예: 에어 실린더" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();qsmSumSave();}" style="width:100%;height:30px;border:0;border-radius:0;background:transparent;padding:0 8px;font:inherit;box-sizing:border-box">')+'</td></tr>'; }).join('')
+        +'</table></div>'+(ro?'':'<div style="text-align:right;margin-top:6px"><button class="btn" style="border-radius:0;padding:4px 12px" onclick="qsmSumSave()">설명 저장</button></div>');
+    }
+    el.innerHTML=h;
+  };
+  window.qsmSumSave=function(){
+    if(!_guardW()) return; var d=_qOptD(), n=0; if(!d.sum) d.sum={};
+    document.querySelectorAll('#mlHtmlMiss .qsm-in').forEach(function(i){ var v=String(i.value||'').trim(); if(v){ d.sum[_qsmKey(i.dataset.pn)]=v; n++; } });
+    if(!n){ _mtToast('적은 설명이 없습니다'); return; }
+    saveAll(); _mtToast('설명 '+n+'건을 저장했습니다'); qsmMissShow();
   };
   async function _qBuildQuoteHtml(){
     if(typeof _qPriceIdx!=='undefined' && !_qPriceIdx && typeof _qBuildPriceIdx==='function'){ try{ await _qBuildPriceIdx(); }catch(_e){} }
@@ -16773,6 +17396,7 @@ function reloadState() {
   }
   // ── 열기 ──
   function _apOpen(orig, qty, row){
+    _pt.on=false;
     var k=_qNorm(orig), old=_apMem[k]; if(_ap.orig) _apMem[_qNorm(_ap.orig)]=_ap;
     if(old) _ap=old; else { _ap=_apNew(_apPn(orig),qty); var h=_qAltOf(orig).filter(function(x){ return x.prop; }).slice(-1)[0]; if(h) _apLoadProp(h); }
     if(qty) _ap.qty=qty; if(row) _ap.row=row; var c=row||(_qCart||[])[0]||{}; if(!_ap.vn) _ap.vn=(typeof _qVName==='function'&&_qVName(_qCurId))||c.vname||'';
@@ -16782,7 +17406,7 @@ function reloadState() {
   function _apLoadProp(h){ var p=JSON.parse(JSON.stringify(h.prop)); ['picks','rec','vd','hide','man','note','parts','sent'].forEach(function(k){ if(p[k]!=null) _ap[k]=p[k]; }); _ap.add=_ap.picks.slice(); _ap.why=h.reason||''; _ap.from=_qAltDate(h.at)+(h.by?' '+h.by:''); }
   window.qAltFind=function(i){ var c=_qCart[i]; if(!c || !String(c.spec||'').trim()) return; _apOpen(c.spec, Math.max(1,Math.ceil(Number(c.qty)||1)), c); };
   window.apOpenSaved=function(v){ if(!v) return; var h=_qAltOf(v).filter(function(x){ return x.prop; }).slice(-1)[0]; if(h) _apOpen(h.orig, (h.prop&&h.prop.qty)||1, null); };
-  window.apSearch=function(){ var p=_apPn((document.getElementById('apPn')||{}).value), q=Math.max(1,Math.ceil(Number((document.getElementById('apQty')||{}).value)||1)); if(!p){ document.getElementById('apPn').focus(); return; }
+  window.apSearch=function(){ _pt.on=false; var p=_apPn((document.getElementById('apPn')||{}).value), q=Math.max(1,Math.ceil(Number((document.getElementById('apQty')||{}).value)||1)); if(!p){ document.getElementById('apPn').focus(); return; }
     if(_qNorm(p)!==_qNorm(_ap.orig)) _apOpen(p,q,null); else { _ap.qty=q; _apFetch(true); } };
   window.apKey=function(e){ if(e.key==='Enter'){ e.preventDefault(); apSearch(); } };
   window.apAdd=function(){ var el=document.getElementById('apAddPn'), L=String(el&&el.value||'').split(/[\n,;]+/).map(_apPn).filter(function(p){ return p && p!==_apPn(_ap.orig); }), bad=L.filter(function(p){ return !_apOkPn(p); }); if(!L.length) return; if(bad.length){ showInfoModal('품번 추가','품번을 확인해 주세요: '+bad.join(', ')); return; }
@@ -16916,14 +17540,59 @@ function reloadState() {
       '@media (max-width:900px){ #qSubAlt .po-toolbar{ position:static; height:auto; } #qSubAlt .ap-two{ grid-template-columns:1fr; } #qSubAlt .ap-two > div + div{ border-left:0; } #qSubAlt table.po-tbl{ min-width:820px !important; } }'
     ].join('\n'); document.head.appendChild(st); }
   function _apSavedL(){ var a=[], m=_qAltMem(); Object.keys(m).forEach(function(k){ var h=(Array.isArray(m[k])?m[k]:[]).filter(function(x){ return x.prop; }).slice(-1)[0]; if(h) a.push(h); }); return a.sort(function(x,y){ return (y.at||0)-(x.at||0); }); }
+  // ─── r367: 품번 정리 — 원장·가격표 품번을 읽어 차단품·메이커 빈칸·표기 확인·종류별로 보여 준다. 자료는 고치지 않는다 ───
+  var _pt={v:'blk',q:'',kind:'',on:false,D:null,busy:false,err:''};
+  async function _ptBuild(){
+    await _qEnsureAllIdx(); var mks=(priceMakers||[]), bl=await _qConc(mks.map(function(m){ return m.id; }), _priceBlobGet, 6), P={}, sp=[], fail=[], O=[];
+    mks.forEach(function(m,i){ var g={}; if(!Array.isArray(bl[i])){ if(m.count) fail.push(m.name); return; }
+      bl[i].forEach(function(r){ var k=_qNorm(r&&r.spec); if(!k) return; var p=P[k]=P[k]||{mk:m.name,s:String(r.spec).trim(),st:''}; if(r.st==='차단품') p.st='차단품'; else if(r.st&&!p.st) p.st=r.st;
+        var q=k+'|'+(r.qr||''); (g[q]=g[q]||[]).push(r); });   // 수량 구간(qr)이 다르면 중복이 아니다
+      Object.keys(g).forEach(function(q){ var a=g[q]; if(a.length<2) return; var e=a.filter(function(r,j){ return a.findIndex(function(x){ return Number(x.ega)===Number(r.ega); })===j; }).length>1;
+        sp.push({k:_qNorm(a[0].spec), s:a.map(function(r){ return String(r.spec).trim(); }).filter(function(x,j,z){ return z.indexOf(x)===j; }).join('  /  '), w:m.name+' 가격표', d:e?'가격이 다름':'가격은 같음', n:a.length}); }); });
+    Object.keys(_qAllIdx||{}).forEach(function(k){ var a=_qAllIdx[k], p=P[k], v={}, sv={}, mv={}; a.forEach(function(x){ v[x.vid]=1; sv[String(x.r.spec).trim()]=1; var m=String((x.r.info&&x.r.info.maker)||'').trim(); if(m) mv[m]=1; });
+      var s=String(a[0].r.spec).trim(), n=((a.find(function(x){ return x.r.name; })||{r:{}}).r.name)||'', m=Object.keys(mv).join('+'), o={k:k,s:s,n:String(n),v:Object.keys(v).length,mk:m||(p?p.mk:''),st:p?p.st:'',g:''}, c=_qhMakerOf({spec:s,info:{maker:o.mk}}), d=_qsmOf({spec:s},c);
+      if(!o.mk){ var h=[]; [['SMC','SMC'],['CDC','CDC'],['NITTA','NITTA MOORE'],['CONVUM','CONVUM']].forEach(function(z){ if(z[0]!=='SMC'&&!_QSM_M[z[0]]) return; var y=_qsmOf({spec:s},{cls:z[0]}); if(y) h.push([z[1],y]); }); o.g=h.map(function(z){ return z[0]; }).join(' 또는 '); d=h.length===1?h[0][1]:null; }
+      o.kind=d?d.name.replace(/^(클린 사양|2차전지 대응|동계·불소계 불가 사양) /,'').replace(/ ?\(.*$/,''):''; O.push(o);
+      var ss=Object.keys(sv); if(ss.length>1) sp.push({k:k,s:ss.join('  /  '),w:'거래처 원장',d:'띄어쓰기·기호가 다름',n:ss.length}); });
+    O.sort(function(a,b){ return b.v-a.v||(a.s<b.s?-1:1); }); return {O:O,sp:sp,np:Object.keys(P).length,fail:fail,at:Date.now()};
+  }
+  function _ptKinds(D){ var g={}; D.O.forEach(function(o){ var k=o.kind||'(종류 확인 필요)', x=g[k]=g[k]||{k:k,n:0,b:0,m:{}}; x.n++; if(o.st==='차단품') x.b++; if(o.mk) x.m[o.mk.toUpperCase()]=1; }); return Object.keys(g).map(function(k){ return g[k]; }).sort(function(a,b){ return b.n-a.n; }); }
+  function _ptList(){ var D=_pt.D, q=_qNorm(_pt.q), f=function(o){ return !q||_qNorm(o.s).indexOf(q)>=0||_qNorm(o.n||'').indexOf(q)>=0||_qNorm(o.kind||'').indexOf(q)>=0; };
+    if(_pt.v==='sp') return D.sp.filter(f); if(_pt.v==='kind') return _ptKinds(D).filter(function(x){ return !q||_qNorm(x.k).indexOf(q)>=0; });
+    return D.O.filter(function(o){ return (_pt.v==='blk'?o.st==='차단품':_pt.v==='mk'?!o.mk:(o.kind||'(종류 확인 필요)')===_pt.kind)&&f(o); }); }
+  var _PT_H={blk:['품번','제품 종류','원장 거래처 수','가격표 상태'],mk:['품번','원장 품목명','짐작되는 메이커','제품 종류','원장 거래처 수'],sp:['함께 확인할 표기','자료','다른 점'],kind:['제품 종류','원장 품번 수','차단품','메이커'],one:['품번','원장 품목명','메이커','원장 거래처 수','가격표 상태']};
+  function _ptCells(x){ return _pt.v==='blk'?[x.s,x.kind||'확인 필요',x.v,x.st]:_pt.v==='mk'?[x.s,x.n,x.g||'확인 필요',x.kind||'확인 필요',x.v]:_pt.v==='sp'?[x.s,x.w,x.d]:_pt.v==='kind'?[x.k,x.n,x.b,Object.keys(x.m).slice(0,6).join(', ')]:[x.s,x.n,x.mk||'(빈칸)',x.v,x.st]; }
+  function _ptPaint(){
+    var box=document.getElementById('apBody'); if(!box||!_pt.on) return; var D=_pt.D;
+    if(!D){ box.innerHTML='<div class="ap-bn'+(_pt.err?' e':'')+'">'+esc(_pt.err||'원장과 가격표의 품번을 읽는 중…')+(_pt.err?' <button class="btn" style="padding:2px 9px;font-size:12px" onclick="ptOpen(true)">다시 읽기</button>':'')+'</div>'; return; }
+    var c={blk:D.O.filter(function(o){ return o.st==='차단품'; }).length,mk:D.O.filter(function(o){ return !o.mk; }).length,sp:D.sp.length,kind:_ptKinds(D).filter(function(x){ return x.k.charAt(0)!=='('; }).length};
+    var note={blk:'가격표에 차단품으로 적힌 품번 중 거래처 원장에 있는 것입니다. 거래처가 많은 순서입니다.',mk:'원장에 메이커가 없고 가격표에도 없는 품번입니다. 짐작은 품번 모양으로 본 것이라 확인이 필요합니다.',sp:'기호나 띄어쓰기만 다르거나, 같은 품번이 두 번 들어 있는 것입니다. 서로 다른 제품일 수도 있습니다.',kind:'품번으로 나눈 제품 종류입니다. 종류를 누르면 품번이 나옵니다.',one:'"'+_pt.kind+'" 품번입니다.'}[_pt.v];
+    var R=_ptList(), M=300, tab=function(v,t){ var on=_pt.v===v||(v==='kind'&&_pt.v==='one'); return '<button class="btn" aria-pressed="'+on+'" style="border-radius:0;'+(on?'background:#1B3A6B;color:#fff':'')+'" onclick="ptView(\''+v+'\')">'+t+' '+c[v].toLocaleString()+'</button>'; };
+    box.innerHTML='<div class="ap-bn">거래처 원장 품번 <b>'+D.O.length.toLocaleString()+'</b>개 · 가격표 품번 <b>'+D.np.toLocaleString()+'</b>개 · '+(_IS_STAGE?'<b>테스트 사이트 자료</b>':'정식 자료')+' · 보기만 하며 자료는 바뀌지 않습니다.'+(D.fail.length?' <b style="color:#b45309">'+esc(D.fail.join(', '))+' 가격표를 읽지 못해 빠졌습니다.</b>':'')+' <button class="btn" style="padding:2px 9px;font-size:12px" onclick="ptOpen(true)">다시 읽기</button> <button class="btn" style="padding:2px 9px;font-size:12px" onclick="ptClose()">닫기</button></div>'
+      +'<div class="po-sec"><div class="po-sh">'+tab('blk','차단품')+tab('mk','메이커 빈칸')+tab('sp','표기 확인')+tab('kind','제품 종류')+'<input id="ptQ" class="po-flat" style="width:200px;border-bottom:1px solid #d3dce6" placeholder="품번·종류 찾기" aria-label="품번·종류 찾기" value="'+_qa(_pt.q)+'" oninput="ptFind(this.value)"><span style="flex:1"></span><button class="btn" onclick="ptXlsx()">엑셀 받기</button></div><div class="po-sh"><span class="po-note">'+esc(note)+'</span></div><div class="po-tw"><table class="po-tbl" id="ptTbl"></table></div><div class="po-sh"><span class="po-note" id="ptMore"></span></div></div>';
+    _ptRows(R,M);
+  }
+  function _ptRows(R,M){
+    var t=document.getElementById('ptTbl'); if(!t) return; R=R||_ptList(); M=M||300; var act=_pt.v==='blk'||_pt.v==='one', J=function(s){ return _qa(JSON.stringify(s)); };
+    t.innerHTML='<thead><tr>'+_PT_H[_pt.v].map(function(h){ return '<th>'+h+'</th>'; }).join('')+(act?'<th style="width:110px">대체품</th>':'')+'</tr></thead><tbody>'+(R.slice(0,M).map(function(x){ return '<tr>'+_ptCells(x).map(function(v,i){ var num=typeof v==='number'; return '<td class="'+(num?'c':'')+'">'+(i===0&&_pt.v==='kind'?'<a href="#" style="color:#1B3A6B;font-weight:700" onclick="ptKind('+J(x.k)+');return false">'+esc(v)+'</a>':(i===0?'<b style="color:#14305c">'+esc(v)+'</b>':esc(num?v.toLocaleString():v)))+'</td>'; }).join('')+(act?'<td class="c">'+(/SMC/i.test(x.mk)?'<button class="btn" style="padding:2px 9px;font-size:12px" onclick="ptAlt('+J(x.s)+')">대체품 찾기</button>':'')+'</td>':'')+'</tr>'; }).join('')||'<tr><td class="po-emp" colspan="6">해당하는 품번이 없습니다.</td></tr>')+'</tbody>';
+    document.getElementById('ptMore').textContent=R.length>M?(R.length.toLocaleString()+'개 중 '+M+'개만 보입니다. 찾기를 쓰거나 엑셀로 받으면 모두 볼 수 있습니다.'):(R.length.toLocaleString()+'개');
+  }
+  window.ptOpen=async function(re){ _pt.on=true; if(re) _pt.D=null; _pt.err=''; _ptPaint(); if(_pt.D||_pt.busy) return; _pt.busy=true; try{ _pt.D=await _ptBuild(); }catch(e){ _pt.err='품번을 읽지 못했습니다. '+(e&&e.message||e); } _pt.busy=false; _ptPaint(); };
+  window.ptView=function(v){ _pt.v=v; _pt.q=''; _ptPaint(); }; window.ptKind=function(k){ _pt.v='one'; _pt.kind=k; _pt.q=''; _ptPaint(); }; window.ptFind=function(q){ _pt.q=q; _ptRows(); };
+  window.ptClose=function(){ _pt.on=false; _apPaint(); };
+  window.ptAlt=function(s){ _pt.on=false; _apOpen(s,1,null); };
+  window.ptXlsx=async function(){ if(!_pt.D) return; var v=_pt.v,q=_pt.q; try{ await _ensureXlsxLib(); var wb=XLSX.utils.book_new(); _pt.q='';
+      [['blk','차단품'],['mk','메이커 빈칸'],['sp','표기 확인'],['kind','제품 종류']].concat(v==='one'?[['one','선택한 종류']]:[]).forEach(function(z){ _pt.v=z[0]; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([_PT_H[z[0]]].concat(_ptList().map(_ptCells))), z[1]); });
+      var f='품번 정리'+(_IS_STAGE?'(테스트 자료)':'')+'_'+_qTodayYmd()+'.xlsx'; XLSX.writeFile(wb,f); }catch(e){ showInfoModal('엑셀 받기','엑셀을 만들지 못했습니다. '+(e&&e.message||e)); } finally{ _pt.v=v; _pt.q=q; } };
   window.renderAltPage=function(){
     var el=document.getElementById('qSubAlt'); if(!el) return; _apCss(); var L=_apSavedL();
     el.innerHTML='<div class="po-wrap"><div class="po-toolbar"><span class="po-lb">대체 제안</span><span class="po-div"></span><span class="po-lb">원품</span><input id="apPn" class="po-flat" autocomplete="off" placeholder="재고 없는 SMC 품번" value="'+_qa(_ap.orig)+'" onkeydown="apKey(event)"><span class="po-lb">수량</span><input id="apQty" class="po-flat ap-q" inputmode="numeric" value="'+_ap.qty+'" onkeydown="apKey(event)"><button class="btn po-tbtn" onclick="apSearch()">대체품 찾기</button>'
       +(L.length?'<span class="po-div"></span><select class="po-flat" aria-label="저장된 제안" onchange="apOpenSaved(this.value)"><option value="">저장된 제안 '+L.length+'건</option>'+L.slice(0,200).map(function(h){ return '<option value="'+_qa(h.orig)+'">'+esc(h.orig+' → '+h.alt+' · '+_qAltDate(h.at)+' '+(h.by||''))+'</option>'; }).join('')+'</select>':'')
-      +'<span style="flex:1"></span><button class="btn po-tbtn" onclick="qSetSubTab(\'quote\')">← 견적서 작성으로</button></div><div id="apBody"></div></div>';
+      +'<span style="flex:1"></span><button class="btn po-tbtn" onclick="ptOpen()">품번 정리</button><button class="btn po-tbtn" onclick="qSetSubTab(\'quote\')">← 견적서 작성으로</button></div><div id="apBody"></div></div>';
     _apPaint();
   };
   function _apPaint(){
+    if(_pt.on){ _ptPaint(); return; }   // r367
     var box=document.getElementById('apBody'); if(!box) return; var A=_ap, o=_apPn(A.orig), h='', J=function(s){ return _qa(JSON.stringify(s)); }, S=A.st[o], hs=_apHas(o);
     var pi=document.getElementById('apPn'); if(pi && document.activeElement!==pi) pi.value=A.orig;
     if(A.err) h+='<div class="ap-bn e">'+esc(A.err)+' <button class="btn" style="padding:2px 9px;font-size:12px" onclick="apSearch()">다시 조회</button></div>';

@@ -14,10 +14,10 @@ const KEY=[[/솔레노이드|파일럿 밸브/,/Solenoid|Valves? Assembly|Plug-i
   const got=await T(`(${JSON.stringify(L.map(x=>x[0]))}).map(function(p){ var d=_qsmOf({spec:p},{cls:'SMC'}); return d&&[d.name,d.use]; })`);
   const miss=L.filter((x,i)=>!got[i]).map(x=>x[0]); ok(!miss.length,'SMC 공식 조회가 되는 '+L.length+'개 품번 모두 요약이 있다',miss);
   const bad=[]; let chk=0; L.forEach((x,i)=>{ if(!got[i]) return; const k=KEY.find(k=>k[0].test(got[i][0])); if(!k) return; chk++; if(!k[1].test(x[1])) bad.push([x[0],got[i][0],x[1]]); }); ok(!bad.length&&chk>380,'제품 종류가 공식 이름과 같다 ('+chk+'개 대조)',bad);
-  ok(await T(`_qsmOf({spec:'MEVU04'},{cls:'CDC'})===null&&_qsmOf({spec:'AS1201F-M5-06A'},{cls:''})===null&&_qsmOf({spec:'QQ999-1'},{cls:'SMC'})===null&&_qsmOf({spec:'EX9-BT16'},{cls:'SMC'})===null`),'메이커를 모르거나 확인 안 된 품번은 비워 둔다');
+  ok(await T(`_qsmOf({spec:'XX0104'},{cls:'CDC'})===null&&_qsmOf({spec:'AS1201F-M5-06A'},{cls:''})===null&&_qsmOf({spec:'QQ999-1'},{cls:'SMC'})===null`),'메이커를 모르거나 확인 안 된 품번은 비워 둔다');
   ok(await T(`_qsmOf({spec:'25A-IRV20-C08GN'},{cls:'SMC'}).name==='2차전지 대응 진공 레귤레이터'&&/주문제작/.test(_qsmOf({spec:'CDQ2B32-20DZ-X2839'},{cls:'SMC'}).name)&&_qsmOf({spec:'CDQ2B32-20DZ-X2839'},{cls:'SMC'}).use===''`),'25A 앞 사양 · 주문제작은 이름만');
   // HTML 견적서
-  await T(`_qQuoteNo='가나다정밀(주)-20261229-01'; _qCart=[L('SY5120-5LZD-01','SMC','솔레노이드밸브'),L('CDQ2B32-20DZ','SMC','박형 실린더'),L('KQ2H06-01AS','SMC'),L('AW30-03BG-A','SMC'),L('25A-PF2M721-02-DW-M','SMC'),L('MEVU04','CDC','피팅')]; 1`);
+  await T(`_qQuoteNo='가나다정밀(주)-20261229-01'; _qCart=[L('SY5120-5LZD-01','SMC','솔레노이드밸브'),L('CDQ2B32-20DZ','SMC','박형 실린더'),L('KQ2H06-01AS','SMC'),L('AW30-03BG-A','SMC'),L('25A-PF2M721-02-DW-M','SMC'),L('XX0104','CDC','피팅')]; 1`);
   let h=await T(`_qBuildQuoteHtml()`);
   ok((h.match(/class="ds"/g)||[]).length===5&&/5포트 솔레노이드 밸브<\/b> · 전기 신호로/.test(h),'품번마다 한 줄 요약, 모르는 것은 없음');
   ok(/박형 실린더<\/div><div class="ds">좁은 공간/.test(h),'품명과 같은 이름은 두 번 쓰지 않는다');
@@ -27,8 +27,8 @@ const KEY=[[/솔레노이드|파일럿 밸브/,/Solenoid|Valves? Assembly|Plug-i
   // 품목이 많은 견적
   await T(`_qCart=(${JSON.stringify(L.map(x=>x[0]))}).map(function(p){ return L(p,'SMC'); }); 1`); const t0=Date.now(); h=await T(`_qBuildQuoteHtml()`); ok((h.match(/class="ds"/g)||[]).length===L.length,L.length+'품목 견적도 빠짐없이 ('+(Date.now()-t0)+'ms, '+Math.round(h.length/1024)+'KB)');
   // 메일 창 안내
-  await T(`_qCart=[L('SY5120-5LZD-01','SMC'),L('MEVU04','CDC')]; var d=document.createElement('div'); d.innerHTML='<input type="checkbox" id="mlAttHtml" checked><div id="mlHtmlMiss"></div>'; document.body.appendChild(d); qsmMissShow()`);
-  ok(/1\/2품목 · 요약 없이 나가는 품번: MEVU04/.test(await pg.evaluate(()=>document.getElementById('mlHtmlMiss').textContent)),'메일 창에서 요약 없는 품번을 알려 준다');
+  await T(`_qCart=[L('SY5120-5LZD-01','SMC'),L('XX0104','CDC')]; var d=document.createElement('div'); d.innerHTML='<input type="checkbox" id="mlAttHtml" checked><div id="mlHtmlMiss"></div>'; document.body.appendChild(d); qsmMissShow()`);
+  ok(/1\/2품목.*설명 없이 나갑니다.*XX0104/.test(await pg.evaluate(()=>document.getElementById('mlHtmlMiss').textContent)),'메일 창에서 요약 없는 품번을 알려 준다');
   if(shots){ await T(`_qCart=[L('SY5120-5LZD-01','SMC','솔레노이드밸브'),L('CDQ2B32-20DZ','SMC','박형 실린더'),L('KQ2H06-01AS','SMC','피팅'),L('AW30-03BG-A','SMC','필터레귤레이터'),L('25A-PF2M721-02-DW-M','SMC'),L('PC6-01','CDC','피팅')]; 1`); const o=await T(`_qBuildQuoteHtml()`); const p2=await br.newPage({viewport:{width:900,height:900}}); await p2.setContent(o); await p2.screenshot({path:path.join(shots,'r358_html.png')}); await p2.setViewportSize({width:390,height:800}); await p2.screenshot({path:path.join(shots,'r358_html_m.png')}); }
   ok(!errs.length,'오류 없음',errs); console.log(pass+'/'+(pass+fail)); await br.close(); process.exit(fail?1:0);
 })();

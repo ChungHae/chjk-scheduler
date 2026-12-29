@@ -2764,8 +2764,9 @@
   <button class="sub-tab" data-page="rules">내규</button><!-- r328: 대카테고리에서 사내 안으로 -->
 </nav>
 <nav class="sub-nav" id="orderSubNav" style="display:none"><!-- r338 발주 -->
-  <button class="sub-tab" data-page="order">대성 발주</button>
-  <button class="sub-tab" data-page="dsstatus">대성 발주현황</button><!-- r339 -->
+  <button class="sub-tab" data-page="order">발주</button>
+  <button class="sub-tab" data-page="dsstatus">대성</button><!-- r339 -->
+  <button class="sub-tab" data-page="cdc">CDC</button><!-- r351 -->
 </nav>
 <nav class="sub-nav" id="clientsSubNav" style="display:none"><!-- r328 거래처 -->
   <button class="sub-tab" data-page="clients">업체정보</button>
@@ -3149,6 +3150,7 @@
   <!-- 매입처 페이지 -->
   <div id="pageOrder" class="page-section"></div><!-- r267 대성 발주 -->
   <div id="pageDsStatus" class="page-section"></div><!-- r339 대성 발주현황 -->
+  <div id="pageCdc" class="page-section"></div><!-- r351 CDC -->
   <div id="pagePurchase" class="page-section">
     <div class="q-toolbar inv-toolbar">
       <span class="inv-flat-label">매입처</span>
@@ -9432,8 +9434,8 @@ function reloadState() {
   function _poDsPrice(l){ var p=Number(l.price)||Number(l.e)||0; if(!(p>0)) return null; return Math.round(p*(1-_poDsRate()/100)); }
   window.poSetRate=function(v){ v=Number(v); if(!(v>=0&&v<90)) return; try{ localStorage.setItem('po_ds_rate', String(v)); }catch(_e){} renderOrderPage(); };
   window.poSetThr=function(v){ v=Number(v); if(!(v>=0&&v<90)) return; try{ localStorage.setItem('po_dc_thr', String(v)); }catch(_e){} renderOrderPage(); };
-  window.poSelectThr=function(){ if(!_ds) return; var t=_poThr(); _ds.lines.forEach(function(l){ var dc=_poDc(l); l.on=(l.st==='ok' && dc!=null && dc>=t); }); renderOrderPage(); };
-  window.poSelectAll=function(v){ if(!_ds) return; _ds.lines.forEach(function(l){ l.on=!!v && l.st==='ok'; }); renderOrderPage(); };
+  window.poSelectThr=function(){ if(!_ds) return; var t=_poThr(); _poVLines('ds').forEach(function(l){ var dc=_poDc(l); l.on=(l.st==='ok' && dc!=null && dc>=t); }); renderOrderPage(); };
+  window.poSelectAll=function(v){ if(!_ds) return; _poVLines('ds').forEach(function(l){ l.on=!!v && l.st==='ok'; }); renderOrderPage(); };
   window.dsDel=function(k){ if(!_ds||_ds.done||!_ds.lines[k]) return; _ds.lines.splice(k,1); renderOrderPage(); };
   function _poNew(){
     var br=_dsBranch();
@@ -9577,7 +9579,7 @@ function reloadState() {
     var quotes=_poQuotes().filter(function(x){ if(!ql) return true; return String(x.vname||'').toLowerCase().replace(/\s+/g,'').indexOf(ql)>=0; })
       .sort(function(a,b){ return (b.upd||b.savedAt||0)-(a.upd||a.savedAt||0); }).slice(0, ql?40:15);
     var qrows=quotes.map(function(x){
-      var ds=(x.dsOrders||[]).length;
+      var _cn=(x.dsOrders||[]).filter(function(o){ return o.v==='cdc'; }).length, ds=(x.dsOrders||[]).length-_cn;   // r352
       return '<tr'+(x.id===d.qid?' class="po-cur"':'')+'>'
         +'<td class="c" style="white-space:nowrap">'+esc(_poYmd(x.savedAt||x.upd))+'</td>'
         +'<td style="font-weight:700;color:#14305c">'+esc(x.title||'')+'</td>'
@@ -9585,23 +9587,25 @@ function reloadState() {
         +'<td class="r">'+(x.count||0)+'</td>'
         +'<td class="r">'+_dsFmt(x.total||0)+'</td>'
         +'<td class="c">'+esc(x.savedBy||'')+'</td>'
-        +'<td class="c">'+(ds?'<span class="po-chip" style="color:#c2410c;background:#fff7ed;border:1px solid #fed7aa" title="'+_poA((x.dsOrders||[]).map(function(o){ return _poYmd(o.at)+' '+(o.no||'')+' '+(o.n||0)+'품목'; }).join('\n'))+'">대성 발주 '+ds+'</span>':'')+'</td>'
+        +'<td class="c">'+(ds?'<span class="po-chip" style="color:#c2410c;background:#fff7ed;border:1px solid #fed7aa" title="'+_poA((x.dsOrders||[]).filter(function(o){ return o.v!=='cdc'; }).map(function(o){ return _poYmd(o.at)+' '+(o.no||'')+' '+(o.n||0)+'품목'; }).join('\n'))+'">대성 발주 '+ds+'</span>':'')+(_cn?' <span class="po-chip" style="color:#6d28d9;background:#f5f3ff;border:1px solid #ddd6fe" title="'+_poA((x.dsOrders||[]).filter(function(o){ return o.v==='cdc'; }).map(function(o){ return _poYmd(o.at)+' '+(o.no||'')+' '+(o.n||0)+'품목'; }).join('\n'))+'">CDC 발주 '+_cn+'</span>':'')+'</td>'
         +'<td class="c" style="padding:4px 8px"><button class="btn" onclick="poLoadQuote(\''+_poA(x.id)+'\')" style="padding:3px 12px;font-size:12px">'+(x.id===d.qid?'다시 불러오기':'불러오기')+'</button></td></tr>';
     }).join('');
     var top='<div class="po-toolbar"><span class="po-lb">업체명</span>'
       +'<input id="poVendor" class="po-flat" list="poVendorList" value="'+esc(d.vname)+'" placeholder="업체명 검색 (견적을 저장한 업체)…" autocomplete="off" oninput="poVendorInput(this.value)">'
       +'<datalist id="poVendorList">'+vlist.slice(0,300).map(function(v){ return '<option value="'+_poA(v)+'">'; }).join('')+'</datalist>'
       +'<span class="po-cnt">'+(ql?('견적 '+quotes.length+'건'):'최근 견적 15건')+'</span>'
-      +'<span style="flex:1"></span><span class="po-sub"><b style="font-size:13px;color:#c2410c">대성산업 발주</b> · WMIS · SMC · 저장하면 바로 접수</span>'
+      +'<span style="flex:1"></span><span class="po-sub"><b style="font-size:13px;color:#c2410c">대성산업 발주</b> · WMIS · SMC · <b style="font-size:13px;color:#6d28d9">CDC 발주</b> · 저장하면 바로 접수</span>'
       +((d.lines.length||_isAdmin())?'<span class="po-div"></span>':'')
-      +(d.lines.length?'<button class="btn po-tbtn" onclick="poReset()">새 발주</button>':'')+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button>':'')+'</div>';
+      +(d.lines.length?'<button class="btn po-tbtn" onclick="poReset()">새 발주</button>':'')+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button><button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')+'</div>';
     var sec1='<div class="po-sec"><div class="po-sh">① 업체 · 견적 선택</div>'
-      +'<div class="po-tw po-scroll"><table class="po-tbl" style="table-layout:fixed"><thead><tr><th style="width:10%">날짜</th><th style="width:19%">견적번호</th><th style="width:17%">업체</th><th style="width:6%">품목</th><th style="width:13%">공급가</th><th style="width:10%">작성</th><th style="width:12%">대성 발주</th><th style="width:13%">불러오기</th></tr></thead><tbody>'
+      +'<div class="po-tw po-scroll"><table class="po-tbl" style="table-layout:fixed"><thead><tr><th style="width:10%">날짜</th><th style="width:19%">견적번호</th><th style="width:17%">업체</th><th style="width:6%">품목</th><th style="width:13%">공급가</th><th style="width:10%">작성</th><th style="width:12%">발주</th><th style="width:13%">불러오기</th></tr></thead><tbody>'
       +(qrows||'<tr><td colspan="8" class="po-emp">'+(ql?'이 업체의 저장된 견적이 없습니다.':'저장된 견적이 없습니다.')+'</td></tr>')+'</tbody></table></div></div>';
     // ② 발주 품목
     var dsRate=_poDsRate(), thr=_poThr();
-    var sum=0, sumDs=0, cnt=0, cntNo=0; d.lines.forEach(function(l){ if(l.on&&l.st==='none'&&d.tmpOk) cntNo++; if(l.on&&l.st==='ok'){ cnt++; sum+=(Number(l.price)||0)*l.qty; sumDs+=(_poDsPrice(l)||0)*l.qty; } });
+    var sum=0, sumDs=0, cnt=0, cntNo=0; _poVLines('ds').forEach(function(l){ if(l.on&&l.st==='none'&&d.tmpOk) cntNo++; if(l.on&&l.st==='ok'){ cnt++; sum+=(Number(l.price)||0)*l.qty; sumDs+=(_poDsPrice(l)||0)*l.qty; } });
+    var vt=d.vt||'ds';   // r352 발주처 탭
     var rows=d.lines.map(function(l,k){
+      if(_poVOf(l)!=='ds') return '';
       var st=l.st==='ok'?'<span style="color:#15803d">✔ '+esc(l.code||'')+'</span>'+(l.pnUsed?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':''):l.st==='none'?'<span style="color:#dc2626">대성에 없음</span>'+((l.on&&_ds.tmpOk)?'<div style="font-size:10.5px;color:#b45309;font-weight:700">임시품번으로 발주</div>':'')+((l.cands&&l.cands.length)?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.slice(0,3).map(function(c){ return '<a href="javascript:;" onclick="dsPickCand('+k+',\''+_poA(c.code)+'\')" style="color:#1B3A6B">'+esc(c.pn||c.code)+'</a>'; }).join(', ')+'</div>':''):l.st==='err'?'<span style="color:#9ca3af">대성 미확인</span>':'<span style="color:#9ca3af">확인 중…</span>';
       var dc=_poDc(l), dsP=_poDsPrice(l), hi=(dc!=null&&dc>=thr);
       var dcTxt=dc==null?'<span style="color:#cbd5e1">-</span>':'<span class="po-chip" style="'+(hi?'background:#dcfce7;color:#15803d':'background:#f1f5f9;color:#64748b')+'">'+dc+'%</span>';
@@ -9616,15 +9620,15 @@ function reloadState() {
         +'<td class="r">'+_dsFmt(l.sell)+'</td>'
         +'<td class="r" style="color:#c2410c;font-weight:700" title="대리점가 '+_dsFmt(l.price||l.e)+' × (1−'+dsRate+'%)">'+_dsFmt(dsP)+(gain!=null&&gain!==0?'<div style="font-size:10.5px;font-weight:400;color:'+(gain>0?'#15803d':'#dc2626')+'">구매가보다 '+_dsFmt(Math.abs(gain))+(gain>0?' 싸게':' 비싸게')+'</div>':'')+'</td>'
         +'<td style="font-size:11.5px;color:#374151">'+_dsStockTxt(l.stock)+'</td>'
-        +'<td style="font-size:12px">'+st+'</td>'
+        +'<td style="font-size:12px">'+st+'</td><td class="po-inc">'+_poMoveSel(k)+'</td>'
         +'<td class="c" style="padding:4px"><button class="btn po-del" onclick="dsDel('+k+')" title="이 줄 빼기" style="padding:1px 8px;color:#dc2626;border-color:#fecaca">×</button></td></tr>';
     }).join('');
-    var tools=d.lines.length?('<span class="po-div"></span><span class="po-lb">대성 DC</span><input type="number" id="poDsRate" class="po-flat" value="'+dsRate+'" min="0" max="89" onchange="poSetRate(this.value)"><span style="font-weight:400">%</span>'
+    var tools=d.lines.length?(_poVSeg()+'<span class="po-div"></span><span class="po-lb">대성 DC</span><input type="number" id="poDsRate" class="po-flat" value="'+dsRate+'" min="0" max="89" onchange="poSetRate(this.value)"><span style="font-weight:400">%</span>'
       +'<span class="po-div"></span><span class="po-lb">견적 DC</span><input type="number" id="poThr" class="po-flat" value="'+thr+'" min="0" max="89" onchange="poSetThr(this.value)"><span style="font-weight:400">% 이상</span>'
-      +'<button class="btn" onclick="poSelectThr()">이상만 선택</button><button class="btn" onclick="poSelectAll(true)">전체 선택</button><button class="btn" onclick="poSelectAll(false)">선택 해제</button>'
-      +'<span style="flex:1"></span><span class="po-note">견적 DC = 1 − 구매가 ÷ E가 · 대성가 = 대리점가 × (1 − 대성 DC)</span>'):'';
+      +'<button class="btn po-selb" onclick="poSelectThr()">이상만 선택</button><button class="btn po-selb" onclick="poSelectAll(true)">전체 선택</button><button class="btn po-selb" onclick="poSelectAll(false)">선택 해제</button>'
+      +'<span style="flex:1"></span><span class="po-note">견적 DC = 1 − 구매가 ÷ E가 · 매입가 = 대성 대리점가 × (1 − 대성 DC)</span>'):'';
     var sec2='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+tools+'</div>'
-      +(d.lines.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>E가</th><th>구매가</th><th>견적 DC</th><th>판매가</th><th>대성가</th><th>대성 재고</th><th>대성 코드</th><th style="width:44px"></th></tr></thead><tbody>'+rows+'</tbody></table></div>')
+      +(d.lines.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>E가</th><th>구매가</th><th>견적 DC</th><th>판매가</th><th title="대리점가 × (1 − 대성 DC)">매입가</th><th>재고</th><th>품목코드</th><th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">대성 품목이 없습니다.</td></tr>')+'</tbody></table></div>')
         :'<div class="po-tw"><table class="po-tbl"><tbody><tr><td class="po-emp">위에서 견적을 [불러오기] 하면 품목이 여기에 나옵니다.</td></tr></tbody></table></div>')
       +'</div>';
     // ③ 배송 · 발주 — 견적 아래 NEGO·합계·비고 줄처럼 '이름 칸 | 바로 입력' 표
@@ -9640,51 +9644,53 @@ function reloadState() {
       +'<tr><th>기타요청사항</th><td colspan="3">'+FI('dsRemk',d.remk,'_ds.remk=this.value')+'</td></tr>'
       +'</tbody></table></div>'
       +'<div id="dsMsg" class="po-msg">'+(d.msg||'')+'</div>'
-      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+(cnt+cntNo)+'</b>품목'+(cntNo?' <span style="color:#b45309">(임시품번 '+cntNo+' 포함 · 합계 제외)</span>':'')+' · 대성가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
+      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+(cnt+cntNo)+'</b>품목'+(cntNo?' <span style="color:#b45309">(임시품번 '+cntNo+' 포함 · 합계 제외)</span>':'')+' · 매입가 합계 <b>'+_dsFmt(sumDs)+'</b>원 <span style="font-size:11px;color:#6b7280">(대리점가 '+_dsFmt(sum)+' · 부가세 별도)</span></span>'
       +'<span><button class="btn" onclick="_dsLookup()" '+(d.busy?'disabled':'')+'>대성 다시 확인</button> <button class="btn po-go" id="dsGo" onclick="dsSubmit()" '+((d.busy||!(cnt||cntNo)||d.done)?'disabled':'')+'>'+(d.done?'발주 완료':'대성에 발주')+'</button></span></div>'
       +'</div>');
     // ④ 최근 대성 발주
     var hist=[]; _poQuotes().forEach(function(x){ (x.dsOrders||[]).forEach(function(o){ hist.push({o:o, q:x}); }); });
     hist.sort(function(a,b){ return (b.o.at||0)-(a.o.at||0); });
-    var sec4='<div class="po-sec" style="margin-bottom:24px"><div class="po-sh">최근 대성 발주</div>'
-      +(hist.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:96px">날짜</th><th>대성 주문번호</th><th>업체</th><th>견적번호</th><th style="width:60px">품목</th><th style="width:130px">대리점가 합계</th><th style="width:70px">배송</th><th style="width:80px">담당</th></tr></thead><tbody>'
-        +hist.slice(0,20).map(function(h){ var o=h.o; return '<tr><td class="c">'+esc(_poYmd(o.at))+'</td><td style="font-weight:700;color:#c2410c">'+esc(o.no||'')+'</td><td>'+esc(h.q.vname||'')+'</td><td>'+esc(h.q.title||'')+'</td><td class="r" title="'+_poA((o.items||[]).join('\n'))+'">'+(o.n||0)+'</td><td class="r">'+_dsFmt(o.sum||0)+'</td><td class="c">'+esc(o.branch||'')+'</td><td class="c">'+esc(o.by||'')+'</td></tr>'; }).join('')
+    var sec4='<div class="po-sec" style="margin-bottom:24px"><div class="po-sh">최근 발주</div>'
+      +(hist.length?('<div class="po-tw"><table class="po-tbl"><thead><tr><th style="width:96px">날짜</th><th style="width:70px">발주처</th><th>주문번호</th><th>업체</th><th>견적번호</th><th style="width:60px">품목</th><th style="width:130px">합계</th><th style="width:70px">배송</th><th style="width:80px">담당</th></tr></thead><tbody>'
+        +hist.slice(0,20).map(function(h){ var o=h.o; return '<tr><td class="c">'+esc(_poYmd(o.at))+'</td><td class="c">'+_poVName(o.v)+'</td><td style="font-weight:700;color:'+(o.v==='cdc'?'#6d28d9':'#c2410c')+'">'+esc(o.no||'')+'</td><td>'+esc(h.q.vname||'')+'</td><td>'+esc(h.q.title||'')+'</td><td class="r" title="'+_poA((o.items||[]).join('\n'))+'">'+(o.n||0)+'</td><td class="r">'+_dsFmt(o.sum||0)+'</td><td class="c">'+esc(o.branch||'')+'</td><td class="c">'+esc(o.by||'')+'</td></tr>'; }).join('')
         +'</tbody></table></div>'):'<div class="po-none">아직 없습니다.</div>')+'</div>';
     var keep=document.activeElement&&document.activeElement.id==='poVendor'?document.activeElement.selectionStart:null;
-    pg.innerHTML='<div class="po-wrap">'+top+sec1+sec2+sec3+sec4+'</div>';
+    pg.innerHTML='<div class="po-wrap">'+top+sec1+((d.lines.length&&vt!=='ds')?_poOtherSecs(vt):sec2+(_poVLines('ds').length?sec3:''))+sec4+'</div>';
     if(keep!=null){ var vi=document.getElementById('poVendor'); if(vi){ vi.focus(); try{ vi.setSelectionRange(keep,keep); }catch(_e){} } }
   };
   var _poVT=null;
   window.poVendorInput=function(v){ if(!_ds) _poNew(); _ds.vname=v; clearTimeout(_poVT); _poVT=setTimeout(function(){ renderOrderPage(); }, 180); };
-  window.poReset=function(){ var v=_ds?_ds.vname:''; _poNew(); _ds.vname=v; renderOrderPage(); };
+  window.poReset=function(){ if(_ds&&(_ds.busy||_poC().busy)) return; if(_ds&&_poC().unsure&&!confirm('CDC 주문이 들어갔는지 아직 확인하지 못했습니다. 그래도 새로 시작할까요?')) return; var v=_ds?_ds.vname:''; _poNew(); _ds.vname=v; renderOrderPage(); };
   window.poLoadQuote=async function(id){
     var meta=_poQuotes().find(function(x){ return x.id===id; }); if(!meta) return;
     if(!_ds) _poNew();
-    if(_ds.busy) return;
+    if(_ds.busy||_poC().busy) return;
     _ds.busy=true; _ds.msg='견적 품목 불러오는 중…'; renderOrderPage();
+    if(!_qPriceIdx){ try{ await _qBuildPriceIdx(); }catch(_e){} }   // r352 메이커 판별용
     var items=await _qsBlobGet(id);
     if(!Array.isArray(items)){ _ds.busy=false; _ds.msg='<span style="color:#dc2626">이 견적의 품목을 불러오지 못했습니다.</span>'; renderOrderPage(); return; }
     var v=_ds.vname; _poNew(); _ds.vname=v||meta.vname||'';
     _ds.qid=id; _ds.qno=meta.title||''; _ds.qvname=meta.vname||'';
     var _n=function(v){ if(v==null||v==='') return null; var x=Number(String(v).replace(/[^\d.\-]/g,'')); return isNaN(x)?null:x; };
-    _ds.lines=items.map(function(c){ return {pn:String((c&&c.spec)||'').trim(), qty:Math.max(1,Math.round(_n(c&&c.qty)||1)), alt:!!(c&&c.altOf), off:!!(c&&c.altOff), e:_n(c&&c.e), buy:_n(c&&c.buy), sell:_n(c&&c.sell), small:!!(c&&c.small)}; })
-      .filter(function(x){ return x.pn && !x.off; }).map(function(x){ return {pn:x.pn, qty:x.qty, alt:x.alt, e:x.e, buy:x.buy, sell:x.sell, small:x.small, on:true, st:'wait'}; });
+    _ds.lines=items.map(function(c){ return {pn:String((c&&c.spec)||'').trim(), qty:Math.max(1,Math.round(_n(c&&c.qty)||1)), alt:!!(c&&c.altOf), off:!!(c&&c.altOff), e:_n(c&&c.e), buy:_n(c&&c.buy), sell:_n(c&&c.sell), small:!!(c&&c.small), mk:String((c&&(c.mk||(c.info&&c.info.maker)))||'')}; })
+      .filter(function(x){ return x.pn && !x.off; }).map(function(x){ return {v:_poGuessV(x.pn,x.mk), pn:x.pn, qty:x.qty, alt:x.alt, e:x.e, buy:x.buy, sell:x.sell, small:x.small, on:true, st:'wait'}; });
     _ds.remk='';   // r270: 기타요청사항은 비워 둔다 (사용자 11-13)
     if(!_ds.lines.length){ _ds.msg='<span style="color:#b45309">이 견적에 품번이 있는 줄이 없습니다.</span>'; renderOrderPage(); return; }
-    _dsLookup();
+    _ds.vt=(_poWant&&_poVLines(_poWant).length)?_poWant:(_PO_V.find(function(x){ return _poVLines(x[0]).length; })||_PO_V[0])[0]; _poWant='';
+    _dsLookup(); if(_poVLines('cdc').length) _poCdcLookup();
   };
   async function _dsLookup(){
-    if(!_ds||!_ds.lines.length) return; _ds.busy=true; _ds.msg='대성에서 품번 확인 중…'; renderOrderPage();
+    var _DL=_poVLines('ds'), _d0=_ds; if(!_DL.length){ if(_ds) renderOrderPage(); return; } _ds.busy=true; _ds.msg='대성에서 품번 확인 중…'; renderOrderPage();
     try{
-      var j=await _dsCall('/lookup', {items:_ds.lines.map(function(l){ return {pn:l.pn, qty:l.qty}; })});
+      var j=await _dsCall('/lookup', {items:_DL.map(function(l){ return {pn:l.pn, qty:l.qty}; })}); if(_d0!==_ds) return;
       _ds.tmpOk=Number(j.ver||0)>=4;   // r323: 서버 v4 = 임시품번 발주 가능
-      (j.items||[]).forEach(function(it, k){ var l=_ds.lines[k]; if(!l) return;
+      (j.items||[]).forEach(function(it, k){ var l=_DL[k]; if(!l||_poVOf(l)!=='ds') return;
         if(it.found){ l.st='ok'; l.code=it.code; l.name=it.name||''; l.price=it.price; l.stock=it.stock||null; l.cands=null; l.pnUsed=''; }
         else { l.st='none'; l.on=!!_ds.tmpOk; l.code=''; l.cands=it.cands||[]; } });   // r323: 임시품번으로 기본 포함
       if(j.deliv&&j.deliv.deliPlace){ _ds.def=j.deliv; if(_ds.deli.branch==='서울'&&!_ds.deliEdited) _ds.deli=_dsDeliOf('서울', j.deliv); }
-      var nf=_ds.lines.filter(function(l){ return l.st==='none'; }).length;
+      var nf=_DL.filter(function(l){ return l.st==='none'; }).length;
       _ds.msg=nf?(_ds.tmpOk?('<span style="color:#b45309">대성 코드가 없는 품번 '+nf+'개는 <b>임시품번</b>(신규상품)으로 같이 발주합니다. 단가는 대성에서 정합니다. (비슷한 품번을 누르면 대성 코드로 · 체크를 끄면 뺌)</span>'):('<span style="color:#dc2626">대성 코드가 없는 품번 '+nf+'개 — 임시품번 발주는 서버 갱신(v4) 뒤에 됩니다. 지금은 빼고 발주합니다.</span>')):'<span style="color:#15803d">모든 품번을 대성에서 찾았습니다.</span>';
-    }catch(e){ var em=String(e&&e.message||e); _ds.msg='<span style="color:#dc2626">대성 확인 실패: '+esc(em)+'</span>'+(/설정|아이디|로그인/.test(em)?' <span style="color:#6b7280">— 관리자가 [대성 설정]에 대성 아이디·비밀번호를 넣은 뒤 [대성 다시 확인]. 견적의 E가·구매가·판매가는 그대로 볼 수 있습니다.</span>':''); _ds.lines.forEach(function(l){ if(l.st==='wait') l.st='err'; }); }
+    }catch(e){ if(_d0!==_ds) return; var em=String(e&&e.message||e); _ds.msg='<span style="color:#dc2626">대성 확인 실패: '+esc(em)+'</span>'+(/설정|아이디|로그인/.test(em)?' <span style="color:#6b7280">— 관리자가 [대성 설정]에 대성 아이디·비밀번호를 넣은 뒤 [대성 다시 확인]. 견적의 E가·구매가·판매가는 그대로 볼 수 있습니다.</span>':''); _DL.forEach(function(l){ if(l.st==='wait') l.st='err'; }); }
     _ds.busy=false; renderOrderPage();
   }
   window._dsLookup=_dsLookup;
@@ -9695,13 +9701,14 @@ function reloadState() {
   window.dsPickCand=function(k,code){ if(!_ds||!_ds.lines[k]) return; var c=(_ds.lines[k].cands||[]).find(function(x){ return x.code===code; }); if(!c) return; var l=_ds.lines[k]; l.st='ok'; l.on=true; l.code=c.code; l.name=c.name||''; l.price=c.price; l.stock=c.stock||null; l.pnUsed=c.pn||''; renderOrderPage(); };
   window.dsSubmit=async function(){
     if(!_ds||_ds.busy||_ds.done) return; var d=_ds;
-    var items=d.lines.filter(function(l){ return l.on&&l.st==='ok'; }).map(function(l){ return {code:l.code, qty:l.qty, pn:l.pnUsed||l.pn}; });
-    var noc=d.tmpOk?d.lines.filter(function(l){ return l.on&&l.st==='none'; }).map(function(l){ return {code:'', tmp:true, qty:l.qty, pn:l.pn}; }):[];   // r323 임시품번 줄
+    var _DL=_poVLines('ds');   // r352
+    var items=_DL.filter(function(l){ return l.on&&l.st==='ok'; }).map(function(l){ return {code:l.code, qty:l.qty, pn:l.pnUsed||l.pn}; });
+    var noc=d.tmpOk?_DL.filter(function(l){ return l.on&&l.st==='none'; }).map(function(l){ return {code:'', tmp:true, qty:l.qty, pn:l.pn}; }):[];   // r323 임시품번 줄
     if(!items.length && !noc.length) return;
     var codes={}; for(var i=0;i<items.length;i++){ if(codes[items[i].code]){ d.msg='<span style="color:#dc2626">같은 대성 코드가 두 줄 있습니다 ('+esc(items[i].pn)+'). 한 줄로 합쳐 주세요.</span>'; renderOrderPage(); return; } codes[items[i].code]=1; }
     if(!d.deli.addr||!d.deli.tel){ d.msg='<span style="color:#dc2626">도착지와 전화번호를 넣어 주세요.</span>'; renderOrderPage(); return; }
-    var sum=0; d.lines.forEach(function(l){ if(l.on&&l.st==='ok') sum+=(Number(l.price)||0)*l.qty; });
-    if(!confirm('대성산업에 발주합니다. 저장하면 바로 대성에 접수됩니다.\n\n'+items.length+'품목'+(noc.length?(' + 임시품번 '+noc.length+'품목('+noc.map(function(x){ return x.pn+'×'+x.qty; }).join(', ')+')'):'')+' · 대리점가 합계 '+_dsFmt(sum)+'원 (부가세 별도) · 대성가 '+_dsFmt(d.lines.reduce(function(a,l){ return a+((l.on&&l.st==='ok')?(_poDsPrice(l)||0)*l.qty:0); },0))+'원\n납품처: '+d.deli.type+' / '+d.deli.cmpy+'\n도착지: '+d.deli.addr+'\n납품요청일: '+d.deliDate+'\n\n발주할까요?')) return;
+    var sum=0; _DL.forEach(function(l){ if(l.on&&l.st==='ok') sum+=(Number(l.price)||0)*l.qty; });
+    if(!confirm('대성산업에 발주합니다. 저장하면 바로 대성에 접수됩니다.\n\n'+items.length+'품목'+(noc.length?(' + 임시품번 '+noc.length+'품목('+noc.map(function(x){ return x.pn+'×'+x.qty; }).join(', ')+')'):'')+' · 대리점가 합계 '+_dsFmt(sum)+'원 (부가세 별도) · 대성가 '+_dsFmt(_DL.reduce(function(a,l){ return a+((l.on&&l.st==='ok')?(_poDsPrice(l)||0)*l.qty:0); },0))+'원\n납품처: '+d.deli.type+' / '+d.deli.cmpy+'\n도착지: '+d.deli.addr+'\n납품요청일: '+d.deliDate+'\n\n발주할까요?')) return;
     d.busy=true; d.msg='대성에 저장 중…'; renderOrderPage();
     try{
       var j=await _dsCall('/order', {deli:{type:d.deli.type, cmpy:d.deli.cmpy, addr:d.deli.addr, tel:d.deli.tel}, deliDate:d.deliDate, remk:d.remk, items:items.concat(noc)});
@@ -9712,11 +9719,11 @@ function reloadState() {
     }catch(e){ d.msg='<span style="color:#dc2626">발주 실패: '+esc(e.message||String(e))+'</span>'; }
     d.busy=false; renderOrderPage();
   };
-  function _dsLog(qid, no, items, sum, branch){
+  function _dsLog(qid, no, items, sum, branch, v){
     var who=(typeof _authUser!=='undefined'&&_authUser&&_authUser.name)||'';
     var q=_poQuotes().find(function(x){ return x.id===qid; });
     if(!q) return;
-    q.dsOrders=(q.dsOrders||[]).concat([{at:Date.now(), no:no, by:who, branch:branch, n:items.length, sum:sum, items:items.map(function(x){ return x.pn+'×'+x.qty; })}]);
+    q.dsOrders=(q.dsOrders||[]).concat([Object.assign({at:Date.now(), no:no, by:who, branch:branch, n:items.length, sum:sum, items:items.map(function(x){ return x.pn+'×'+x.qty; })}, v?{v:v}:{})]);
     q.upd=Date.now(); try{ _qsPend[q.id]=Date.now(); }catch(_e){}   // 서버 병합(r250) 때 이 기록이 이기도록
     saveAll();
     try{ _qsScheduleVerify(); }catch(_e2){}
@@ -9941,6 +9948,731 @@ function reloadState() {
       '#pageDsStatus select.po-flat{ width:auto; } #pageDsStatus #dsoMsg{ white-space:normal; min-width:0; }',
       '@media (max-width:900px){ #pageDsStatus .po-toolbar input#dsoQ{ width:200px; } #pageDsStatus .dso-rm{ max-width:200px; } }'
     ].join('\n'); document.head.appendChild(st); })();
+  // ─── r351: 발주 > CDC — CDC 웹발주(order.cdcpneumatics.com) 가격·재고 실시간 조회 + 매입 내역 · 세금계산서 · 외상매입금 · 주문 목록 (조회만) ───
+  //  서버 = 메일 Worker v8 /cdc/*. CDC 아이디·비밀번호 = <_AUTH_BASE>/sched_cdc_cfg {id,pw,url?,key?} (대성 설정과 같은 방식, 관리자만)
+  //  재고는 CDC 화면에 보이지 않고 주문 화면이 내부에서 부르는 재고 조회 값을 쓴다.
+  var _cdcCfg=null;
+  var _cdc={ tab:'stock', q:'', items:[], at:0, busy:false, msg:'', from:'', to:'', pq:'', rg:'', data:{} };
+  async function _cdcLoadCfg(force){
+    if(_cdcCfg && !force) return _cdcCfg;
+    for(var _t=0;_t<2;_t++){
+      try{ var r=await _fbFetch(_fbDbUrl+'/'+_AUTH_BASE+'/sched_cdc_cfg.json'); if(r&&r.ok){ _cdcCfg=(await r.json())||{}; return _cdcCfg; } }catch(_e){}
+      await new Promise(function(res){ setTimeout(res,700); });
+    }
+    _cdcCfg=null; return {_loadErr:true};
+  }
+  async function _cdcConn(){
+    var cfg=await _cdcLoadCfg(); if(!cfg||cfg._loadErr) throw new Error('CDC 설정을 불러오지 못했습니다. 잠시 후 다시 시도하세요');
+    var url=cfg.url, key=cfg.key;
+    if(!url||!key){ var m=null; try{ m=await _mailLoadCfg(); }catch(_e){} if(m&&!m._loadErr){ url=url||m.url; key=key||m.key; } }
+    if(!url||!key) throw new Error('서버 연결 설정 필요 — 관리자가 견적 > 다운로드 > [메일 설정]에 서버 주소·열쇠를 넣어야 합니다');
+    if(!cfg.id||!cfg.pw) throw new Error('CDC 아이디·비밀번호 설정 필요 — 관리자가 [CDC 설정]에서 넣어 주세요');
+    return { url:String(url).replace(/\/+$/,''), key:key, cred:{id:cfg.id, pw:cfg.pw} };
+  }
+  async function _cdcPost(c, path, body){
+    var r=await fetch(c.url+'/cdc'+path, {method:'POST', headers:{'Content-Type':'application/json','X-Mail-Key':c.key}, body:JSON.stringify(Object.assign({cred:c.cred}, body||{}))});
+    var j=null; try{ j=await r.json(); }catch(_e){}
+    if((!j&&r.status===404) || (j&&r.status===404&&j.error==='not found')){ var e4=new Error('서버가 옛 버전입니다 — Cloudflare 의 메일 Worker(chjk-mail) 코드를 저장소 mail/worker.js(v11)로 바꿔 주세요'); e4.sure=true; throw e4; }
+    if(!j) throw new Error('서버 응답 이상 (HTTP '+r.status+')');
+    if(!j.ok){ var e5=new Error(j.error||('HTTP '+r.status)); e5.sure=!j.unknown; throw e5; }   // r352: sure = 주문이 들어가지 않은 것이 확실함
+    return j;
+  }
+  window._cdcCall=async function(path, body){ return _cdcPost(await _cdcConn(), path, body); };   // 다른 화면(발주 등)도 쓴다
+  window.cdcOpenCfg=async function(){
+    if(!_isAdmin()){ showInfoModal('권한','CDC 설정은 관리자만 할 수 있습니다.'); return; }
+    var cfg=await _cdcLoadCfg(true);
+    if(cfg._loadErr){ showInfoModal('CDC 설정','저장된 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
+    var I='width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d6e0ec;border-radius:0;font-size:13px;font-family:inherit';
+    var L='font-size:12px;font-weight:700;color:#14305c;margin-bottom:4px';
+    var ov=_mailOverlay('cdcCfgOverlay',
+      '<div style="padding:14px 20px;border-bottom:2px solid #1B3A6B;display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:700;color:#1B3A6B">CDC 설정</span><button class="btn" onclick="document.getElementById(\'cdcCfgOverlay\').style.display=\'none\'">닫기</button></div>'
+      +'<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">'
+      +'<div style="background:#f4f8fe;border:1px solid #d6e0ec;padding:10px 13px;font-size:11.5px;color:#374151;line-height:1.8">CDC 웹발주(order.cdcpneumatics.com) <b>아이디·비밀번호</b>만 넣으면 됩니다. 접속은 메일 발송 서버가 대신 합니다(서버 주소는 메일 설정 것을 그대로 씁니다). 주문은 [대성 발주] 화면에서 [CDC에 발주]를 누르고 확인해야만 들어갑니다.</div>'
+      +'<div><div style="'+L+'">CDC 아이디</div><input id="cdcCfgId" value="'+_poA(cfg.id||'')+'" autocomplete="off" style="'+I+'"></div>'
+      +'<div><div style="'+L+'">CDC 비밀번호</div><input id="cdcCfgPw" type="password" autocomplete="new-password" placeholder="'+(cfg.pw?'저장됨 — 바꿀 때만 입력':'비밀번호')+'" style="'+I+'"></div>'
+      +'<details style="font-size:12px;color:#6b7280"><summary style="cursor:pointer">고급 — 서버를 따로 쓸 때만</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">'
+        +'<input id="cdcCfgUrl" placeholder="서버 주소 (비우면 메일 설정 것)" value="'+_poA(cfg.url||'')+'" style="'+I+'">'
+        +'<input id="cdcCfgKey" type="password" placeholder="열쇠 (비우면 메일 설정 것)" value="'+_poA(cfg.key||'')+'" style="'+I+'"></div></details>'
+      +'<div id="cdcCfgMsg" style="font-size:12px;color:#6b7280;min-height:18px"></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onclick="cdcCfgPing()" style="border-radius:0">연결 확인</button><button class="btn btn-primary" onclick="cdcCfgSave()" style="border-radius:0">저장</button></div></div>', 520);
+    if(ov&&ov.firstChild) ov.firstChild.style.borderRadius='0';
+  };
+  function _cdcCfgForm(){
+    var g=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+    var obj={ id:g('cdcCfgId'), url:g('cdcCfgUrl'), key:g('cdcCfgKey') }; var pw=document.getElementById('cdcCfgPw'); pw=pw?pw.value:'';
+    obj.pw=pw || ((_cdcCfg&&_cdcCfg.pw)||'');
+    return obj;
+  }
+  window.cdcCfgPing=async function(){
+    var m=document.getElementById('cdcCfgMsg'); var f=_cdcCfgForm();
+    if(!f.id||!f.pw){ m.textContent='아이디와 비밀번호를 넣으세요.'; return; }
+    m.textContent='CDC에 로그인해 보는 중…';
+    try{
+      var url=f.url, key=f.key; if(!url||!key){ var mc=await _mailLoadCfg(); if(mc&&!mc._loadErr){ url=url||mc.url; key=key||mc.key; } }
+      if(!url||!key) throw new Error('메일 설정(서버 주소·열쇠)이 없습니다 — 견적 > 다운로드 > [메일 설정] 먼저');
+      var j=await _cdcPost({url:String(url).replace(/\/+$/,''), key:key, cred:{id:f.id, pw:f.pw}}, '/ping');
+      m.innerHTML='<span style="color:#15803d">연결됨</span> · '+esc(j.user||'')+(j.cust?' · '+esc(j.cust):'')+' <span style="color:#6b7280">— [저장]을 누르세요</span>';
+    }catch(e){ m.innerHTML='<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'; }
+  };
+  window.cdcCfgSave=async function(){
+    var m=document.getElementById('cdcCfgMsg'); var f=_cdcCfgForm();
+    if(!f.id||!f.pw){ m.textContent='아이디와 비밀번호를 넣으세요.'; return; }
+    if(f.url && !/^https:\/\//.test(f.url)){ m.textContent='서버 주소는 https:// 로 시작해야 합니다.'; return; }
+    try{ var r=await _fbFetch(_fbDbUrl+'/'+_AUTH_BASE+'/sched_cdc_cfg.json',{method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(f)});
+      if(!r||!r.ok) throw new Error('저장 실패 (HTTP '+(r?r.status:'네트워크')+')'); _cdcCfg=f; m.innerHTML='<span style="color:#15803d">저장했습니다.</span>'; }
+    catch(e){ m.innerHTML='<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'; }
+  };
+  var _CDC_TABS=[['stock','가격·재고'],['purchases','매입 내역'],['taxbills','세금계산서'],['payable','외상매입금'],['orders','주문 목록']];
+  function _cdcKst(off){ return new Date(Date.now()+9*3600000+(off||0)*86400000).toISOString().slice(0,10); }
+  function _cdcN(v){ return (Number(v)||0).toLocaleString('ko-KR'); }
+  function _cdcAt(t){ if(!t) return ''; var d=new Date(t); return ('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  window.renderCdcPage=function(){
+    var box=document.getElementById('pageCdc'); if(!box) return;
+    if(!_cdc.from){ _cdc.from=_cdcKst(-90); _cdc.to=_cdcKst(0); }
+    var t=_cdc.tab;
+    var seg='';
+    var sub='<nav class="sub-nav cdc-subnav">'+_CDC_TABS.map(function(x){ return '<button class="sub-tab'+(t===x[0]?' active':'')+'" onclick="cdcTab(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</nav>';
+    var ctl='';
+    if(t==='stock') ctl='<input class="po-flat" id="cdcQ" placeholder="품번 (예: PLJ 06N) · 여러 개는 쉼표로" value="'+_poA(_cdc.q)+'" onkeydown="if(event.key===\'Enter\') cdcSearch()" autocomplete="off"><button class="btn btn-primary po-tbtn" onclick="cdcSearch()">조회</button>';
+    else if(t==='payable') ctl='<input type="month" class="po-flat" id="cdcFrom" value="'+_poA(_cdc.from.slice(0,7))+'" style="width:128px" onchange="cdcSetRange()"><span class="po-sub" style="display:inline">~</span><input type="month" class="po-flat" id="cdcTo" value="'+_poA(_cdc.to.slice(0,7))+'" style="width:128px" onchange="cdcSetRange()"><button class="btn btn-primary po-tbtn" onclick="cdcLoad()">조회</button>';
+    else ctl='<input type="date" class="po-flat" id="cdcFrom" value="'+_poA(_cdc.from)+'" style="width:128px" onchange="cdcSetRange()"><span class="po-sub" style="display:inline">~</span><input type="date" class="po-flat" id="cdcTo" value="'+_poA(_cdc.to)+'" style="width:128px" onchange="cdcSetRange()">'
+      +'<span class="cdc-rgs">'+[['1m','1개월'],['3m','3개월'],['6m','6개월'],['1y','1년']].map(function(p){ return '<button class="btn po-tbtn cdc-rg'+(_cdc.rg===p[0]?' on':'')+'" onclick="cdcRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
+      +'<button class="btn btn-primary po-tbtn" onclick="cdcLoad()">새로 받기</button>'+(t==='purchases'?'<span class="po-div"></span><input class="po-flat" id="cdcPq" placeholder="품번 검색" value="'+_poA(_cdc.pq)+'" oninput="cdcPq(this.value)" style="width:150px" autocomplete="off">':'');
+    box.innerHTML='<div class="po-wrap"><div class="cdc-head">'+sub+'<div class="po-toolbar"><span class="po-lb">'+((_CDC_TABS.find(function(x){ return x[0]===t; })||['','CDC'])[1])+'</span><span class="po-div"></span>'+ctl+'<span class="po-cnt" id="cdcMsg">'+(_cdc.msg||'')+'</span>'
+      +'<span style="flex:1"></span><button class="btn po-tbtn" onclick="cdcGoOrder()">견적 불러와 발주</button>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
+      +'<button type="button" class="qic" id="cdcExcelBtn" onclick="cdcExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'
+      +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw" id="cdcBody"></div></div></div>';
+    _cdcPaint();
+    if(t!=='stock') _cdcOpen(t);
+  };
+  function _cdcMsg(h){ _cdc.msg=h||''; var m=document.getElementById('cdcMsg'); if(m) m.innerHTML=_cdc.msg; }
+  function _cdcTable(head, rows, foot, cls){ return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'; }
+  function _cdcPaint(){
+    var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdcView(t);
+    if(t==='stock'){
+      var rows=_cdc.items.map(function(x){ var st=x.stock; return '<tr><td class="cdc-pn">'+esc(x.name||x.pn||'')+_cdcSpecHtml(x.name||x.pn)+'</td><td class="c cdc-code">'+esc(x.code||'')+'</td><td class="r">'+(x.found===false?'':_cdcN(x.price))+'</td>'
+        +'<td class="r cdc-stk'+(st===0?' zero':'')+'">'+(x.found===false?'':(st==null?'-':_cdcN(st)))+'</td><td class="r">'+(x.box?_cdcN(x.box):'')+'</td>'
+        +'<td class="c">'+(x.found===false?'<span class="cdc-no">CDC에 없는 품번</span>':(st>0?'<span class="cdc-ok">재고 있음</span>':'<span class="cdc-zero">재고 없음</span>'))+'</td><td class="c cdc-at">'+_cdcAt(_cdc.at)+'</td></tr>'; });
+      b.innerHTML=_cdcTable(['품번','CDC 품목코드','단가','재고','박스 단위','상태','조회 시각'], rows, false)+(!_cdc.items.length?'<div class="cdc-help">품번을 넣고 [조회]를 누르면 CDC에서 지금 단가·재고를 바로 가져옵니다. 일부만 넣어도 비슷한 품번을 최대 10개까지 찾습니다.</div>':'');
+      return;
+    }
+    if(t==='orders'&&_cdcMustWait()){ var me=_cdc.must.err; b.innerHTML='<table class="po-tbl cdc-tbl" id="cdcTbl"><thead><tr><th>주문 목록</th></tr></thead><tbody><tr><td class="po-emp">'+(me?'<b style="color:#dc2626">CDC에서 주문을 받지 못했습니다. 주문이 없다는 뜻이 아닙니다.</b><br>'+esc(me)+'<br><button class="btn" style="margin-top:8px" onclick="cdcMustRetry()">다시 받기</button>':'지금 CDC에 있는 주문을 새로 받는 중입니다…')+'</td></tr></tbody></table>'; return; }
+    if(!d){ b.innerHTML=_cdcTable(['불러오는 중…'],[],false); return; }
+    if(t==='purchases'){
+      var q=String(_cdc.pq||'').trim().toUpperCase().replace(/\s+/g,'');
+      var L=(d.rows||[]).filter(function(r){ return !q || String(r.pn||'').toUpperCase().replace(/\s+/g,'').indexOf(q)>=0; });
+      var sq=0,sa=0,sv=0; L.forEach(function(r){ sq+=r.qty; sa+=r.amt; sv+=r.vat; });
+      b.innerHTML=_cdcTable(['계산서일자','명세서일자','품번','대분류','중분류','구분','수량','단위','단가','공급가액','부가세','비고'], L.map(function(r){ return '<tr><td class="c">'+esc(r.taxDate)+'</td><td class="c cdc-dim">'+esc(r.specDate)+'</td><td class="cdc-pn">'+esc(r.pn)+'</td><td class="cdc-dim">'+esc(r.grp1)+'</td><td class="cdc-dim">'+esc(r.grp2)+'</td><td class="c">'+esc(r.kind)+'</td><td class="r">'+_cdcN(r.qty)+'</td><td class="c">'+esc(r.unit)+'</td><td class="r">'+_cdcN(r.price)+'</td><td class="r">'+_cdcN(r.amt)+'</td><td class="r">'+_cdcN(r.vat)+'</td><td>'+esc(r.memo||'')+'</td></tr>'; }),
+        '<tr><td colspan="6" class="c">합계 '+L.length+'줄</td><td class="r">'+_cdcN(sq)+'</td><td></td><td></td><td class="r">'+_cdcN(sa)+'</td><td class="r">'+_cdcN(sv)+'</td><td class="r">'+_cdcN(sa+sv)+'</td></tr>');
+    } else if(t==='taxbills'){
+      var s1=0,s2=0,s3=0; (d.rows||[]).forEach(function(r){ s1+=r.amt; s2+=r.vat; s3+=r.total; });
+      b.innerHTML=_cdcTable(['발행일','적요','공급가액','부가세','합계','매출전표 No.','국세청 인증번호'], (d.rows||[]).map(function(r){ return '<tr><td class="c">'+esc(r.date)+'</td><td>'+esc(r.desc)+'</td><td class="r">'+_cdcN(r.amt)+'</td><td class="r">'+_cdcN(r.vat)+'</td><td class="r"><b>'+_cdcN(r.total)+'</b></td><td class="c cdc-dim">'+esc(r.slip)+'</td><td class="c cdc-dim">'+esc(r.nts)+'</td></tr>'; }),
+        '<tr><td colspan="2" class="c">합계</td><td class="r">'+_cdcN(s1)+'</td><td class="r">'+_cdcN(s2)+'</td><td class="r">'+_cdcN(s3)+'</td><td></td><td></td></tr>');
+    } else if(t==='payable'){
+      var rows2=[]; (d.groups||[]).forEach(function(g){ (g.rows||[]).forEach(function(r,i){ rows2.push('<tr'+(i===0?' class="cdc-g"':'')+'><td class="c">'+(i===0?'<b>'+esc(g.title)+'</b>':'')+'</td><td>'+esc(r[0])+'</td><td class="r'+(/합계/.test(r[0])?' cdc-b':'')+'">'+_cdcN(r[1])+'</td></tr>'); }); });
+      b.innerHTML=_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay');
+    } else if(t==='orders'){
+      var oRows=[];
+      (d.orders||[]).filter(function(o){ return o.confirm!=='Y'; }).forEach(function(o){ oRows.push('<tr><td class="c">'+esc(o.date)+'</td><td class="c"><span class="cdc-dim">미확정</span></td><td class="c">'+esc(o.orderNo||('순번 '+(o.seq||'')))+'</td><td colspan="4" class="cdc-dim">품목 '+_cdcN(o.n)+'개 · CDC에서 아직 확정 전</td><td class="c">'+esc(o.chulDate||'')+'</td><td>'+esc(o.memo||'')+'</td></tr>'); });
+      (d.confirmed||[]).forEach(function(o){ (o.items||[]).forEach(function(x,k){ oRows.push('<tr'+(k===0?'':' class="cdc-cont"')+'><td class="c">'+(k===0?esc(o.date):'')+'</td><td class="c">'+(k===0?'<span class="cdc-ok">확정</span>':'')+'</td><td>'+esc(x.pn)+'</td><td class="r">'+_cdcN(x.qty)+'</td><td class="r">'+_cdcN(x.price)+'</td><td class="r">'+_cdcN(x.amt)+'</td><td class="c">'+esc(x.code)+'</td><td class="c">'+(k===0?esc(o.arrive||''):'')+'</td><td>'+esc([x.memo, (k===0&&o.direct==='Y')?'직송':''].filter(Boolean).join(' · '))+'</td></tr>'); }); });
+      b.innerHTML=_cdcTable(['주문·확정일','상태','품번 / 주문','수량','단가','금액','CDC 품목코드','도착예정·출고일','비고'], oRows);
+    }
+  }
+  window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; renderCdcPage(); };
+  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
+  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; renderCdcPage(); };   // r356: 저장본에서 거르기만
+  window.cdcPq=function(v){ _cdc.pq=v; _cdcPaint(); };
+  window.cdcSearch=async function(){
+    var el=document.getElementById('cdcQ'); var q=String(el?el.value:_cdc.q).trim(); _cdc.q=q; if(!q){ _cdcMsg('품번을 넣어 주세요.'); return; }
+    if(_cdc.busy) return; _cdc.busy=true; _cdcMsg('<span style="color:#6b7280">CDC에서 조회 중…</span>');
+    try{
+      var pns=q.split(/[,\n;]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+      var j=pns.length>1 ? await _cdcCall('/items',{pns:pns}) : await _cdcCall('/item',{q:q});
+      _cdc.items=j.items||[]; _cdc.at=j.at||Date.now();
+      _cdcMsg(_cdc.items.length?'':'<span style="color:#b45309">CDC에서 찾지 못했습니다. 품번을 확인해 주세요.</span>');
+    }catch(e){ _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'); }
+    _cdc.busy=false; _cdcPaint();
+  };
+  // ── r356: 누적 저장 ──
+  var _CDC_STORE_H=3*3600000;
+  function _cdcSUrl(t){ return _fbDbUrl+'/'+_FB_PATH+'_cdc/'+t+'.json'; }
+  function _cdcSl(d){ return String(d||'').replace(/-/g,'/'); }
+  function _cdcDOf(t,x){ return t==='purchases'?(x.specDate||x.taxDate||''):(x.date||''); }
+  function _cdcIn(v,a,z){ return v && v>=a && v<=z; }
+  // 받은 것(fresh, 기간 a~z)으로 저장본(old)의 그 기간을 갈아끼운다
+  function _cdcMerge(t, old, fresh, a, z){
+    if(t==='payable') return Object.assign({}, fresh);
+    var o=old||{}, keepOut=function(L){ return (L||[]).filter(function(x){ return !_cdcIn(_cdcDOf(t,x),a,z); }); };
+    var sortD=function(L, asc){ return L.sort(function(p,q){ var dp=_cdcDOf(t,p), dq=_cdcDOf(t,q); var c=dp<dq?1:dp>dq?-1:0; return asc?-c:c; }); };   // 매입·계산서는 CDC처럼 오래된 것부터, 주문은 최근 것부터
+    var out={ from:(!o.from||a<o.from)?a:o.from, to:(!o.to||z>o.to)?z:o.to };
+    if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=fresh.cErr?(o.confirmed||[]):sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
+    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]), true);
+    return out;
+  }
+  function _cdcView(t){
+    var d=_cdc.data[t]; if(!d||t==='payable'||t==='stock') return d;
+    var a=_cdcSl(_cdc.from), z=_cdcSl(_cdc.to), f=function(L){ return (L||[]).filter(function(x){ return _cdcIn(_cdcDOf(t,x),a,z); }); };
+    return t==='orders'?{orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr}:{rows:f(d.rows)};
+  }
+  async function _cdcSGet(t){ try{ var r=await _fbFetch(_cdcSUrl(t)); if(r&&r.ok) return await r.json(); }catch(_e){} return null; }
+  async function _cdcSPut(t, v){ if(_isViewer&&_isViewer()) return; try{ await _fbFetch(_cdcSUrl(t), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)}); }catch(_e){} }
+  function _cdcMustWait(){ return !!(_cdc.must&&!_cdc.must.ok); }
+  window.cdcMustRetry=function(){ if(_cdc.must) _cdc.must.err=''; _cdcPaint(); _cdcMustLoad(); };
+  async function _cdcMustLoad(){
+    var m=_cdc.must; if(!m||m.ok||m.run) return; m.run=true;
+    try{
+      if(!_cdc.st) _cdc.st={};
+      if(!_cdc.st.orders){ var sv=await _cdcSGet('orders'); if(!_cdc.st.orders){ _cdc.st.orders=sv||false; if(sv) _cdc.data.orders=sv; } }   // 예전에 쌓인 자료를 먼저 읽어야 저장할 때 지워지지 않는다
+      while(_cdc.busy) await new Promise(function(r){ setTimeout(r,200); });   // 다른 조회가 끝난 뒤에
+      if(_cdc.must!==m||m.ok||_cdc.tab!=='orders') return;   // 탭을 떠났으면 돌아올 때 다시
+      await cdcLoad(true,true);
+    } finally { m.run=false; if(_cdc.must!==m&&_cdcMustWait()&&_cdc.tab==='orders') _cdcMustLoad(); }
+  }
+  async function _cdcOpen(t){
+    if(t==='orders'&&_cdcMustWait()){ if(!_cdc.must.err) _cdcMustLoad(); return; }
+    if(!_cdc.st) _cdc.st={};
+    if(!(t in _cdc.st)){ _cdc.st[t]=null; var sv=await _cdcSGet(t); if(_cdc.st[t]) sv=null; else _cdc.st[t]=sv||false; if(sv){ _cdc.data[t]=sv; if(_cdc.tab===t){ _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(sv.at)+' 받음 · 저장본</span>'); _cdcPaint(); } } }
+    var sv2=_cdc.st[t]; if(_cdc.busy||_cdc.tab!==t||(t==='orders'&&_cdcMustWait())) return;
+    if(!sv2){ cdcLoad(true); return; }   // 처음: 지금 기간(기본 90일)을 받는다
+    if(Date.now()-(sv2.at||0)>_CDC_STORE_H) cdcLoad(true, true);   // 3시간 지남: 최근 30일만 뒤에서
+  }
+  window.cdcLoad=async function(auto, recent){
+    var t=_cdc.tab; if(t==='stock'){ cdcSearch(); return; }
+    if(_cdc.busy) return; _cdc.busy=true;
+    var a=_cdc.from, z=_cdc.to; if(recent){ a=_cdcKst(-30); z=_cdcKst(0); }
+    var mu=(t==='orders'&&_cdcMustWait())?_cdc.must:null; if(mu) mu.err='';
+    _cdcMsg('<span style="color:#6b7280">CDC에서 '+(recent?'최근 30일 ':'')+'받는 중…</span>'+(_cdc.data[t]&&!mu?' <span style="color:#9ca3af">(받는 동안 저장본을 보여 줍니다)</span>':''));
+    var body=t==='payable'?{from:a.slice(0,7), to:z.slice(0,7)}:{from:a, to:z};
+    try{
+      var fresh;
+      if(t==='orders'){
+        var pair=await Promise.all([_cdcCall('/orders', body), _cdcCall('/confirmed', body).catch(function(e){ return {err:String(e&&e.message||e)}; })]);
+        fresh={orders:pair[0].orders||[], confirmed:pair[1].orders||[], cErr:pair[1].err||''};
+      } else fresh=await _cdcCall('/'+t, body);
+      var m=_cdcMerge(t, _cdc.data[t], fresh, _cdcSl(a), _cdcSl(z)); m.at=Date.now();
+      _cdc.data[t]=m; if(!_cdc.st) _cdc.st={}; _cdc.st[t]=m; _cdcSPut(t, m);
+      if(mu){ if(m.cErr) mu.err='확정된 주문을 읽지 못했습니다. '+m.cErr; else if(a>_cdcKst(-1)||z<_cdcKst(0)) mu.err='어제와 오늘이 들어가게 기간을 넣고 다시 받아 주세요.'; else mu.ok=true; }
+      _cdcMsg('<span style="color:#9ca3af">'+_cdcAt(m.at)+' 받음</span>'+(t==='orders'&&m.cErr?' <span style="color:#b45309">· 확정된 주문은 못 읽었습니다 (서버 코드를 새로 붙여넣어야 합니다)</span>':''));
+    }catch(e){ if(mu) mu.err=String(e&&e.message||e); _cdc.data[t]=_cdc.data[t]||{rows:[],groups:[],orders:[]}; _cdcMsg('<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'+(_cdc.data[t].at?' <span style="color:#9ca3af">· 저장본 '+_cdcAt(_cdc.data[t].at)+'</span>':'')); }
+    _cdc.busy=false; if(_cdc.tab===t) _cdcPaint();
+  };
+
+  window.cdcExcel=function(){
+    if(typeof XLSX==='undefined'){ showInfoModal('엑셀','엑셀 도구를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+    var tb=document.getElementById('cdcTbl'); if(!tb||!tb.tBodies[0]||tb.querySelector('td.po-emp')){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
+    var num=function(s){ var t=String(s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t)?Number(t):s; };
+    var rows=[[].map.call(tb.tHead.rows[0].cells,function(c){ return c.textContent.trim(); })];
+    [].forEach.call(tb.tBodies[0].rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
+    var ws=XLSX.utils.aoa_to_sheet(rows); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CDC');
+    var nm=(_CDC_TABS.find(function(x){ return x[0]===_cdc.tab; })||['','CDC'])[1].replace(/[·\s]/g,'');
+    XLSX.writeFile(wb, 'CDC_'+nm+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
+  };
+  (function(){ if(document.getElementById('cdcCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='cdcCss';
+    st.textContent=(po?po.textContent.split('#pageOrder').join('#pageCdc'):'')+'\n'+[
+      '#pageCdc .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageCdc .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageCdc .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageCdc .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageCdc .cdc-head{ margin-left:-8px; margin-right:-8px; } } #pageCdc .cdc-seg{ display:inline-flex; } #pageCdc .cdc-seg button{ height:26px; padding:0 11px; border:1px solid #c8d2de; background:#fff; color:#14305c; font-size:12px; font-family:inherit; cursor:pointer; margin-left:-1px; border-radius:0; }',
+      '#pageCdc .cdc-seg button.on{ background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; position:relative; z-index:1; }',
+      '#pageCdc .cdc-rgs{ display:inline-flex; gap:4px; } #pageCdc .cdc-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; } #pageCdc .cdc-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
+      '#pageCdc .po-toolbar input#cdcQ{ width:300px; } #pageCdc #cdcMsg{ white-space:normal; min-width:0; }',
+      '#pageCdc table.cdc-tbl td.r{ text-align:right; } #pageCdc table.cdc-tbl td.c{ text-align:center; } #pageCdc .cdc-pn{ font-weight:600; color:#14305c; white-space:nowrap; } #pageCdc .cdc-code, #pageCdc .cdc-dim, #pageCdc .cdc-at{ color:#6b7280; font-size:12px; white-space:nowrap; }',
+      '#pageCdc td.cdc-stk{ font-weight:700; color:#14305c; } #pageCdc td.cdc-stk.zero{ color:#dc2626; } #pageCdc .cdc-ok{ color:#15803d; font-weight:700; } #pageCdc tr.cdc-cont td{ border-top-color:#f3f4f6; } #pageCdc .cdc-zero, #pageCdc .cdc-no{ color:#dc2626; font-weight:700; }',
+      '#pageCdc table.cdc-tbl tfoot td{ background:#fafafa; font-weight:700; color:#14305c; border-top:1px solid #c8d2de; } #pageCdc table.cdc-pay{ max-width:560px; } #pageCdc tr.cdc-g td{ border-top:1px solid #c8d2de; } #pageCdc td.cdc-b{ font-weight:700; color:#14305c; }',
+      '#pageCdc .cdc-help{ padding:14px 4px; font-size:12px; color:#9ca3af; }',
+      '#pageCdc #cdcExcelBtn{ width:26px; min-width:26px; height:26px; border-radius:0; border-color:#1B3A6B; color:#1B3A6B; flex:0 0 auto; } #pageCdc #cdcExcelBtn svg{ width:15px; height:15px; }',
+      '#pageCdc #cdcExcelBtn[data-tip]:hover::after, #pageCdc #cdcExcelBtn[data-tip]:focus-visible::after{ left:auto; right:0; transform:none; }',
+      '@media (max-width:900px){ #pageCdc .po-toolbar{ flex-wrap:wrap; padding-top:4px; padding-bottom:4px; } #pageCdc .po-toolbar input#cdcQ{ width:200px; } #pageCdc .po-tw{ overflow-x:auto; } }'
+    ].join('\n'); document.head.appendChild(st); })();
+  // ─── r352: 발주 — 품목을 발주처(대성 SMC · CDC · 닛다)로 나누고 CDC 웹발주에 바로 발주 ───
+  //  줄 l.v = 'ds' | 'cdc' | 'nt' (없으면 'ds'). 서버 = 메일 Worker v9 /cdc/items · /cdc/item · /cdc/order. CDC 는 '저장 = 주문 접수'.
+  //  발주 기록은 대성과 같은 견적 dsOrders 에 v:'cdc' 를 붙여 남긴다(서버 병합·업체 이력이 그대로 동작).
+  /* r363 */ // 발주처는 이 표에만 더한다: [줄 표시 v, 탭 이름, 짧은 이름, 메이커 이름 규칙(없으면 기본 발주처), 바로 발주가 연결됐는지]
+  var _PO_V=[['ds','SMC (대성)','대성',null,true],['cdc','CDC','CDC',/CDC|씨디씨/,true],['nt','NITTA MOORE','NITTA MOORE',/NITTA|닛다|니타/,false,'보안접속을 켠 뒤 닛다 발주 사이트에서 직접 넣어 주세요.'],['tpc','TPC','TPC',/TPC|티피씨/,false,'TPC 발주 프로그램(KSystem)에서 직접 넣어 주세요.']];
+  function _poVDef(v){ return _PO_V.find(function(x){ return x[0]===v; })||_PO_V[0]; }
+  function _poVOf(l){ return (l&&l.v)||'ds'; }
+  function _poVName(v){ return _poVDef(v)[2]; }
+  function _poVLines(v){ return _ds?_ds.lines.filter(function(l){ return _poVOf(l)===v; }):[]; }
+  function _poIdxOf(pn){ return (_qPriceIdx&&_qPriceIdx[_qNorm(pn)])||null; }
+  function _poGuessV(pn, mk){
+    var m=String(mk||(_poIdxOf(pn)||{}).maker||'').toUpperCase();
+    var hit=_PO_V.find(function(x){ return x[3]&&x[3].test(m); }); return hit?hit[0]:'ds';
+  }
+  function _poC(){ if(!_ds.cdc) _ds.cdc={ direct:false, cust:'', tel:'', addr:'', date:_cdcKst(0), remk:'', msg:'', busy:false, done:false, unsure:false }; return _ds.cdc; }
+  function _poLocked(v){ if(v==='ds') return !!(_ds.busy||_ds.done); if(v==='cdc'){ var c=_poC(); return !!(c.busy||c.done||c.unsure); } return false; }
+  window.poTab=function(v){ if(!_ds) return; _ds.vt=v; renderOrderPage(); };
+  window.poMove=function(k,v){
+    var l=_ds&&_ds.lines[k]; if(!l) return; var from=_poVOf(l); if(from===v) return;
+    if(_poLocked(from)||_poLocked(v)){ showInfoModal('발주처', '이미 발주했거나 처리 중인 발주처의 품목은 옮길 수 없습니다. [새 발주]로 다시 시작해 주세요.'); renderOrderPage(); return; }
+    l.v=v; l.st='wait'; l.on=true; l.code=''; l.cands=null; l.pnUsed=''; l.price=null; l.stock=null; l.box=null;
+    if(v==='ds') _dsLookup(); else if(v==='cdc') _poCdcLookup(true); else renderOrderPage();
+  };
+  function _poMoveSel(k){ var v=_poVOf(_ds.lines[k]); return '<select class="po-in po-mv" onchange="poMove('+k+',this.value)" title="발주처 바꾸기"'+(_poLocked(v)?' disabled':'')+'>'+_PO_V.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+_poVName(x[0])+'</option>'; }).join('')+'</select>'; }
+  function _poVSeg(){ return '<span class="po-vseg">'+_PO_V.map(function(x){ var n=_poVLines(x[0]).length; return '<button class="'+((_ds.vt||'ds')===x[0]?'on':'')+'" onclick="poTab(\''+x[0]+'\')">'+x[1]+' <b>'+n+'</b></button>'; }).join('')+'</span>'; }
+
+  // ── CDC 조회 ──
+  async function _poCdcLookup(onlyNew){
+    if(!_ds) return; var d=_ds, c=_poC(); if(c.done||c.unsure) return;
+    var L=_poVLines('cdc').filter(function(l){ return !onlyNew||l.st==='wait'; }); if(!L.length){ renderOrderPage(); return; }
+    c.n=(c.n||0)+1; c.busy=true; c.msg='CDC에서 품번 확인 중…'; renderOrderPage();
+    try{
+      for(var i=0;i<L.length;i+=30){
+        var part=L.slice(i,i+30), names=part.map(function(l){ return l.pnUsed||String((_poIdxOf(l.pn)||{}).spec||l.pn).trim(); });
+        var j=await _cdcCall('/items',{pns:names});
+        part.forEach(function(l,n){ var it=(j.items||[])[n]||{}; if(it.found) _poCdcSet(l,it); else { l.st=it.error?'err':'none'; l.on=false; l.code=''; } });
+      }
+      var miss=L.filter(function(l){ return l.st==='none'; });
+      for(var m=0;m<miss.length&&m<8;m++){ try{ miss[m].cands=((await _cdcCall('/item',{q:miss[m].pn})).items||[]).slice(0,4); }catch(_e){} }
+      var nf=_poVLines('cdc').filter(function(l){ return l.st==='none'||l.st==='err'; }).length;
+      c.msg=nf?'<span style="color:#dc2626">CDC에서 찾지 못한 품번 '+nf+'개는 빼고 발주합니다. 비슷한 품번이 있으면 눌러서 고르세요.</span>':'<span style="color:#15803d">모든 품번을 CDC에서 찾았습니다.</span>';
+    }catch(e){
+      L.forEach(function(l){ if(l.st==='wait'){ l.st='err'; l.on=false; } });
+      c.msg='<span style="color:#dc2626">CDC 확인 실패: '+esc(e&&e.message||String(e))+'</span>';
+    }
+    if(--c.n<=0){ c.n=0; c.busy=false; }
+    if(d===_ds) renderOrderPage();
+  }
+  function _poCdcSet(l,it){ l.st='ok'; l.on=true; l.code=it.code; l.name=it.name||''; l.price=it.price; l.stock=it.stock; l.box=it.box; l.cands=null; l.pnUsed=it.name||''; }
+  window.poCdcLookup=function(){ if(!_ds||_poC().busy) return; _poVLines('cdc').forEach(function(l){ l.st='wait'; }); _poCdcLookup(); };
+  window.poCdcPick=function(k,n){ var l=_ds&&_ds.lines[k]; if(!l||_poLocked('cdc')||!l.cands||!l.cands[n]) return; _poCdcSet(l,l.cands[n]); renderOrderPage(); };
+  window.poCdcToggle=function(k,v){ if(_ds&&_ds.lines[k]&&!_poLocked('cdc')) _ds.lines[k].on=!!v; renderOrderPage(); };
+  window.poCdcQty=function(k,v){ if(_ds&&_ds.lines[k]&&!_poLocked('cdc')) _ds.lines[k].qty=Math.max(1,parseInt(v,10)||1); renderOrderPage(); };
+  window.poCdcDel=function(k){ if(_ds&&_ds.lines[k]&&!_poLocked(_poVOf(_ds.lines[k]))){ _ds.lines.splice(k,1); renderOrderPage(); } };
+  window.poCdcF=function(k,v){ if(_ds) _poC()[k]=String(v||'').trim(); };
+  window.poCdcDirect=function(b){
+    var c=_poC(); if(_poLocked('cdc')) return; c.direct=!!b;
+    if(b&&!c.cust&&!c.addr&&_dsBranch()==='화성'){ var S=_qSupplierInfo('화성'); c.cust='충해전기 화성영업소'; c.tel=S.tel; c.addr=String(S.addr||'').replace(/\s*\n\s*/g,' '); }
+    renderOrderPage();
+  };
+
+  // ── CDC 발주 ──
+  window.poCdcSubmit=async function(){
+    if(!_ds||_poLocked('cdc')) return; var d=_ds, c=_poC();
+    var bad=function(t){ c.msg='<span style="color:#dc2626">'+t+'</span>'; renderOrderPage(); };
+    var L=_poVLines('cdc').filter(function(l){ return l.on&&l.st==='ok'; }); if(!L.length) return;
+    if(L.length>30) return bad('CDC는 한 번에 30품목까지 발주합니다. 나눠서 발주해 주세요.');
+    if(!c.date||c.date<_cdcKst(0)) return bad('출고일자를 오늘 이후로 넣어 주세요.');
+    if(c.direct&&!(c.cust&&c.tel&&c.addr)) return bad('직송은 배송지, 전화번호, 주소를 모두 넣어 주세요.');
+    var sum=L.reduce(function(a,l){ return a+(Number(l.price)||0)*l.qty; },0);
+    var q=_poQuotes().find(function(x){ return x.id===d.qid; }), old=((q&&q.dsOrders)||[]).filter(function(o){ return o.v==='cdc'; });
+    var low=L.filter(function(l){ return l.stock!=null&&l.stock<l.qty; });
+    if(!confirm('CDC에 발주합니다. 저장하면 바로 CDC에 접수됩니다.\n\n'+(old.length?'⚠ 이 견적은 이미 CDC에 '+old.length+'번 발주했습니다 ('+old.map(function(o){ return o.no; }).join(', ')+')\n\n':'')
+      +L.slice(0,15).map(function(l){ return l.name+' × '+l.qty; }).join('\n')+(L.length>15?'\n외 '+(L.length-15)+'품목':'')+'\n\n'+L.length+'품목 · 합계 '+_dsFmt(sum)+'원 (부가세 별도)'
+      +(low.length?'\n재고보다 많은 품목: '+low.map(function(l){ return l.name+' (재고 '+_dsFmt(l.stock)+')'; }).join(', '):'')
+      +'\n출고일자: '+c.date+'\n배송: '+(c.direct?'직송 / '+c.cust+' / '+c.addr:'일반')+'\n\n발주할까요?')) return;
+    c.busy=true; c.msg='CDC에 저장 중… 창을 닫지 마세요.'; renderOrderPage();
+    try{ await _cdcConn(); }catch(e0){ c.busy=false; return bad('발주 실패 (주문은 들어가지 않았습니다): '+esc(e0.message||String(e0))); }   // 설정 문제는 보내기 전에 거른다
+    try{
+      var j=await _cdcCall('/order',{ items:L.map(function(l){ return {code:l.code, pn:l.name, qty:l.qty}; }), chulDate:c.date, remk:c.remk, direct:c.direct?{cust:c.cust,tel:c.tel,addr:c.addr}:null });
+      c.done=true;
+      var _no=j.orderNo||(j.confirmed?'바로 확정 (번호 없음)':'');   /* r354 */
+      _dsLog(d.qid, _no, L.map(function(l){ return {pn:l.name, qty:l.qty}; }), j.sum!=null?j.sum:sum, c.direct?'직송':'일반', 'cdc');
+      c.msg='<span style="color:#15803d;font-weight:700">CDC에 발주했습니다 — '+(j.confirmed?'CDC가 바로 확정했습니다. 확정된 주문에는 주문번호가 나오지 않습니다':'주문번호 '+esc(_no))+'.</span> <span style="color:#6b7280">CDC에서 다시 읽어 품목과 수량이 맞는 것을 확인했습니다.</span>'+(j.warn?'<div style="color:#dc2626;font-weight:700">⚠ '+esc(j.warn)+' — CDC 사이트에서 확인해 주세요.</div>':'');
+      try{ _mtToast('CDC 발주 완료 · '+_no); }catch(_e2){}
+    }catch(e){
+      // 서버가 '저장 안 됨' 이라고 분명히 답한 때만 다시 발주할 수 있게 둔다
+      if(e&&e.sure) c.msg='<span style="color:#dc2626">발주 실패 (주문은 들어가지 않았습니다): '+esc(e.message||String(e))+'</span>';
+      else { c.unsure=true; _cdc.must=null; c.msg='<span style="color:#dc2626;font-weight:700">⚠ CDC에 주문이 들어갔는지 확인하지 못했습니다.</span> <span style="color:#6b7280">'+esc(e&&e.message||String(e))+'</span><div style="margin-top:6px"><button class="btn" onclick="poCdcSee()">CDC 주문 목록 보기</button> <button class="btn" onclick="poCdcUnlock()">주문이 없는 것을 확인함</button></div>'; }
+    }
+    c.busy=false; renderOrderPage();
+  };
+  window.poCdcSee=function(){ _cdc.must={at:Date.now(), ok:false, err:'', run:false}; _cdc.from=_cdcKst(-30); _cdc.to=_cdcKst(0); _cdc.rg='1m'; _cdc.tab='orders'; _cdc.msg=''; switchPage('cdc'); renderCdcPage(); };   /* r357 */
+  window.poCdcUnlock=function(){ if(!(_cdc.must&&_cdc.must.ok)){ showInfoModal('CDC 발주','먼저 [CDC 주문 목록 보기]를 눌러 지금 CDC에 있는 주문을 확인해 주세요. 목록을 새로 받아야 다시 발주할 수 있습니다.'); return; } if(!confirm('CDC 주문 목록에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
+
+  // ── 화면: ② 품목 · ③ 배송·발주 (CDC · 닛다) ──
+  function _poCdcRows(v){
+    return _ds.lines.map(function(l,k){
+      if(_poVOf(l)!==v) return '';
+      var lock=_poLocked(v), head='<td style="font-weight:700;color:#14305c">'+esc(l.pn)+(l.alt?' <span style="font-size:10.5px;font-weight:400;color:#7c3aed">변경 제안</span>':'')+(v==='cdc'?_cdcSpecHtml(l.pnUsed||l.pn):'')+'</td>';
+      var qty='<td class="po-inc"><input type="number" class="po-in" min="1" value="'+l.qty+'"'+(lock?' disabled':'')+' onchange="poCdcQty('+k+',this.value)" style="text-align:right"></td>';
+      var tail='<td class="po-inc">'+_poMoveSel(k)+'</td><td class="c" style="padding:4px"><button class="btn po-del" onclick="poCdcDel('+k+')" title="이 줄 빼기"'+(lock?' disabled':'')+' style="padding:1px 8px;color:#dc2626;border-color:#fecaca">×</button></td>';
+      if(!_poVDef(v)[4]) return '<tr>'+head+qty+'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'+tail+'</tr>';
+      var ok=l.st==='ok', gain=(ok&&l.buy>0)?(l.buy-l.price):null, low=ok&&l.stock!=null&&l.stock<l.qty, odd=ok&&l.box>1&&l.qty%l.box!==0;
+      var st=ok?'<span style="color:#15803d">✔ '+esc(l.code)+'</span>'+(l.pnUsed&&l.pnUsed!==l.pn?'<div style="font-size:10.5px;color:#6b7280">'+esc(l.pnUsed)+' 로 발주</div>':'')
+        :l.st==='none'?'<span style="color:#dc2626">CDC에 없음</span>'+((l.cands||[]).length?'<div style="font-size:10.5px;color:#6b7280">비슷한 품번: '+l.cands.map(function(x,n){ return '<a href="javascript:;" onclick="poCdcPick('+k+','+n+')" style="color:#1B3A6B">'+esc(x.name)+'</a>'+_cdcColTag(x.name); }).join(', ')+'</div>':'')
+        :l.st==='err'?'<span style="color:#9ca3af">CDC 미확인</span>':'<span style="color:#9ca3af">확인 중…</span>';
+      return '<tr'+(l.on?'':' class="po-off"')+'><td class="c"><input type="checkbox" '+(l.on?'checked':'')+((ok&&!lock)?'':' disabled')+' onchange="poCdcToggle('+k+',this.checked)"></td>'+head+qty
+        +'<td class="r">'+_dsFmt(l.buy)+'</td><td class="r">'+_dsFmt(l.sell)+'</td>'
+        +'<td class="r" style="color:#6d28d9;font-weight:700">'+(ok?_dsFmt(l.price):'')+(gain?'<div style="font-size:10.5px;font-weight:400;color:'+(gain>0?'#15803d':'#dc2626')+'">구매가보다 '+_dsFmt(Math.abs(gain))+(gain>0?' 싸게':' 비싸게')+'</div>':'')+'</td>'
+        +'<td class="r"'+(low?' style="color:#dc2626;font-weight:700"':'')+'>'+(ok?(l.stock==null?'확인 안 됨':_dsFmt(l.stock)):'')+(low?'<div style="font-size:10.5px;font-weight:400">재고 부족</div>':'')+'</td>'
+        +'<td class="r">'+(ok?_dsFmt(l.box):'')+(odd?'<div style="font-size:10.5px;color:#b45309">박스 단위 아님</div>':'')+'</td>'
+        +'<td class="r">'+(ok?_dsFmt(l.price*l.qty):'')+'</td><td style="font-size:12px">'+st+'</td>'+tail+'</tr>';
+    }).join('');
+  }
+  /* r365 */ // ── 닛다 보안접속: 웹은 PC 프로그램을 못 켜고 끄므로, PC에 한 번 등록한 고정 명령 두 개(chjknitta-on / chjknitta-off)만 부른다
+  var _NT_CMD='QGVjaG8gb2ZmDQpyZW0gQ2h1bmdIYWUgLSBOSVRUQSBzZWN1cml0eSBhY2Nlc3MgaGVscGVyLiBNb2RlczogKG5vbmUpPXNldHVwLCBvbiwgb2ZmDQpzZXRsb2NhbA0KdGl0bGUgtNa02SC6uL7IwaK80w0Kc2V0ICJQT1JUQUw9QEBQT1JUQUxAQCINCnNldCAiU0lURT1AQFNJVEVAQCINCnNldCAiR1A9JVByb2dyYW1GaWxlcyVcUGFsbyBBbHRvIE5ldHdvcmtzXEdsb2JhbFByb3RlY3QiDQpzZXQgIkNMST0lR1AlXHBhbmdwY2xpLmV4ZSINCnNldCAiQVBQPSVHUCVcUGFuR1BBLmV4ZSINCnNldCAiRElSPSVMT0NBTEFQUERBVEElXENodW5nSGFlIg0Kc2V0ICJNRT0lRElSJVxuaXR0YS5jbWQiDQppZiAvaSAiJX4xIj09Im9uIiBnb3RvIG9uDQppZiAvaSAiJX4xIj09Im9mZiIgZ290byBvZmYNCg0KOnNldHVwDQplY2hvLg0KZWNobyAgW7TWtNkguri+yMGivNNdIMDMIFBDuKYgwdi68cfVtM+02S4NCmVjaG8uDQppZiBleGlzdCAiJUFQUCUiIGdvdG8gcmVnaXN0ZXINCmVjaG8gILq4vsggx8G3zrHXt6UgR2xvYmFsUHJvdGVjdCCwoSC++L3AtM+02S4gtNa02SCzu7fBud6x4iDIrbjpwLsgv7G0z7TZLg0KZWNoby4NCmVjaG8gICAxLiC01rTZv6G8rSC53sC6IL7GwMy18L/NILrxudC5+Mijt84gt86x18DOx9W0z7TZLg0KZWNobyAgIDIuIFdpbmRvd3MgNjQgYml0IL/rIEdsb2JhbFByb3RlY3QguKYgs7u3wbnevsYgvLPEocfVtM+02S4NCmVjaG8gICAzLiC8s8ShsKEgs6GzqrjpIMDMIMOiwLi3ziC1ub7Gv80gvsa5qyDFsLOqILSpuKi0z7TZLg0KZWNoby4NCnN0YXJ0ICIiICJodHRwczovLyVQT1JUQUwlLyINCjp3YWl0YXBwDQpwYXVzZQ0KaWYgZXhpc3QgIiVBUFAlIiBnb3RvIHJlZ2lzdGVyDQplY2hvLg0KZWNobyAgvsbB9yC8s8ShtcfB9iC+yr7SvcC0z7TZLiC8s8ShuKYguLbEoyC12iC+xrmrIMWws6ogtK23ryDB1ry8v+QuILHXuLi1zrfBuOkgw6LAuyC03cC4vLy/5C4NCmdvdG8gd2FpdGFwcA0KDQo6cmVnaXN0ZXINCmlmIG5vdCBleGlzdCAiJURJUiUiIG1rZGlyICIlRElSJSINCmNvcHkgL3kgIiV+ZjAiICIlTUUlIiA+bnVsDQppZiBlcnJvcmxldmVsIDEgZ290byByZWdmYWlsDQpyZWcgYWRkICJIS0NVXFNvZnR3YXJlXENsYXNzZXNcY2hqa25pdHRhLW9uIiAvdmUgL2QgIlVSTDpDaHVuZ0hhZSBOSVRUQSBvbiIgL2YgPm51bA0KaWYgZXJyb3JsZXZlbCAxIGdvdG8gcmVnZmFpbA0KcmVnIGFkZCAiSEtDVVxTb2Z0d2FyZVxDbGFzc2VzXGNoamtuaXR0YS1vbiIgL3YgIlVSTCBQcm90b2NvbCIgL2QgIiIgL2YgPm51bA0KaWYgZXJyb3JsZXZlbCAxIGdvdG8gcmVnZmFpbA0KcmVnIGFkZCAiSEtDVVxTb2Z0d2FyZVxDbGFzc2VzXGNoamtuaXR0YS1vblxzaGVsbFxvcGVuXGNvbW1hbmQiIC92ZSAvZCAiY21kLmV4ZSAvYyBcIlwiJU1FJVwiIG9uXCIiIC9mID5udWwNCmlmIGVycm9ybGV2ZWwgMSBnb3RvIHJlZ2ZhaWwNCnJlZyBhZGQgIkhLQ1VcU29mdHdhcmVcQ2xhc3Nlc1xjaGprbml0dGEtb2ZmIiAvdmUgL2QgIlVSTDpDaHVuZ0hhZSBOSVRUQSBvZmYiIC9mID5udWwNCmlmIGVycm9ybGV2ZWwgMSBnb3RvIHJlZ2ZhaWwNCnJlZyBhZGQgIkhLQ1VcU29mdHdhcmVcQ2xhc3Nlc1xjaGprbml0dGEtb2ZmIiAvdiAiVVJMIFByb3RvY29sIiAvZCAiIiAvZiA+bnVsDQppZiBlcnJvcmxldmVsIDEgZ290byByZWdmYWlsDQpyZWcgYWRkICJIS0NVXFNvZnR3YXJlXENsYXNzZXNcY2hqa25pdHRhLW9mZlxzaGVsbFxvcGVuXGNvbW1hbmQiIC92ZSAvZCAiY21kLmV4ZSAvYyBcIlwiJU1FJVwiIG9mZlwiIiAvZiA+bnVsDQppZiBlcnJvcmxldmVsIDEgZ290byByZWdmYWlsDQplY2hvLg0KZWNobyAgwdi68bChILOhs7W9wLTPtNkuIMDMwaYgud/B1iDIrbjpwMcgW7q4vsjBorzTIMTRseJdIL/NIFu538HWIL/Pt+FdILTcw9+4piC+tSC89iDA1r3AtM+02S4NCmlmIGV4aXN0ICIlQ0xJJSIgZ290byBzZXR1cGRvbmUNCmVjaG8uDQplY2hvICDAzCBQQ8DHIEdsb2JhbFByb3RlY3Qgv6G0wiDA2rW/IL+ssOEvx9jBpiC47bfJwMwgvvi9wLTPtNkuDQplY2hvICC03MPfuKYgtKm4o7jpIEdsb2JhbFByb3RlY3Qgw6LAzCC/rbiusO0sIL+ssOGw+iDH2MGmtMIgw6K/obytIMH3waIgtKm4o7zFvt8gx9W0z7TZLg0KOnNldHVwZG9uZQ0KZWNoby4NCnBhdXNlDQpleGl0IC9iIDANCg0KOnJlZ2ZhaWwNCmVjaG8uDQplY2hvICDB2Lrxx8/B9iC4+MffvcC0z7TZLiDAzCBQQ7+hvK0gvLPBpCDA+sDlwMwguLfH9CDA1sC7ILz2IMDWvcC0z7TZLiCw/LiuwNq/obDUIL7Lt8Egwda8vL/kLg0KZWNoby4NCnBhdXNlDQpleGl0IC9iIDENCg0KOm9uDQplY2hvLg0KZWNobyAgtNa02SC6uL7IwaK808C7IMTVtM+02S4NCmlmIG5vdCBleGlzdCAiJUFQUCUiIGdvdG8gbm9hcHANCmlmIG5vdCBleGlzdCAiJUNMSSUiIGdvdG8gb25tYW51YWwNCmNhbGwgOmlzdXANCmlmIG5vdCBlcnJvcmxldmVsIDEgZ290byBvcGVuc2l0ZQ0KIiVDTEklIiAtc3RhcnQgLXBvcnRhbCAlUE9SVEFMJQ0Kc3RhcnQgIiIgIiVBUFAlIg0KZWNobyAgt86x18DOIMOiwMwgtt+46SC3zrHXwM7H2CDB1ry8v+QuIL+ssOG1ySC2p7HuwfYgseK02biztM+02S4gw9a06yAyutANCnNldCAvYSBOPTANCjpvbndhaXQNCnRpbWVvdXQgL3QgMyAvbm9icmVhayA+bnVsDQpjYWxsIDppc3VwDQppZiBub3QgZXJyb3JsZXZlbCAxIGdvdG8gb3BlbnNpdGUNCnNldCAvYSBOKz0xDQppZiAlTiUgbHNzIDQwIGdvdG8gb253YWl0DQplY2hvLg0KZWNobyAgvsbB9yC/rLDhtcfB9iC+yr7SvcC0z7TZLiBHbG9iYWxQcm90ZWN0IMOiv6G8rSC/rLDhILvzxcK4piDIrsDOx9ggwda8vL/kLg0KcGF1c2UNCmV4aXQgL2IgMQ0KOm9ubWFudWFsDQpzdGFydCAiIiAiJUFQUCUiDQplY2hvLg0KZWNobyAgR2xvYmFsUHJvdGVjdCDDor+hvK0gQ29ubmVjdCC4piC0qbijsO0gt86x18DOx9ggwda8vL/kLiC/rLDhIMHWvNI6ICVQT1JUQUwlDQplY2hvICC/rLDhtcggtdogvsa5qyDFsLOqILSpuKO46SC02cC9wLi3ziCz0b7usKm0z7TZLg0KcGF1c2UNCjpvcGVuc2l0ZQ0KZWNobyAgsOi808fVtM+02S4NCmlmIG5vdCAiJVNJVEUlIj09IiIgc3RhcnQgIiIgIiVTSVRFJSINCmV4aXQgL2IgMA0KDQo6b2ZmDQplY2hvLg0KZWNobyAgtNa02SC6uL7IwaK808C7ILL8tM+02S4NCmlmIG5vdCBleGlzdCAiJUFQUCUiIGdvdG8gbm9hcHANCmlmIG5vdCBleGlzdCAiJUNMSSUiIGdvdG8gb2ZmbWFudWFsDQoiJUNMSSUiIC1kaXNjb25uZWN0DQpzZXQgL2EgTj0wDQo6b2Zmd2FpdA0KdGltZW91dCAvdCAyIC9ub2JyZWFrID5udWwNCmNhbGwgOmlzZG93bg0KaWYgbm90IGVycm9ybGV2ZWwgMSBnb3RvIG9mZmRvbmUNCnNldCAvYSBOKz0xDQppZiAlTiUgbHNzIDggZ290byBvZmZ3YWl0DQo6b2ZmbWFudWFsDQpzdGFydCAiIiAiJUFQUCUiDQplY2hvLg0KZWNobyAgwNq1v8C4t84gsqjBs7TCwfYgyK7AzsfPwfYguPjH373AtM+02S4NCmVjaG8gIEdsb2JhbFByb3RlY3Qgw6LAxyC43rS6v6G8rSBEaXNjb25uZWN0ILimIMH3waIgtK23ryDB1ry8v+QuDQpwYXVzZQ0KZXhpdCAvYiAxDQo6b2ZmZG9uZQ0KZWNobyAguri+yMGivNPAzCCyqMGzvcC0z7TZLg0KdGltZW91dCAvdCAzIC9ub2JyZWFrID5udWwNCmV4aXQgL2IgMA0KDQo6bm9hcHANCmVjaG8uDQplY2hvICDAzCBQQ7+hIEdsb2JhbFByb3RlY3QgsKEgvvi9wLTPtNkuILnfwdYgyK246b+hvK0gW8DMIFBDIMHYuvFdILimILjVwPogx9ggwda8vL/kLg0KcGF1c2UNCmV4aXQgL2IgMQ0KDQpyZW0gLS0tIHN0YXR1czogZXJyb3JsZXZlbCAwID0geWVzLCAxID0gbm8gb3IgdW5rbm93bg0KOmlzZG93bg0KIiVDTEklIiAtc3RhdHVzIDI+JjEgfCBmaW5kc3RyIC9pIC9jOiJkaXNjb25uZWN0ZWQiIC9jOiJub3QgY29ubmVjdGVkIiAvYzoibm90IHJ1bm5pbmciID5udWwNCmV4aXQgL2IgJWVycm9ybGV2ZWwlDQo6aXN1cA0KY2FsbCA6aXNkb3duDQppZiBub3QgZXJyb3JsZXZlbCAxIGV4aXQgL2IgMQ0KIiVDTEklIiAtc3RhdHVzIDI+JjEgfCBmaW5kc3RyIC9pIC9jOiJjb25uZWN0ZWQiID5udWwNCmV4aXQgL2IgJWVycm9ybGV2ZWwlDQo=';
+  var _ntCfg=null;
+  async function _ntLoadCfg(force){
+    if(_ntCfg&&!force) return _ntCfg;
+    try{ var r=await _fbFetch(_fbDbUrl+'/'+_AUTH_BASE+'/sched_nitta_cfg.json'); if(r&&r.ok){ _ntCfg=(await r.json())||{}; return _ntCfg; } }catch(_e){}
+    return {_loadErr:true};
+  }
+  function _ntPortalOk(p){ return /^[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?$/.test(String(p||'')); }
+  function _ntSiteOk(u){ return !u||/^https?:\/\/[A-Za-z0-9.\-]+(?::\d+)?(?:\/[A-Za-z0-9._~\/?=\-]*)?$/.test(u); }   // 배치 파일에 들어가므로 & % " 등은 받지 않는다
+  function _ntSec(){
+    return '<div class="po-sec"><div class="po-sh">③ 보안접속</div><div class="po-msg"><button class="btn btn-primary" onclick="ntGo(\'on\')">보안접속 켜기</button> <button class="btn" onclick="ntGo(\'off\')">발주 완료 · 보안접속 끄기</button> <button class="btn" onclick="ntSetup()">이 PC 준비</button>'+(_isAdmin()?' <button class="btn" onclick="ntOpenCfg()">닛다 설정</button>':'')
+      +'<div style="margin-top:8px;color:#6b7280">처음 쓰는 PC는 [이 PC 준비]를 한 번 해야 켜기·끄기가 동작합니다. 보안 프로그램이 없으면 내려받는 화면부터 열립니다.</div></div></div>';
+  }
+  window.ntGo=function(m){ if(m!=='on'&&m!=='off') return; var a=document.createElement('a'); a.href='chjknitta-'+m+':'; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove(); _mtToast('브라우저가 물으면 [열기]를 눌러 주세요. 아무 창도 안 뜨면 [이 PC 준비]를 먼저 해 주세요.'); };
+  window.ntSetup=async function(){
+    var c=await _ntLoadCfg(true); if(c._loadErr){ showInfoModal('닛다 보안접속','설정을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+    if(!_ntPortalOk(c.portal)||!_ntSiteOk(c.site)){ showInfoModal('닛다 보안접속','보안접속 주소가 없습니다. 관리자가 [닛다 설정]에서 먼저 넣어 주세요.'); return; }
+    var b=atob(_NT_CMD).split('@@PORTAL@@').join(c.portal).split('@@SITE@@').join(c.site||''), u8=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u8[i]=b.charCodeAt(i);
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([u8],{type:'application/octet-stream'})); a.download='nitta_setup.cmd'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },10000);
+    showInfoModal('닛다 보안접속','내려받은 [nitta_setup.cmd]를 이 PC에서 한 번 실행해 주세요.\n\n보안 프로그램이 없으면 닛다 내려받기 화면이 열립니다. 닛다 아이디로 로그인해 설치한 뒤 검은 창으로 돌아와 아무 키나 누르면 됩니다.\n\n윈도우가 알 수 없는 파일이라고 알리면, 방금 이 화면에서 받은 파일인지 확인하고 실행해 주세요.');
+  };
+  window.ntOpenCfg=async function(){
+    if(!_isAdmin()){ showInfoModal('권한','닛다 설정은 관리자만 할 수 있습니다.'); return; }
+    var c=await _ntLoadCfg(true); if(c._loadErr){ showInfoModal('닛다 설정','저장된 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
+    var I='width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d6e0ec;border-radius:0;font-size:13px;font-family:inherit', L='font-size:12px;font-weight:700;color:#14305c;margin-bottom:4px';
+    var ov=_mailOverlay('ntCfgOverlay','<div style="padding:14px 20px;border-bottom:2px solid #1B3A6B;display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:700;color:#1B3A6B">닛다 설정</span><button class="btn" onclick="document.getElementById(\'ntCfgOverlay\').style.display=\'none\'">닫기</button></div>'
+      +'<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px"><div style="background:#f4f8fe;border:1px solid #d6e0ec;padding:10px 13px;font-size:11.5px;color:#374151;line-height:1.8">닛다 아이디와 비밀번호는 여기에 넣지 않습니다. 로그인은 보안 프로그램 창에서 직접 합니다. 주소를 바꾸면 PC마다 [이 PC 준비]를 다시 해야 합니다.</div>'
+      +'<div><div style="'+L+'">보안접속 주소 (GlobalProtect 창의 Portal 칸)</div><input id="ntCfgPortal" value="'+_poA(c.portal||'')+'" autocomplete="off" style="'+I+'"></div>'
+      +'<div><div style="'+L+'">닛다 발주 사이트 주소 (연결되면 자동으로 열림, 비워도 됨)</div><input id="ntCfgSite" value="'+_poA(c.site||'')+'" placeholder="https://" autocomplete="off" style="'+I+'"></div>'
+      +'<div id="ntCfgMsg" style="font-size:12px;color:#6b7280;min-height:18px"></div><div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" onclick="ntCfgSave()" style="border-radius:0">저장</button></div></div>', 520);
+    if(ov&&ov.firstChild) ov.firstChild.style.borderRadius='0';
+  };
+  window.ntCfgSave=async function(){
+    if(!_isAdmin()) return; var m=document.getElementById('ntCfgMsg'), f={portal:document.getElementById('ntCfgPortal').value.trim().replace(/^https?:\/\//i,'').replace(/\/+$/,''), site:document.getElementById('ntCfgSite').value.trim()};
+    if(!_ntPortalOk(f.portal)){ m.textContent='보안접속 주소는 숫자·영문·점(.)만 넣어 주세요.'; return; }
+    if(!_ntSiteOk(f.site)){ m.textContent='발주 사이트 주소는 http(s):// 로 시작하고 & % 같은 기호가 없어야 합니다. 첫 화면 주소를 넣어 주세요.'; return; }
+    try{ var r=await _fbFetch(_fbDbUrl+'/'+_AUTH_BASE+'/sched_nitta_cfg.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}); if(!r||!r.ok) throw new Error('저장 실패 (HTTP '+(r?r.status:'네트워크')+')'); _ntCfg=f; m.innerHTML='<span style="color:#15803d">저장했습니다.</span>'; }
+    catch(e){ m.innerHTML='<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'; }
+  };
+  /* r364 */ // 바로 발주가 안 되는 발주처에 넘길 자료
+  window.poListCopy=function(v){
+    var L=_poVLines(v); if(!L.length) return; var t=L.map(function(l){ return l.pn+'\t'+l.qty; }).join('\r\n');
+    var fin=function(ok){ _mtToast(ok?_poVName(v)+' '+L.length+'품목 복사됨':'복사하지 못했습니다. 엑셀 받기를 써 주세요.'); };
+    var fb=function(){ var ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); fin(ok); };
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ fin(true); }, fb); else fb();
+  };
+  window.poListXlsx=function(v){
+    if(typeof XLSX==='undefined'){ showInfoModal('엑셀','엑셀 도구를 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+    var L=_poVLines(v); if(!L.length) return;
+    var ws=XLSX.utils.aoa_to_sheet([['품번','수량']].concat(L.map(function(l){ return [l.pn,l.qty]; }))); ws['!cols']=[{wch:28},{wch:8}];
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '발주'); XLSX.writeFile(wb, '발주_'+_poVName(v).replace(/\s/g,'')+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
+  };
+  var _CDC_NM=[
+    [/^SUS-?\s?T?SP[\s-]*\d/,'스테인리스 커플러'],
+    [/^SUS-?\s?P(?:C|L|UL|UC|UT)[\s-]*[GM]?\d/,'스테인리스 원터치 피팅'],
+    [/^PH[\s-]*(?:20|30|40|400|600|800)(?!\d|[\s-]*-)/,'에어 커플러 (플러그)'],
+    [/^PA[\s-]*(?:0420|0425|0640|0860|1008|1209)(?!\d)/,'나일론 튜브'],
+    [/^UC(?:\s?C)?[\s-]*\d/,'우레탄 코일 튜브'],
+    [/^PL45[\s-]*[GN]?\d/,'원터치 피팅 (45° 엘보)'],
+    [/^PC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 직선)'],
+    [/^MPC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 직선)'],
+    [/^POC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 직선)'],
+    [/^MPOC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 직선)'],
+    [/^PCF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 직선)'],
+    [/^MPCF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 직선)'],
+    [/^PL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 엘보)'],
+    [/^MPL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 엘보)'],
+    [/^PLL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 긴 엘보)'],
+    [/^MPLL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 긴 엘보)'],
+    [/^PLLP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 긴 엘보)'],
+    [/^PLF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 엘보)'],
+    [/^MPLF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 엘보)'],
+    [/^PT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 티)'],
+    [/^MPT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 티)'],
+    [/^PST[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 티)'],
+    [/^PTF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 티)'],
+    [/^MPTF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 티)'],
+    [/^PWT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 Y)'],
+    [/^PXT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 더블 Y)'],
+    [/^PKD[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 3분기)'],
+    [/^PH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 밴조)'],
+    [/^MPH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 밴조)'],
+    [/^PHF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 밴조)'],
+    [/^MPHF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 밴조)'],
+    [/^PHL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (다단 유니버설 엘보)'],
+    [/^PHT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (유니버설 티)'],
+    [/^PA[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 분기)'],
+    [/^PAT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (수나사 분기)'],
+    [/^PAF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (암나사 분기)'],
+    [/^PMM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 유니온)'],
+    [/^MPMM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 유니온)'],
+    [/^PMP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 유니온)'],
+    [/^PMF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 암나사)'],
+    [/^MPMF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 암나사)'],
+    [/^PLM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (벌크헤드 엘보)'],
+    [/^PUC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (직선 유니온)'],
+    [/^MPUC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (직선 유니온)'],
+    [/^PUL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (엘보 유니온)'],
+    [/^MPUL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (엘보 유니온)'],
+    [/^PUT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (티 유니온)'],
+    [/^MPUT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (티 유니온)'],
+    [/^PY[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (Y 유니온)'],
+    [/^MPY[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (Y 유니온)'],
+    [/^PZA[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (십자 유니온)'],
+    [/^PG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 직선)'],
+    [/^MPG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 직선)'],
+    [/^PGT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 티)'],
+    [/^PW[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 Y)'],
+    [/^MPW[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 Y)'],
+    [/^PKG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 3분기)'],
+    [/^PXG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (이경 더블 Y)'],
+    [/^PMG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅'],
+    [/^PLJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 엘보)'],
+    [/^MPLJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 엘보)'],
+    [/^PGJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 이경)'],
+    [/^PYJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 Y)'],
+    [/^PWJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 이경 Y)'],
+    [/^PXJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 더블 Y)'],
+    [/^PSJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 티)'],
+    [/^PTJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 티)'],
+    [/^PKJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (플러그인 3분기)'],
+    [/^PIJ[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'튜브 연결관'],
+    [/^PIG[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'튜브 연결관'],
+    [/^PCP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (커플러 플러그)'],
+    [/^MPCP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅 (커플러 플러그)'],
+    [/^PP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'원터치 피팅용 마개 (플러그)'],
+    [/^PPF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'튜브 마개 (캡)'],
+    [/^NSC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (엘보)'],
+    [/^NSS[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (엘보)'],
+    [/^MSC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (엘보)'],
+    [/^NSCF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (엘보)'],
+    [/^NSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (인라인)'],
+    [/^MSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (인라인)'],
+    [/^NSFF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (인라인)'],
+    [/^NSFB[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (패널 고정)'],
+    [/^MSFB[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스피드 컨트롤러 (패널 고정)'],
+    [/^ESC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'급속 배기 스피드 컨트롤러'],
+    [/^NSCP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'잔압 배기 스피드 컨트롤러'],
+    [/^NSSP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'잔압 배기 스피드 컨트롤러'],
+    [/^NSFP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'잔압 배기 스피드 컨트롤러'],
+    [/^PVSC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'파일럿 체크 밸브 스피드 컨트롤러'],
+    [/^PVSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'파일럿 체크 밸브 스피드 컨트롤러'],
+    [/^HVC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'핸드 밸브'],
+    [/^HVM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'핸드 밸브'],
+    [/^HVF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'핸드 밸브'],
+    [/^HVU[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'핸드 밸브'],
+    [/^HSV[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'핸드 밸브'],
+    [/^HBVU[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'볼 밸브'],
+    [/^HBVU-S[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'볼 밸브'],
+    [/^SPC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스톱 피팅'],
+    [/^SPL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스톱 피팅'],
+    [/^SPU[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스톱 피팅'],
+    [/^SPUM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'스톱 피팅'],
+    [/^CVPC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'체크 밸브'],
+    [/^CVPF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'체크 밸브'],
+    [/^CVPU[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'체크 밸브'],
+    [/^CVFF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'체크 밸브'],
+    [/^SMPC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'2차전지용 원터치 피팅'],
+    [/^SMPL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'2차전지용 원터치 피팅'],
+    [/^SMPT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'2차전지용 원터치 피팅'],
+    [/^SMSC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'2차전지용 스피드 컨트롤러'],
+    [/^SMSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'2차전지용 스피드 컨트롤러'],
+    [/^BPC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^BPL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^BPT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^BUC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^BUL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^BUT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'황동 원터치 피팅'],
+    [/^CK[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (수지)'],
+    [/^GCK[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (수지)'],
+    [/^FCK[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (수지)'],
+    [/^CC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CUC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CUL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CUT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 (황동)'],
+    [/^CSM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 부속'],
+    [/^CSN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 부속'],
+    [/^NUT[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'투터치 피팅 부속'],
+    [/^ST[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소음기 (수지)'],
+    [/^STM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소음기 (수지)'],
+    [/^STB[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소음기 (금속)'],
+    [/^STC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소음기 (금속)'],
+    [/^PU[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'우레탄 튜브'],
+    [/^PE[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'폴리에틸렌 튜브'],
+    [/^ETC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'튜브 커터'],
+    [/^CA[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어건'],
+    [/^CAF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어건'],
+    [/^CB[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어건'],
+    [/^OEL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'쿨런트 호스 (오일 분사 라인)'],
+    [/^SH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^SM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^SF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^SN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^BSH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^BSM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^BSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^KSH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^KSM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^KSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^OSH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^OSM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^OSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^OSN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^HSH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^HSM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^HSF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^HSN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (소켓)'],
+    [/^PM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^PF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^PN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^BPH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^BPM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^BPF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^KPH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^KPM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^KPF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^HPH[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^HPM[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^HPF[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^HPN[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'에어 커플러 (플러그)'],
+    [/^LC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'라인 커플러 (여러 갈래)'],
+    [/^OLC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'라인 커플러 (여러 갈래)'],
+    [/^SP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'커플러 (SP형)'],
+    [/^TSP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'커플러 (SP형)'],
+    [/^BCC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BCL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BCLL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BHC[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BHL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BHLL[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅'],
+    [/^BP[\s-]*(?:[GNM]?\d|\([A-Z\d])/,'소형 피팅용 마개']];
+// CDC 품번 → 재질·색깔. 출처: 재질 = CDC 카탈로그(피팅편·배관자재편)의 재질 칸·구조도·제품 분류명, 색깔 = cdcpneumatics.com 제품 사진과 튜브 색상표 (2026-12-29 확인)
+// cdcSpec('MPL 06-01') → {mat:'황동 + 나일론(PA66)', color:'검정 몸통·파란 슬리브 / 연회색', ask:'…'} · 모르면 null · 확인 안 된 칸은 ''
+// ask = 품번만으로 정해지지 않아 주문할 때 확인할 것. 앞에 있는 규칙이 먼저.
+(function(root){
+  var BL='검정 몸통·파란 슬리브', TWO='검정(파란 슬리브) / 연회색', A2='같은 품번에 검정과 연회색이 있습니다. 색을 확인하세요.', NI='은색', B='황동(금색)';
+  var RESIN='PL45|PLLP|PLL|PLF|PLM|PLJ|PL|PTF|PTJ|PT|PST|PSJ|PWT|PWJ|PW|PKD|PKG|PKJ|PXT|PXG|PXJ|PHF|PHL|PHT|PH|PAF|PAT|PA|PUC|PUL|PUT|PYJ|PY|PGT|PGJ|PG|PZA|PMG';
+  var METAL='PCF|PCP|PC|POC|PMM|PMF';
+  var R=[
+    // 캠록 (에어건 CA·CB01, 투터치 CC 와 글자가 같아 크기 꼴로 구분)
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?\(?SUS\)?$/,'스테인리스','은색',''],
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?\(?AL\)?$/,'알루미늄','은색',''],
+    [/^C(?:A|B|C|D|E|F|DC|DP)(?:\d?[¼½¾]|(?:\d-)?\d\/\d|[1-6](?:\d\/\d)?)["”″]?$/,'','은색','스테인리스(SUS)와 알루미늄(AL)이 있습니다. 재질을 확인하세요.'],
+    [/^CA\d/,'엔지니어링 플라스틱','검정 몸통·빨간 손잡이',''],[/^CB01/,'엔지니어링 플라스틱','파란색',''],
+    // 튜브
+    [/^E?PU\d/,'폴리우레탄','TUBE',''],[/^E?UC\d/,'폴리우레탄','COIL',''],[/^PE\d/,'폴리에틸렌','TUBE',''],[/^PA(?:04(?:25)|0640|0860|1008|1075|1209)(?!-\d|-G|-M)/,'나일론','TUBE',''],
+    // 스테인리스
+    [/^(?:SS-?P|SUS-?P)(?:CF|C|MF|MM|L|T|UC|UL|UT)/,'스테인리스 SUS316L',NI,''],[/^S-P(?:CF|C|MF|MM|L|T|UC|UL|UT)|^S-NSC/,'스테인리스 SUS304',NI,''],
+    [/^SMP[CLT]|^SMS[CF]/,'스테인리스 SUS303 + 나일론(PA66)','연회색 몸통·은색 금속',''],
+    [/^TSPM?-?\d.*SUS|^SUS-?TSP|^SP-?\d.*SUS|^SUS-?SP\d/,'스테인리스 SUS304',NI,''],[/^TSP-?\d+TM/,'','','황동(금색)과 스테인리스(은색)가 같은 품번을 씁니다. 재질을 확인하세요.'],[/^TSPM?-?\d|^SP-?\d+-?[SP]/,'황동','금색',''],
+    [/^(?:SMH|SFF|SRFF|SMM|SFUL45|SFUL|SFUT|SFU|SFRL|SFML|SFRT|SMFU|SMP|SFC|SSN|SMN|SLN|SSF|SSP)-?\d/,'스테인리스',NI,''],[/^(?:SSNA|SELA|SSND)/,'스테인리스 SUS304',NI,''],
+    [/^[123]PC-?SB|^SBFF?\d|^SB(?:MF|MM)/,'스테인리스','은색·파란 손잡이',''],[/^SY-?\d/,'스테인리스',NI,''],
+    // 신형 M · 표준형 E
+    [/^MSC|^MSF/,'황동 + 나일론(PA66)','연회색 몸통·은색 금속',''],[/^M(?:PCF|PC|POC|PMM|PMF)-?\d/,'황동 (슬리브 나일론 PA66)','은색·슬리브 파랑 / 연회색','같은 품번에 파란 슬리브와 연회색 슬리브가 있습니다. 색을 확인하세요.'],
+    [new RegExp('^M(?:'+RESIN+'|PPF|PMP)-?\\d'),'P66',TWO,A2],[/^MCVPU|^MEV[US]/,'',TWO,A2],[/^GSC|^EPSC/,'','연회색',''],
+    [/^E(?:PCF|PC|PMM|PMF)-?(?:\d+-?)?G?\d/,'황동','EG',''],[new RegExp('^E(?:'+RESIN+')-?\\d'),'수지 몸통',BL,''],[/^ENS[CF]/,'수지 몸통 + 금속',BL,''],[/^EHVU|^EBUC/,'','EH',''],[/^ECVPU/,'',BL,''],
+    // 컴팩트 (-C)
+    [new RegExp('^(?:'+METAL+')-?\\d.*-C$'),'황동 니켈 도금 (슬리브 POM)','은색·검정 슬리브',''],[new RegExp('^(?:'+RESIN+')-?\\d.*-C$'),'황동 니켈 도금 + PBT','검정 몸통·검정 슬리브',''],
+    // 밸브류
+    [/^NSCF|^NSF[FP]/,'','은색 금속',''],[/^NSC?P|^NSSP/,'','검정 몸통·파란 손잡이',''],[/^NS(?:C|S|FB|F)-?\d/,'황동 + PBT (슬리브 POM)',BL,''],
+    [/^HV(?:C|F|U|M)-?G?\d/,'황동 + PBT (손잡이 POM)','검정 몸통·파란 손잡이',''],[/^HSV/,'황동 + 알루미늄','파란색·금색',''],
+    [/^SP(?:C|UM)-?\d/,'황동 (슬리브 POM)','은색·파란 슬리브',''],[/^SP(?:L|U)-?\d/,'황동 + PBT (슬리브 POM)',BL,''],[/^PVSC/,'황동 + PBT (슬리브 POM)',BL,''],[/^PVSF/,'황동 + 아연 합금','은색 금속',''],
+    [/^CVPC/,'황동 (슬리브 POM)','은색·파란 슬리브',''],[/^CVPU-?1[02]/,'알루미늄','은색·파란 슬리브',''],[/^CVPU/,'',BL,''],[/^CVPF|^CVFF/,'','은색 금속',''],[/^ESC/,'',BL,''],
+    // 투터치 · 바브 · 브라스 · 소음기
+    [/^(?:CK|GCK|FCK)\d/,'POM','파란색',''],[/^(?:CC|CL|CT|CUC|CUL|CUT|CSM)-?\d+(?:X\d|$|-)/,'황동','금색',''],[/^(?:BCC|BCLL|BCL|BHC|BHLL|BHL)/,'황동',NI,''],[/^B(?:PC|PL|PT|UC|UL|UT)-?\d/,'황동 (슬리브까지)',NI,''],[/^BSC/,'황동',NI,''],
+    [/^STB|^STC/,'','금색 금속',''],[/^ST-?\d/,'POM (필터 PE)','검정 / 흰색','사진에 검정과 흰색이 있습니다. 색을 확인하세요.'],
+    // 카플러
+    [/^BP(?:M\d|0[12])$/,'황동',NI,''],[/^BS[HMF]\d\d|^BP[HMF]\d\d|^KS[HMF]\d|^KP[HMF]\d/,'황동','금색',''],[/^(?:O?S[HMFN]|P[HMFN]|H[SP][HMFN])(?:20|30|40|400|600|800)$|^O?SN(?:08|10|12)$|^PN(?:08|10|12)$|^H[SP]N(?:08|10|12)$|^O?LC-?0?\d|^RPM/,'스틸',NI,''],
+    // 니플 · 볼밸브 · 밴드 · 게이지
+    [/^BGN[ABC]/,'황동','금색',''],[/^(?:BMH|BMM|BFUL|BFUT|BFML|BMFU|BFMR|BFF|BHH|BMHL|BHUT|BFC|BHUY|BMML|BMP|BFZ|BFH|BMMU|BMR[CLT]|BYH[CML]|BRLL|BRNUT|BRS|BRU|HNUT)-?\d/,'황동','금색',''],
+    [/^IS(?:N[A-FS]|MT|ME)|^IEL[A-ES]|^IHB|^IFA|^IA?PA|^IHSA/,'철 (3가 백색 아연도금)',NI,''],
+    [/^BB-?N/,'황동','금색·은색 손잡이',''],[/^BB/,'황동','금색·빨간 손잡이',''],
+    [/^HB[BDM].*SUS/,'스테인리스 SUS304',NI,''],[/^HBM-?N/,'','은색·노란 손잡이',''],[/^HB[BDM]-?\d/,'',NI,''],
+    [/^G[SV](?:A|BD)-?\d/,'케이스 스틸·나사 황동(비도금)','검정 테두리',''],[/^GO(?:A|BD)-?\d/,'케이스 SUS304·나사 황동(도금)','은색 테두리',''],
+    [/^CSA-?N/,'',NI,''],[/^CSA/,'','검정',''],[/^MF-?\d/,'',NI,''],[/^OEL/,'플라스틱','파란색·주황색',''],
+    // FLUIDFIT
+    [/^HT(?:PL|PT|ST|WT|UC|UL|UT|UY)/,'PPSU','흰색',''],[/^PHP[CL]|^PHBVU|^PHCAS/,'PP','FP',''],[/^HC(?:PL|UC|UT)/,'PVDF','반투명 흰색',''],[/^HACV/,'무연 황동','금색·흰색',''],[/^HCAS-?[FH]/,'황동 + POM','금색·검정',''],[/^HBVU/,'POM','HB',''],
+    [/^(?:HUL|HUT|HPC|HPL|HUC|HCF|HCJ|HLJ|HUY|HGJ|HMM|HPP|HPF|HZA|HCBB|HUFF|HCJB|HLJB|HRPL|HRPT|HRST|HRWT|HTJ|HSJ|HTWD|HBUJ|HBU|HUTT|HCVU|HSL[BU]|HST[BU]|HBMU|HCP|HCVB|HUCP|HULS|HULP|HASV|HESV|HAAV)-?\d/,'POM','POM',''],
+    // 기본 원터치 피팅
+    [/^PMP-?\d|^P(?:P|PF|IJ|IG)-?\d/,'수지','검정',''],[/^CAS-?\d/,'','파란 슬리브',''],[/^PCP-?\d/,'','은색·파란 슬리브',''],[new RegExp('^(?:'+METAL+')-?\\d'),'황동','은색·파란 슬리브',''],[new RegExp('^(?:'+RESIN+')(?:\\(\\d\\))?-?\\d'),'수지 몸통 + 황동 나사',BL,'']
+  ];
+  // 공식 사이트에 검정과 흰색이 같은 품번으로 올라 있는 것
+  var WH={}; 'HPC06R01 HPC06R02 HPC08R01 HPC08R02 HPC10R03 HPC10R04 HPC12R03 HPC12R04 HPL04R01 HPL06R01 HPL06R02 HPL08R02 HPL10R03 HPL12R04 HUC0404 HUC0604 HUC0606 HUC0806 HUC0808 HUC1008 HUC1010 HUC1210 HUC1212 HUL0404 HUL0606 HUL0806 HUL0808 HUL1010 HUL1212 HUT0404 HUT0606 HUT0808 HUT1010 HUT1212'.split(' ').forEach(function(k){ WH[k]=1; });
+  var TC={WT:'흰색',BK:'검정',RD:'빨강',BU:'파랑',YL:'노랑',GR:'초록',GN:'초록',CL:'투명',CR:'투명',SL:'은색',TB:'반투명 파랑'};
+  // 나사가 없는 이음(양쪽 튜브)은 황동 나사 문구를 뺀다
+  var NOTHREAD=/^M?(?:PUC|PUL|PUT|PYJ|PY|PGT|PGJ|PG|PZA|PW|PWJ|PXG|PXJ|PLJ|PTJ|PSJ|PKG|PKJ|PMG|PPF|PMP)-?\d/;
+  function cdcSpec(part){
+    var s=String(part||'').toUpperCase().trim().replace(/\s*([\-\/X*×])\s*/g,'$1').replace(/×/g,'X').replace(/\s+/g,'');
+    // 'S -PC' 'SS-PC' 'SUS PC' 'S-PC' 는 하이픈을 남긴다
+    for(var i=0;i<R.length;i++){ var r=R[i]; if(!r[0].test(s)) continue;
+      var mat=r[1], color=r[2], ask=r[3], m;
+      if(color==='TUBE'||color==='COIL'){ m=s.match(/(WT|BK|RD|BU|YL|GR|GN|CL|CR|SL|TB)$/); if(m) color=TC[m[1]]; else { color=''; ask='품번에 색 코드가 없습니다. 튜브 색을 확인하세요.'; } }
+      else if(color==='EG') color=(/G\d/.test(s)?'은색':'금색')+'·파란 슬리브';
+      else if(color==='EH') color=/^EBUC/.test(s)?BL:'검정 몸통·파란 손잡이';
+      else if(color==='FP') color=/^PHBVU/.test(s)?'흰색·파란 손잡이':'흰색';
+      else if(color==='HB'||color==='POM'){ var f1=/^H[A-Z]+-?\d\/\d/.test(s), inch=f1||(/\d\/\d/.test(s)&&!/^H[A-Z]+-?(?:15|22|28)/.test(s)), hd=color==='HB'||/^H(?:ASV|ESV|AAV)/.test(s)?'·파란 손잡이':'';
+        if(inch||/^H(?:UCP|ULS|ULP|ASV|ESV|AAV)/.test(s)) color='밝은 회색'+hd, ask=color==='밝은 회색·파란 손잡이'&&/^HBVU/.test(s)?'':ask; else color='검정'+hd;
+        if(inch&&!f1&&!/^H(?:UCP|ULS|ULP|ASV|ESV|AAV)/.test(s)) color='';   // 06-1/4 처럼 섞인 크기는 색이 갈린다
+        if(/^HUTT/.test(s)) color='밝은 회색'; if(WH[s]){ color='검정 / 흰색'; ask='같은 품번에 검정과 흰색이 있습니다. 색을 확인하세요.'; } if(/^HBVU/.test(s)&&inch) color='흰색·파란 손잡이'; }
+      if(mat==='P66') mat=NOTHREAD.test(s)?'나일론(PA66)':'황동 + 나일론(PA66)';
+      if(/황동 나사$/.test(mat)&&NOTHREAD.test(s)) mat='수지 몸통'; if(/PBT$/.test(mat)&&/-C$/.test(s)&&NOTHREAD.test(s)) mat='PBT';
+      return {mat:mat,color:color,ask:ask};
+    }
+    return null;
+  }
+  root.cdcSpec=cdcSpec; if(typeof module!=='undefined') module.exports=cdcSpec;
+})(typeof window!=='undefined'?window:globalThis);
+  /* r368 */ // ── CDC 품번 설명: 품번에서 읽히는 것(크기·도금·색상)과 automation/cdc_spec 의 재질·색깔(cdcSpec)을 합쳐 보여 준다. 발주 사이트 품번 끝의 색상 표기(-W, (RED), (BK), (IV), (100M/BLUE))가 있으면 그것이 먼저. 모르는 것은 비운다.
+  function _cdcNameOf(s){ var L=(typeof _QSM_M!=='undefined'&&_QSM_M&&_QSM_M.CDC)||_CDC_NM; for(var i=0;i<L.length;i++) if(L[i][0].test(s)) return L[i][1]; return ''; }
+  var _CDC_COL={BK:'검정',BLACK:'검정',WT:'흰색',WHITE:'흰색',W:'흰색',RD:'빨강',RED:'빨강',BU:'파랑',BLUE:'파랑',YL:'노랑',YELLOW:'노랑',GR:'초록',GN:'초록',GREEN:'초록',CL:'투명',CR:'투명',CLEAR:'투명',SL:'은색',SILVER:'은색',TB:'투명 파랑','TRANS BLUE':'투명 파랑',IV:'아이보리',IVORY:'아이보리',NATURAL:'내추럴(무색)'};
+  function _cdcSpec(pn){
+    var s=String(pn||'').trim().toUpperCase().replace(/\s+/g,' '); if(!s) return null; var name=_cdcNameOf(s); if(!name) return null;
+    var o={name:name, size:[], mat:'', col:'', plate:'', etc:[], ask:''}, m;
+    var tube=/튜브$/.test(name), pre=(s.match(/^(SUS-?\s?[A-Z]+|PL45|[A-Z]+)/)||['',''])[1].replace(/\s/g,''), t=s.slice((s.match(/^(SUS-?\s?[A-Z]+|PL45|[A-Z]+)/)||[''])[0].length).replace(/^[\s-]+/,'');
+    if((m=t.match(/\((?:(\d+)M\/)?([A-Z][A-Z ]*)\)$/))){ if(_CDC_COL[m[2]]){ o.col=_CDC_COL[m[2]]; t=t.slice(0,m.index).trim(); if(m[1]) o.etc.push(m[1]+'m 롤'); } else if(m[2]==='D'){ o.etc.push('드라이버로 조절'); t=t.slice(0,m.index).trim(); } else if(m[2]==='DC') t=t.slice(0,m.index).trim(); }
+    else if((m=t.match(/-W$/))){ o.col='흰색'; t=t.slice(0,m.index); }
+    else if(tube&&(m=t.match(/^(\d{4}(?:-[\d.]+)?)\s*([A-Z]{2})$/))&&_CDC_COL[m[2]]){ o.col=_CDC_COL[m[2]]; t=m[1]; }
+    if(tube){
+      if((m=t.match(/^(\d\d)(\d\d)(?!\d)/))){ var id=+m[2]/10; if(id<2) id=+m[2]; if(id<+m[1]) o.size.push('외경 '+(+m[1])+' × 내경 '+id+'mm'); }
+      else if((m=t.match(/^(\d\/\d+)/))) o.size.push('외경 '+m[1]+'"');
+      if(pre==='UC'&&(m=t.match(/^\d{4}C?-([\d.,]+)/))) o.etc.push('길이 표기 '+m[1].replace(',','.'));
+      _cdcFill(o, pre+' '+t);
+      return o;
+    }
+    t=t.replace(/\(\d\)$/,'');
+    if(/^\S*\dN$/.test(t)){ t=t.slice(0,-1); if(/나사|스피드|황동/.test(name)||/^(SPC|SPL|HVC|CVPC)$/.test(pre)) o.plate='니켈 도금'; }
+    if(/[\dU]C$/.test(t)&&/원터치/.test(name)){ t=t.slice(0,-1); o.etc.push('소형'); }
+    var TH={'1':'1/8','2':'1/4','3':'3/8','4':'1/2'}, th=function(x){ var k; if((k=x.match(/^M(\d+)$/))) return 'M'+k[1]; if(x==='U') return '10-32UNF'; if(x==='N0') return 'NPT1/16'; if((k=x.match(/^([GNR]?)0?([1-4])$/))&&(k[1]||x.length===2)) return ({G:'G',N:'NPT',R:'R','':/암나사/.test(name)?'Rc':'R'})[k[1]]+TH[k[2]]; return ''; };
+    var threaded=/나사/.test(name)&&!/벌크헤드 유니온/.test(name)||/^(NSC|NSS|MSC|SMSC|ESC|NSCP|NSSP|PVSC|SPC|SPL|HVC|CVPC|SMPC|SMPL|SMPT|BPC|BPL|BPT|CK|GCK|CC|CL|CT|SUS-?PC|SUS-?PL|PHT|PHL|PL45)$/.test(pre), pair=/이경|유니온|플러그인|연결관/.test(name)||/^(HVU|HBVU|SPU|SPUM|CVPU|NSF|MSF|SMSF|BUC|BUL|BUT|SUS-?PU[CLT])$/.test(pre);
+    var tu=function(x){ return /\//.test(x)?'튜브 '+x+'"':'튜브 φ'+(+x); };
+    if(threaded&&(m=t.match(/^(\d\d|\d\/\d+)[\s-]*(M\d+|[GNR]?0?[0-4]|U)$/))&&th(m[2])){ o.size.push(tu(m[1])); o.size.push('나사 '+th(m[2])); }
+    else if(pair&&(m=t.match(/^(\d\d|\d\/\d+)(?:[\s-]*(\d\d|\d\/\d+))?$/))){ o.size.push(tu(m[1])+(m[2]&&m[2]!==m[1]?' ↔ '+tu(m[2]).replace('튜브 ',''):'')); }
+    var small=o.etc.indexOf('소형')>=0; _cdcFill(o, pre+' '+t+(small?'-C':''));
+    if(!o.col&&/^MSC$/.test(pre)){ o.color='연회색 / 검정(파란 슬리브)'; o.ask='카탈로그에 연회색과 검정이 함께 있습니다. 색을 확인하세요.'; }
+    if(!o.col&&o.ask&&/^M/.test(pre)) o.ask+=' (CDC에는 끝에 -W가 붙은 흰색 품번이 따로 있기도 합니다.)';
+    return o;
+  }
+  function _cdcFill(o, base){ var x=(typeof cdcSpec==='function')?cdcSpec(base):null; if(x){ o.mat=x.mat||''; o.color=x.color||''; o.ask=x.ask||''; } if(o.col){ o.color=''; if(/색/.test(o.ask)) o.ask=''; } }
+  function _cdcSpecHtml(pn){
+    var o=_cdcSpec(pn); if(!o) return '';
+    var a=[o.name].concat(o.size,o.etc).filter(Boolean).join(' · '), b=[o.col?'<b style="color:#14305c">'+esc(o.col)+'</b>':esc(o.color||''), esc(o.plate), esc(o.mat)].filter(Boolean).join(' · ');
+    return '<div class="cdc-spec">'+esc(a)+(b?'<br>'+b:'')+(o.ask?'<br><span style="color:#b45309">⚠ '+esc(o.ask)+'</span>':'')+'</div>';
+  }
+  function _cdcColTag(pn){ var o=_cdcSpec(pn), a=o?[o.col,o.plate].filter(Boolean).join('·'):''; return a?' <span style="color:#6b7280">('+esc(a)+')</span>':''; }
+  window.cdcGoOrder=function(){ _poWant='cdc'; if(!_ds) _poNew(); if(_ds) _ds.vt='cdc'; switchPage('order'); renderOrderPage(); };
+  var _poWant='';
+  function _poOtherSecs(v){
+    var d=_ds, rows=_poCdcRows(v), nt=!_poVDef(v)[4];
+    var th=nt?'<th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th>':'<th style="width:34px"></th><th>품번</th><th style="width:76px">수량</th><th>구매가</th><th>판매가</th><th>매입가</th><th>재고</th><th>박스</th><th>금액</th><th>품목코드</th>';
+    var h='<div class="po-sec"><div class="po-sh">② 발주 품목 '+(d.qno?'<span class="po-note">'+esc(d.qno)+' · '+esc(d.vname||'')+'</span>':'')+_poVSeg()+'</div>'
+      +'<div class="po-tw"><table class="po-tbl"><thead><tr>'+th+'<th style="width:78px">발주처</th><th style="width:44px"></th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="po-emp">'+_poVName(v)+' 품목이 없습니다. 다른 발주처의 품목은 표의 [발주처] 칸에서 옮길 수 있습니다.</td></tr>')+'</tbody></table></div></div>';
+    if(!rows) return h;
+    if(nt) return h+(v==='nt'?_ntSec():'')+'<div class="po-sec"><div class="po-sh">'+(v==='nt'?'④':'③')+' 발주 자료</div><div class="po-msg"><button class="btn btn-primary" onclick="poListCopy(\''+v+'\')">품번·수량 복사</button> <button class="btn" onclick="poListXlsx(\''+v+'\')">엑셀 받기</button>'
+      +'<div style="margin-top:8px;color:#b45309">'+_poVName(v)+' 발주 기능은 아직 없습니다. '+(_poVDef(v)[5]||'')+'</div></div></div>';
+    var c=_poC(), lock=_poLocked('cdc'), dis=lock?' disabled':'', L=_poVLines('cdc').filter(function(l){ return l.on&&l.st==='ok'; }), sum=L.reduce(function(a,l){ return a+(Number(l.price)||0)*l.qty; },0);
+    var FI=function(id,k,ph){ return '<input id="'+id+'" class="po-in" value="'+_poA(c[k])+'" placeholder="'+(ph||'')+'"'+dis+' onchange="poCdcF(\''+k+'\',this.value)">'; };
+    return h+'<div class="po-sec"><div class="po-sh">③ 배송 · 발주</div><div class="po-tw"><table class="po-tbl po-form"><colgroup><col style="width:110px"><col><col style="width:110px"><col></colgroup><tbody>'
+      +'<tr><th>배송</th><td><div class="po-seg">'+[[0,'일반'],[1,'직송']].map(function(x){ return '<button class="'+(!!x[0]===c.direct?'on':'')+'"'+dis+' onclick="poCdcDirect('+x[0]+')">'+x[1]+'</button>'; }).join('')+'</div></td>'
+        +'<th>출고일자</th><td><input type="date" id="cdcoDate" class="po-in" value="'+esc(c.date)+'"'+dis+' onchange="poCdcF(\'date\',this.value)"></td></tr>'
+      +(c.direct?'<tr><th>배송지</th><td>'+FI('cdcoCust','cust')+'</td><th>전화번호</th><td>'+FI('cdcoTel','tel')+'</td></tr><tr><th>주소</th><td colspan="3">'+FI('cdcoAddr','addr')+'</td></tr>':'')
+      +'<tr><th>비고</th><td colspan="3">'+FI('cdcoRemk','remk')+'</td></tr></tbody></table></div>'
+      +'<div id="cdcoMsg" class="po-msg">'+(c.msg||'')+'</div>'
+      +'<div class="po-foot" style="border-top:1px solid #d3dce6"><span style="font-size:13px;color:#14305c">발주 <b>'+L.length+'</b>품목 · 매입가 합계 <b>'+_dsFmt(sum)+'</b>원 <span style="font-size:11px;color:#6b7280">(부가세 별도)</span></span>'
+      +'<span><button class="btn" onclick="poCdcLookup()"'+dis+'>CDC 다시 확인</button> <button class="btn po-go po-go-cdc" id="cdcoGo" onclick="poCdcSubmit()" '+((lock||!L.length)?'disabled':'')+'>'+(c.done?'발주 완료':'CDC에 발주')+'</button></span></div></div>';
+  }
+  (function(){ if(document.getElementById('poV352Css')) return; var st=document.createElement('style'); st.id='poV352Css'; st.textContent=[
+    '.cdc-spec{ margin-top:2px; font-size:11px; line-height:1.5; font-weight:400; color:#6b7280; white-space:normal; }',
+    '#pageOrder .po-vseg{ display:inline-flex; border:1px solid #d3dce6; } #pageOrder .po-vseg button{ margin:0; border:none; border-right:1px solid #e4e9f0; background:#fff; color:#475569; padding:3px 8px; min-width:118px; text-align:center; font-size:12px; font-weight:400; font-family:inherit; cursor:pointer; white-space:nowrap; } #pageOrder .po-vseg button:last-child{ border-right:none; }',
+    '#pageOrder .po-vseg button.on{ background:#1B3A6B; color:#fff; font-weight:700; }',
+    '@media (max-width:700px){ #pageOrder .po-vseg button{ min-width:0; padding:3px 7px; font-size:11.5px; } }',
+    '#pageOrder .po-mv{ padding:7px 4px; font-size:12px; cursor:pointer; }',
+    '#pageOrder .po-selb{ width:92px; padding-left:0; padding-right:0; text-align:center; justify-content:center; }',
+    '#pageOrder .po-go-cdc, #pageOrder .po-go-cdc:hover{ background:#6d28d9; border-color:#6d28d9; }'
+  ].join('\n'); document.head.appendChild(st); })();
   // ─── r272: 휴대폰 견적 — 표 대신 카드(규격·품목·수량±·판매가·금액, 펼치면 E가·구매가·DC·마진) ───
   function _qMobOn(){ try{ return window.matchMedia('(max-width:700px)').matches; }catch(_e){ return false; } }
   function _qmN(v){ if(v==null||v==='') return null; var n=Number(String(v).replace(/,/g,'')); return isNaN(n)?null:n; }
@@ -11430,7 +12162,7 @@ function reloadState() {
   };
 
   // ─── r294: 업체동향 — 거래 흐름(매출·입금·미수)과 업체 소식으로 '어려워지는지 / 잘되는지' 를 미리 본다 ───
-  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1, view:'list', nf:'all', sk:'', sd:-1, nidx:null, nref:null };   // r346: view 거래처|소식 · nf 소식 구분 · sk/sd 정렬
+  var _td={ f:'all', q:'', rgn:'all', mine:false, open:'', news:null, newsErr:'', loading:false, cache:null, stamp:'', page:1, view:'list', nf:'all', sk:'', sd:-1, fh:'', nidx:null, nref:null };   // r346: view 거래처|소식 · nf 소식 구분 · sk/sd 정렬
   var _TD_ST={ '위험':{c:'#dc2626',b:'#fef2f2'}, '주의':{c:'#d97706',b:'#fffbeb'}, '성장':{c:'#15803d',b:'#f0fdf4'}, '안정':{c:'#475569',b:'#f1f5f9'} };
   function _tdA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function _tdF(n){ return Math.round(Number(n)||0).toLocaleString('ko-KR'); }
@@ -11442,14 +12174,45 @@ function reloadState() {
   function _tdNorm(s){ return String(s||'').replace(/㈜|\(주\)|\(유\)|주식회사|유한회사/g,'').replace(/[\s.,·()\-_]/g,'').toLowerCase(); }
   function _tdNewsIdx(){
     if(_td.nidx && _td.nref===_td.news) return _td.nidx;
-    var N={}, K={}, all=[], nw=_td.news||{};
-    Object.keys(nw).forEach(function(k){ var n=nw[k]; if(!n||!n.items) return;
+    var N={}, K={}, all=[], nw=_td.news||{}, FB={}, FN={};
+    Object.keys(nw).forEach(function(k){ var n=nw[k]; if(!n||k.charAt(0)==='_') return;
+      if(n.fin||n.finm){ var fo={ k:k, d:n.fin||null, m:n.finm||null }, bz=String((n.fin&&n.fin.vbiz)||(n.finm&&n.finm.vbiz)||'').replace(/\D/g,''), put=function(M,q){ if(!q) return; var o=M[q]; M[q]=o?{ k:o.k, d:o.d||fo.d, m:o.m||fo.m }:fo; }; put(FB,bz); put(FN,_tdNorm(n.name)); }   // r349
+      if(!n.items) return;
       var a=(Array.isArray(n.items)?n.items:Object.keys(n.items).map(function(i){ return n.items[i]; })).filter(Boolean).map(function(z){ var o=Object.assign({}, z); o.k=k; o.vn=n.name||''; return o; });
       K[k]=a; all=all.concat(a); var nn=_tdNorm(n.name); if(nn) N[nn]=(N[nn]||[]).concat(a); });
     all.sort(function(x,y){ return (y.at||0)-(x.at||0); });
-    _td.nidx={ n:N, k:K, all:all }; _td.nref=_td.news; return _td.nidx;
+    _td.nidx={ n:N, k:K, all:all, fb:FB, fn:FN }; _td.nref=_td.news; return _td.nidx;
   }
   function _tdNewsOf(name){ var ix=_tdNewsIdx(), a=(ix.n[_tdNorm(name)]||[]).slice(); (ix.k[_tdKey(name)]||[]).forEach(function(z){ if(a.indexOf(z)<0) a.push(z); }); return a.sort(function(x,y){ return (y.at||0)-(x.at||0); }); }
+  // ─── r349: 회계 건강성 — DART(매주 자동, automation/dart_fin.py 가 fin 에 씀) · 공시 없는 곳은 직접 입력(finm) ───
+  var _TD_FG={ '위험':{c:'#dc2626',o:0}, '주의':{c:'#d97706',o:1}, '보통':{c:'#475569',o:2}, '양호':{c:'#15803d',o:3}, '확인 필요':{c:'#6b7280',o:4}, '자료 없음':{c:'#9ca3af',o:5} };
+  function _tdFinRaw(name, vbiz){ var ix=_tdNewsIdx(), bz=String(vbiz||'').replace(/\D/g,''), a=bz&&ix.fb[bz], c=ix.fn[_tdNorm(name)];
+    if(c && bz && [c.d,c.m].some(function(z){ var q=z&&String(z.vbiz||'').replace(/\D/g,''); return q && q!==bz; })) c=null;   // 이름만 같은 다른 업체의 자료는 쓰지 않는다
+    if(a && c) return { d:a.d||c.d, m:a.m||c.m }; return a||c||null; }
+  function _tdFin(name, vbiz){
+    var R=_tdFinRaw(name, vbiz), none={ g:'자료 없음', why:[], y:[], use:false }; if(!R) return none;
+    var top=function(z){ return (z&&z.y&&z.y[0]&&z.y[0].y)||0; }, d=R.d, m=R.m, src=(m && top(m)>top(d))?m:(d||m), man=src===m;
+    var ys=(src.y||[]).filter(function(v){ return v&&v.y; }), y=ys[0], p=ys[1], q=(!man&&src.q)||null, cr=String((m&&m.grade)||'').toUpperCase().replace(/\s/g,'');
+    var s=0, why=[], add=function(n,t){ s+=n; why.push(t); };
+    if(src.op && src.op!=='적정') add(4,'감사의견 '+src.op);
+    if(src.gc) add(3,'감사인이 계속기업 불확실성 언급');
+    var n=function(v){ return typeof v==='number'; }, B=(q&&n(q.as)&&n(q.eq))?q:y;
+    if(B && n(B.eq)){
+      if(B.eq<0) add(4,'자본잠식(자본이 마이너스)');
+      else { if(n(B.cp)&&B.cp>0&&B.eq<B.cp) add(2,'일부 자본잠식');
+        if(n(B.li)&&B.eq>0){ var dr=B.li/B.eq*100; if(dr>=400) add(2,'부채비율 '+Math.round(dr)+'%'); else if(dr>=200) add(1,'부채비율 '+Math.round(dr)+'%'); } } }
+    if(B && n(B.ca)&&B.cl>0){ var cu=B.ca/B.cl*100; if(cu<50) add(2,'유동비율 '+Math.round(cu)+'%'); else if(cu<100) add(1,'유동비율 '+Math.round(cu)+'%'); }
+    if(y){ if(y.op<0) (p&&p.op<0)?add(2,'2년 연속 영업손실'):add(1,'영업손실'); else if(y.ni<0) add(1,'순손실');
+      if(p&&p.rev>0&&n(y.rev)&&y.rev<p.rev*0.7) add(1,'매출 '+Math.round((1-y.rev/p.rev)*100)+'% 감소'); }
+    if(q&&q.op<0&&!(y&&y.op<0)) add(1,'올해 '+q.t+'까지 영업손실');
+    if(/^(C|D)/.test(cr)) add(3,'신용등급 '+cr); else if(/^B(?!B)/.test(cr)) add(1,'신용등급 '+cr);
+    var judged=!!(B&&(n(B.eq)||n(B.op)))||!!cr||!!src.gc||(!!src.op&&src.op!=='적정');
+    var g=!judged?(src.err?'확인 필요':'자료 없음'):(s>=4?'위험':(s>=2?'주의':(s===1||!(B&&n(B.eq)&&n(B.li)&&y&&n(y.op))?'보통':'양호')));
+    var ey=q?q.y:(y?y.y:0), em=q?q.m:(Number(src.mm)||12), now=new Date(), age=ey?((now.getFullYear()-ey)*12+(now.getMonth()+1)-em):null;
+    var nm=!man&&src.match==='name';   // 사업자번호가 달라 이름만으로 찾은 곳 — 상태 판정에는 넣지 않는다
+    if(nm) g='확인 필요';
+    return { g:g, s:s, why:why, y:ys, q:q, src:src, man:man, d:d, m:m, cr:cr, lab:q?(String(q.y).slice(2)+'년 '+q.t):(y?(String(y.y).slice(2)+'년 결산'):''), old:age!==null&&age>17, nm:nm, use:judged&&!nm, day:src.filed||(src.at?dk(new Date(src.at)):'') };
+  }
   // r300: 날짜 기준값은 거래처마다 새로 만들 까닭이 없다 — 한 번 만들어 돌려 쓴다.
   // r346: 기준일(T)을 주면 그날 기준 — 지난달 상태를 같은 셈으로 다시 낸다.
   function _tdDays(T){
@@ -11500,8 +12263,10 @@ function reloadState() {
     else if(s3>=3000000 && y3<=0 && p3>0 && s3>=p3*1.3) good.push('매출이 직전 3개월보다 '+Math.round((s3/p3-1)*100)+'% 증가');
     var news=_tdNewsOf(x.name), recent=news.filter(function(n){ return (n.at||0) > D.now-120*86400000 && (n.at||0)<=D.now; });
     recent.forEach(function(n){ if(n.tone==='bad'){ score+=2; bad.push('소식: '+String(n.text||'').slice(0,40)); } else if(n.tone==='warn'){ score+=1; bad.push('소식: '+String(n.text||'').slice(0,40)); } else if(n.tone==='good'){ good.push('소식: '+String(n.text||'').slice(0,40)); } });
+    var fin=_tdFin(x.name, x.vbiz);   // r349: 재무 자료가 나온 날부터 상태 판정에 넣는다
+    if(fin.use && (!fin.day||fin.day<=t0)){ if(fin.g==='위험'){ score+=2; bad.push('재무 위험: '+fin.why.slice(0,2).join(', ')); } else if(fin.g==='주의'){ score+=1; bad.push('재무 주의: '+fin.why.slice(0,2).join(', ')); } }
     var st = score>=4?'위험':(score>=2?'주의':((good.length&&!score)?'성장':'안정'));
-    return { key:x.key, rgn:x.rgn, name:x.name, vbiz:x.vbiz, st:st, score:score, bad:bad, good:good, s3:s3, p3:p3, y3:y3, d3:d3, bal:bal, bal90:bal90, over:over, od:od, lastDep:x.lastDep||'', lastInv:x.lastInv||'', term:x.term||'', news:news, L:L };
+    return { key:x.key, rgn:x.rgn, name:x.name, vbiz:x.vbiz, st:st, score:score, bad:bad, good:good, s3:s3, p3:p3, y3:y3, d3:d3, bal:bal, bal90:bal90, over:over, od:od, lastDep:x.lastDep||'', lastInv:x.lastInv||'', term:x.term||'', news:news, fin:fin, L:L };
   }
   function _tdOwners(){   // 원장 줄 → 담당자 (담당 업체 r225 의 이름을 사업자번호로 이어 준다)
     // r300: 전에는 담당 업체 한 곳마다 _fxClientVbiz() 를 불러 업체 목록(수백 곳)을 통째로
@@ -11647,6 +12412,59 @@ function reloadState() {
     if(err){ showInfoModal('업체 소식 저장 실패', ok+'건을 넣은 뒤 멈췄습니다. 남은 줄은 그대로 있으니 다시 눌러 주세요.\n'+err); return; }
     tdImpClose(); showInfoModal('업체 소식', ok+'건을 넣었습니다.');
   };
+  // r349: 공시가 없는 업체 — 받은 재무제표나 신용평가서를 보고 직접 넣는다(단위 백만원)
+  var _TD_FF=[['rev','매출액'],['op','영업이익'],['ni','순이익'],['as','자산총계'],['li','부채총계'],['ca','유동자산'],['cl','유동부채']];
+  window.tdFinOpen=function(key){
+    if(typeof _guardW==='function' && !_guardW()) return;
+    var r=_tdAll().find(function(x){ return x.key===key; }); if(!r) return;
+    var m=(r.fin&&r.fin.m)||{}, ys=m.y||[], y0=(ys[0]&&ys[0].y)||(new Date().getFullYear()-1), I='box-sizing:border-box;width:100%;border:none;background:transparent;font:inherit;font-size:12.5px;padding:7px 8px;text-align:right';
+    var C='border:1px solid #e4e9f0;padding:0', T='border:1px solid #e4e9f0;padding:7px 8px;background:#fafafa;color:#888;font-size:12px;font-weight:500;text-align:center;white-space:nowrap';
+    var at=function(i,k){ var o=ys.find(function(z){ return z.y===y0-i; }), v=o&&o[k]; return typeof v==='number'?String(Math.round(v/1e4)/100):''; };
+    var ov=_mailOverlay('tdFinOverlay','<div style="padding:12px 18px;border-bottom:2px solid #1B3A6B;display:flex;align-items:center;gap:8px"><b style="font-size:15px;color:#1B3A6B">재무 자료 넣기 — '+esc(r.name)+'</b><span style="flex:1"></span><button type="button" class="btn" style="border-radius:0" onclick="tdFinClose()">닫기</button></div>'
+      +'<div style="padding:12px 18px"><div style="font-size:12.5px;color:#6b7280;margin-bottom:8px;line-height:1.6">업체에서 받은 재무제표나 신용평가서를 보고 넣어 주세요. 단위는 <b>백만원</b>이고, 손실은 앞에 -를 붙입니다. 아는 칸만 채워도 됩니다.</div>'
+      +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:640px"><tr><td style="'+T+'">결산연도</td>'+_TD_FF.map(function(f){ return '<td style="'+T+'">'+f[1]+'</td>'; }).join('')+'</tr>'
+      +[0,1,2].map(function(i){ return '<tr><td style="'+C+'"><input id="tdF_y'+i+'" value="'+(y0-i)+'" inputmode="numeric" style="'+I+';text-align:center"'+(i?' readonly tabindex="-1"':' oninput="tdFinYear(this.value)"')+'></td>'+_TD_FF.map(function(f){ return '<td style="'+C+'"><input id="tdF_'+f[0]+i+'" value="'+at(i,f[0])+'" inputmode="decimal" style="'+I+'"></td>'; }).join('')+'</tr>'; }).join('')+'</table></div>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px"><label>신용등급 <input id="tdF_grade" value="'+_tdA(m.grade||'')+'" placeholder="예: BB-" style="width:80px;border:1px solid #c8d2de;padding:6px 8px;font:inherit"></label><label style="flex:1;display:flex;align-items:center;gap:6px;white-space:nowrap">출처 <input id="tdF_src" value="'+_tdA(m.from||'')+'" placeholder="예: 업체 제출 재무제표" style="flex:1;min-width:140px;border:1px solid #c8d2de;padding:6px 8px;font:inherit"></label>'
+      +((r.fin&&r.fin.m)?'<button type="button" class="btn" style="border-radius:0" onclick="tdFinSave(\''+_tdA(key)+'\',true)">지우기</button>':'')+'<button type="button" class="btn btn-primary" id="tdF_go" style="border-radius:0" onclick="tdFinSave(\''+_tdA(key)+'\')">저장</button></div></div>', 900);
+    if(ov.firstChild) ov.firstChild.style.borderRadius='0';
+  };
+  window.tdFinClose=function(){ var o=document.getElementById('tdFinOverlay'); if(o) o.style.display='none'; };
+  window.tdFinYear=function(v){ v=parseInt(v,10); if(!(v>2000)) return; [1,2].forEach(function(i){ document.getElementById('tdF_y'+i).value=v-i; }); };
+  window.tdFinSave=async function(key, del){
+    if(typeof _guardW==='function' && !_guardW()) return;
+    if(!_fbDbUrl){ showInfoModal('동기화 필요','팀 동기화 연결 후 저장할 수 있습니다.'); return; }
+    var r=_tdAll().find(function(x){ return x.key===key; }); if(!r) return;
+    var V=function(id){ var e=document.getElementById('tdF_'+id); return e?String(e.value||'').trim():''; }, bad='', rec=null;
+    if(del){ if(!confirm('직접 넣은 재무 자료를 지울까요?')) return; }
+    else {
+      var y0=parseInt(V('y0'),10); if(!(y0>=2000 && y0<=new Date().getFullYear())){ showInfoModal('재무 자료','결산연도를 확인해 주세요.'); return; }
+      var ys=[]; [0,1,2].forEach(function(i){ var o={ y:y0-i }, any=false; _TD_FF.forEach(function(f){ var t=V(f[0]+i).replace(/,/g,''); if(t==='') return; if(!/^-?\d+(\.\d+)?$/.test(t)){ bad=f[1]; return; } o[f[0]]=Math.round(parseFloat(t)*1e6); any=true; }); if(typeof o.as==='number'&&typeof o.li==='number') o.eq=o.as-o.li; if(any) ys.push(o); });
+      if(bad){ showInfoModal('재무 자료',bad+' 칸에는 숫자만 넣어 주세요.'); return; }
+      var gr=V('grade').slice(0,8); if(!ys.length && !gr){ showInfoModal('재무 자료','숫자나 신용등급을 하나 이상 넣어 주세요.'); return; }
+      rec={ src:'manual', y:ys, grade:gr, from:V('src').slice(0,200), vbiz:String(r.vbiz||'').replace(/\D/g,''), at:Date.now(), by:(_authUser&&_authUser.name)||'' };
+    }
+    var k=_tdKey(r.name), base=_fbDbUrl+'/'+_FB_PATH+'_trend/'+k;
+    if(del){ var hit=Object.keys(_td.news||{}).find(function(z){ return (_td.news[z]||{}).finm===r.fin.m; }); if(hit) k=hit; base=_fbDbUrl+'/'+_FB_PATH+'_trend/'+k; }
+    try{ if(del){ var q=await _fbFetch(base+'/finm.json',{method:'DELETE'}); if(!q||!q.ok) throw new Error('삭제 실패'); } else { await _fbPutOk(base+'/name.json', r.name, '재무 자료'); await _fbPutOk(base+'/finm.json', rec, '재무 자료'); } }
+    catch(e){ showInfoModal('재무 자료 저장 실패', (e&&e.message)||String(e)); return; }
+    _td.news=_td.news||{}; var n=_td.news[k]||(_td.news[k]={ name:r.name }); if(del) delete n.finm; else { n.name=r.name; n.finm=rec; }
+    _td.cache=null; _td.nidx=null; tdFinClose(); renderTrendPage();
+  };
+  function _tdFinHtml(r){   // 펼친 줄 맨 위 — 회계 건강성
+    var f=r.fin, c=(_TD_FG[f.g]||{}).c, C='padding:6px 10px;border:1px solid #e4e9f0;font-size:12.5px;text-align:right;white-space:nowrap', H=C.replace('right','center')+';background:#fafafa;color:#888;font-weight:500;font-size:12px';
+    var cols=f.y.slice(0,3).reverse().map(function(y){ return { t:y.y+'년', v:y }; }); if(f.q) cols.push({ t:f.q.y+'년 '+f.q.t+' 누계', v:f.q });
+    var N=function(v){ return typeof v==='number'?('<span'+(v<0?' style="color:#dc2626"':'')+'>'+(v<0?'-':'')+_tdEok(Math.abs(v))+'</span>'):'<span style="color:#cbd5e1">-</span>'; }, P=function(a,b,hi,lo){ if(typeof a!=='number'||!(b>0)) return '<span style="color:#cbd5e1">-</span>'; var p=Math.round(a/b*100); return '<span'+((hi&&p>=hi)||(lo&&p<lo)?' style="color:#dc2626"':'')+'>'+p.toLocaleString('ko-KR')+'%</span>'; };
+    var row=function(lb,fn){ return '<tr><td style="'+H+'">'+lb+'</td>'+cols.map(function(o){ return '<td style="'+C+'">'+fn(o.v)+'</td>'; }).join('')+'</tr>'; };
+    var rcp=f.d&&/^\d{14}$/.test(f.d.rcp||'')?(' <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+f.d.rcp+'" target="_blank" rel="noopener" style="color:#1B3A6B">DART 원문</a>'):'';
+    return '<div class="td-fin" style="margin-bottom:16px"><div style="font-size:12.5px;font-weight:700;color:#14305c;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">회계 건강성 <b style="color:'+c+';border:1px solid '+c+';padding:1px 7px;font-size:11px">'+f.g+'</b>'
+      +(f.old?'<span style="font-weight:400;color:#b45309">오래된 자료입니다 — 새 결산 자료로 바꿔 주세요</span>':'')+(f.nm?'<span style="font-weight:400;color:#b45309">DART 에 이름만 같은 회사('+esc((f.d&&f.d.cn)||'')+')로 찾은 자료라 상태 판정에는 넣지 않았습니다</span>':'')
+      +'<span style="flex:1"></span><button type="button" class="btn" style="border-radius:0;font-size:12px;padding:3px 10px" onclick="tdFinOpen(\''+_tdA(r.key)+'\')">'+(f.m?'직접 넣은 자료 고치기':'직접 넣기')+'</button></div>'
+      +(cols.length?('<div style="overflow-x:auto"><table class="td-fintb" style="border-collapse:collapse;background:#fff;width:auto;min-width:560px"><tr><td style="'+H+'"></td>'+cols.map(function(o){ return '<td style="'+H+'">'+o.t+'</td>'; }).join('')+'</tr>'
+        +row('매출액',function(v){ return N(v.rev); })+row('영업이익',function(v){ return N(v.op); })+row('순이익',function(v){ return N(v.ni); })+row('자본총계',function(v){ return N(v.eq); })+row('부채비율',function(v){ return v.eq<0?'<span style="color:#dc2626">자본잠식</span>':P(v.li,v.eq,200); })+row('유동비율',function(v){ return P(v.ca,v.cl,0,100); })+'</table></div>')
+        :'<div style="font-size:12.5px;color:#6b7280">'+((f.src&&f.src.err)?'감사보고서는 있지만 숫자를 자동으로 읽지 못했습니다.'+rcp+'을 보고 직접 넣어 주세요.':(f.cr||f.why.length?'':'DART 에 공시가 없는 업체입니다. 재무제표나 신용평가서를 받으면 [직접 넣기]로 넣어 주세요.'))+'</div>')
+      +'<div style="font-size:12.5px;color:#374151;margin-top:6px;line-height:1.7">'+(f.why.length?'<b style="color:'+c+'">살펴볼 점</b> '+f.why.map(esc).join(' · ')+'<br>':'')
+      +(f.src?'<span style="color:#6b7280">'+(f.src.op?'감사의견 '+esc(f.src.op)+' · ':'')+(f.cr?'신용등급 '+esc(f.cr)+' · ':'')+(f.man?('직접 입력 '+(f.src.from?'('+esc(f.src.from)+') ':'')+esc(f.src.by||'')+' '+f.day):('공시일 '+esc(f.day)+(f.src.at?' · 마지막 확인 '+dk(new Date(f.src.at)):'')))+rcp+'</span>':'')+'</div></div>';
+  }
   // r346: 담당 지정 — 이미 담당표에 있는 같은 업체(사업자번호·이름)가 있으면 그 이름으로 고친다
   function _tdOwnerVn(r){
     var S=_coStore(), names=Object.keys(Object.assign({}, _coMap(), S.m)), nn=_tdNorm(r.name), vb={};
@@ -11660,7 +12478,7 @@ function reloadState() {
   };
   window.tdSort=function(k){ if(_td.sk!==k){ _td.sk=k; _td.sd=(k==='name'||k==='who')?1:-1; } else if(_td.sd===((k==='name'||k==='who')?1:-1)) _td.sd=-_td.sd; else _td.sk=''; _td.page=1; _td.open=''; renderTrendPage(); };
   window.tdGoClient=function(k){ var n=_td.news&&_td.news[k]; if(!n) return; var q=_tdNorm(n.name), r=_tdAll().find(function(x){ return _tdNorm(x.name)===q; }); if(!r) return;
-    _td.view='list'; _td.rgn='all'; _td.f='all'; _td.mine=false; _td.q=r.name; _td.page=1; _td.open=r.key; renderTrendPage(); };
+    _td.view='list'; _td.fh=''; _td.rgn='all'; _td.f='all'; _td.mine=false; _td.q=r.name; _td.page=1; _td.open=r.key; renderTrendPage(); };
   // r297: 미수현황(#pageFx)과 같은 틀 — 툴바는 화면 전체 폭, 표는 좌우 끝까지. r300: 뼈대에서도 쓰려고 함수로.
   function _tdCss(){ return '<style>'
       +'#pageTrend .td-tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;position:sticky;top:var(--tfh,140px);z-index:60;margin:calc(var(--mpy)*-1) calc(var(--mpx)*-1) 14px;min-height:var(--snh,36px);padding:4px var(--mpx);background:#fff;border:0;border-bottom:1px solid #e5e5e5;box-shadow:0 2px 6px rgba(15,23,42,.06);box-sizing:border-box}'
@@ -11707,7 +12525,7 @@ function reloadState() {
     var I='box-sizing:border-box;padding:6px 8px;border:1px solid #c8d2de;border-radius:0;font-size:12.5px;font-family:inherit';   // r297 각지게
     var tn=_TD_TN;
     var nl=r.news.map(function(n){ var t=tn[n.tone]||tn.info; return '<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid #eef2f7;font-size:12.5px"><span style="flex:0 0 auto;color:'+t[1]+';font-weight:700">'+t[0]+'</span><span style="flex:1">'+esc(n.text||'')+_tdSrc(n)+' <span style="color:#9ca3af;font-size:11px">'+esc(n.ym||'')+' · '+esc(n.by||'')+'</span></span><a href="javascript:;" onclick="tdNewsDel(\''+_tdA(n.k)+'\',\''+_tdA(n.id)+'\')" style="color:#9ca3af;text-decoration:none">✕</a></div>'; }).join('');
-    return '<tr><td colspan="11" style="padding:12px 16px 16px;background:#fafcff;border-top:1px solid #e5eaf1"><div style="display:flex;gap:24px;flex-wrap:wrap">'
+    return '<tr><td colspan="12" style="padding:12px 16px 16px;background:#fafcff;border-top:1px solid #e5eaf1">'+_tdFinHtml(r)+'<div style="display:flex;gap:24px;flex-wrap:wrap">'
       +'<div style="flex:1 1 380px;min-width:300px"><div style="font-size:12.5px;font-weight:700;color:#14305c;margin-bottom:6px">최근 12개월 매출·입금</div>'+_tdBars(r.L)+_tdFlowHtml(r)
       +'<div style="margin-top:10px;font-size:12.5px;color:#374151;line-height:1.7">'+(r.bad.length?('<b style="color:#dc2626">주의 신호</b><br>· '+r.bad.map(esc).join('<br>· ')+'<br>'):'')+(r.good.length?('<b style="color:#15803d">좋은 신호</b><br>· '+r.good.map(esc).join('<br>· ')+'<br>'):'')+(!r.bad.length&&!r.good.length?'특이 신호 없음<br>':'')
       +'<span style="color:#6b7280">결제조건 '+esc(r.term||'기본(익익월말)')+' · 3개월 전 미수 '+_tdF(r.bal90)+' → 지금 '+_tdF(r.bal)+' · 마지막 계산서 '+esc(r.lastInv||'-')+'</span></div>'
@@ -11737,12 +12555,13 @@ function reloadState() {
     var cnt={'위험':0,'주의':0,'성장':0,'안정':0}, sum={s3:0,y3:0,d3:0,bal:0,od:0};
     base.forEach(function(r){ cnt[r.st]++; sum.s3+=r.s3; sum.y3+=r.y3; sum.d3+=r.d3; if(r.bal>0) sum.bal+=r.bal; sum.od+=r.od; });
     var ql=String(_td.q||'').toLowerCase().replace(/\s+/g,'');
-    var rows=base.filter(function(r){ return (_td.f==='all'||(_td.f==='worse'?r.chg>0:r.st===_td.f)) && (!ql || String(r.name).toLowerCase().replace(/\s+/g,'').indexOf(ql)>=0 || String(r.who).indexOf(_td.q)>=0); });
+    var rows=base.filter(function(r){ return (_td.f==='all'||(_td.f==='worse'?r.chg>0:r.st===_td.f)) && (!_td.fh || (_td.fh==='old'?r.fin.old:r.fin.g===_td.fh)) && (!ql || String(r.name).toLowerCase().replace(/\s+/g,'').indexOf(ql)>=0 || String(r.who).indexOf(_td.q)>=0); });
+    var fcn={}, fOld=0; base.forEach(function(r){ fcn[r.fin.g]=(fcn[r.fin.g]||0)+1; if(r.fin.old) fOld++; });
     var nWorse=base.filter(function(r){ return r.chg>0; }).length;
     // r300: 미수현황처럼 — 위험 → 주의 → 성장 → 안정, 그 안에서 **미수 잔액 큰 순**
     var ord={'위험':0,'주의':1,'성장':2,'안정':3};
     rows.sort(function(a,b){ return (ord[a.st]-ord[b.st]) || (b.bal-a.bal) || (b.od-a.od) || (b.score-a.score) || (b.s3-a.s3); });
-    if(_td.sk){ var sv={ name:function(r){ return r.name; }, who:function(r){ return r.who||'힣힣'; }, s3:function(r){ return r.s3; }, yoy:function(r){ return r.y3>0?r.s3/r.y3:-1; }, bal:function(r){ return r.bal; }, over:function(r){ return r.over; }, dep:function(r){ return r.lastDep||''; }, news:function(r){ return r.news.length; } }[_td.sk];
+    if(_td.sk){ var sv={ fin:function(r){ return -((_TD_FG[r.fin.g]||{o:5}).o*100-(r.fin.s||0)); }, name:function(r){ return r.name; }, who:function(r){ return r.who||'힣힣'; }, s3:function(r){ return r.s3; }, yoy:function(r){ return r.y3>0?r.s3/r.y3:-1; }, bal:function(r){ return r.bal; }, over:function(r){ return r.over; }, dep:function(r){ return r.lastDep||''; }, news:function(r){ return r.news.length; } }[_td.sk];
       if(sv) rows.sort(function(a,b){ var x=sv(a), y=sv(b); return _td.sd*(typeof x==='string'?x.localeCompare(y,'ko'):x-y); }); }   // r346: 칸 제목을 누르면 정렬
     // r297: 미수현황과 같은 모양 — 각진 테두리, 같은 표 제목·칸 스타일
     var I='box-sizing:border-box;padding:4px 6px;border:1px solid #c8d2de;border-radius:0;font-size:12.5px;font-family:inherit;color:#14305c';
@@ -11757,7 +12576,8 @@ function reloadState() {
     var _tdFrom=(_td.page-1)*_tdPer;
     var body=rows.slice(_tdFrom, _tdFrom+_tdPer).map(function(r){
       var sig=r.bad.concat(r.good.map(function(g){ return '↑ '+g; }));
-      var h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
+      var f=r.fin, fc=(_TD_FG[f.g]||{}).c, h='<tr class="td-row" onclick="tdOpen(\''+_tdA(r.key)+'\')" style="cursor:pointer'+(_td.open===r.key?';background:#f4f8fe':'')+'">'
+        +'<td class="td-fh" style="'+TD+';text-align:center;padding:4px 6px;line-height:1.35;color:'+fc+'" title="'+_tdA(f.why.join(' · ')||(f.g==='자료 없음'?'DART 공시도, 직접 넣은 자료도 없습니다':''))+'">'+(f.g==='자료 없음'?'<span style="font-size:12px">자료 없음</span>':('<b>'+f.g+'</b>'+(f.lab||f.cr?('<div style="font-size:11px;color:'+(f.old?'#b45309':'#9ca3af')+'">'+(f.old?'갱신 필요':esc(f.lab||f.cr))+'</div>'):'')))+'</td>'
         +'<td style="'+TD+';text-align:center">'+_tdChip(r.st)+'</td>'
         +'<td style="'+TD+';text-align:center;font-size:12px;color:'+(r.chg>0?'#b91c1c;font-weight:700':(r.chg<0?'#15803d;font-weight:700':'#9ca3af'))+'" title="'+(r.prev?('한 달 전 '+r.prev+' → 지금 '+r.st):'한 달 전에는 거래가 없었습니다')+'">'+(!r.prev?'신규':(r.prev===r.st?'그대로':(r.chg>0?'▲ ':(r.chg<0?'▼ ':''))+r.prev+'에서'))+'</td>'
         +'<td style="'+TD+';font-weight:700;color:#14305c">'+esc(r.name)+window._cliClosedChip(r.name, r.vbiz)+' <span style="font-size:11px;font-weight:400;color:#6b7280">'+esc(r.rgn)+'</span></td>'
@@ -11782,19 +12602,22 @@ function reloadState() {
         +'<span class="td-dv"></span>'
         +'<div style="display:flex;gap:4px">'+[['all','전체 '+base.length],['위험','위험 '+cnt['위험']],['주의','주의 '+cnt['주의']],['성장','성장 '+cnt['성장']],['안정','안정 '+cnt['안정']],['worse','나빠진 곳 '+nWorse]].map(function(o){ return '<button type="button" style="'+B(_td.f===o[0])+'" onclick="tdSet(\'f\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
         +'<span class="td-dv"></span>'
+        +'<select id="tdFh" class="q-flat" onchange="tdSet(\'fh\',this.value)"><option value="">회계 건강성 전체</option>'+Object.keys(_TD_FG).map(function(g){ return '<option value="'+g+'"'+(_td.fh===g?' selected':'')+'>'+g+' '+(fcn[g]||0)+'</option>'; }).join('')+'<option value="old"'+(_td.fh==='old'?' selected':'')+'>갱신 필요 '+fOld+'</option></select><span class="td-dv"></span>'
         +'<button type="button" style="'+B(_td.mine)+'" onclick="tdSet(\'mine\','+(!_td.mine)+')">내 담당만</button>'
         +'<span style="flex:1"></span><span style="font-size:11px;color:#9ca3af;white-space:nowrap" title="최근 3개월(90일)을 작년 같은 기간과 비교합니다">기준일 '+_tdAgo(0)+'</span></div>'
-      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+K('최근 3개월 매출', _tdEok(sum.s3), '작년 대비 '+_tdPct(sum.s3,sum.y3))+K('최근 3개월 입금', _tdEok(sum.d3))+K('미수 잔액', _tdEok(sum.bal))+K('기일 지난 금액', '<span style="color:#dc2626">'+_tdEok(sum.od)+'</span>')+K('위험', cnt['위험']+'곳')+K('주의', cnt['주의']+'곳')+K('성장', cnt['성장']+'곳')+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+K('재무 위험', (fcn['위험']||0)+'곳')+K('재무 주의', (fcn['주의']||0)+'곳')+K('최근 3개월 매출', _tdEok(sum.s3), '작년 대비 '+_tdPct(sum.s3,sum.y3))+K('최근 3개월 입금', _tdEok(sum.d3))+K('미수 잔액', _tdEok(sum.bal))+K('기일 지난 금액', '<span style="color:#dc2626">'+_tdEok(sum.od)+'</span>')+K('위험', cnt['위험']+'곳')+K('주의', cnt['주의']+'곳')+K('성장', cnt['성장']+'곳')+'</div>'
       +(_td.newsErr?'<div style="font-size:12px;color:#b45309;margin-bottom:8px">'+esc(_td.newsErr)+' — 거래 흐름만으로 판정했습니다.</div>':'')
       +(_td.news===null?'<div id="tdNewsWait" style="font-size:12px;color:#9ca3af;margin-bottom:8px">업체 소식을 불러오는 중 — 들어오면 판정을 다시 계산합니다.</div>':'')
       +(rows.length?('<div class="td-wrap"><table class="td-tbl">'
-        +'<colgroup><col style="width:84px"><col style="width:92px"><col><col style="width:280px"><col style="width:128px"><col style="width:92px"><col style="width:118px"><col style="width:92px"><col style="width:104px"><col style="width:88px"><col style="width:72px"></colgroup>'
-        +'<thead><tr><th style="'+TH+'">상태</th><th style="'+TH+'">한 달 전</th>'+H('name','거래처')+'<th style="'+TH+'">신호</th>'+H('s3','최근 3개월 매출')+H('yoy','작년 대비')+H('bal','미수')+H('over','기일 경과')+H('dep','마지막 입금')+H('who','담당')+H('news','소식')+'</tr></thead>'
+        +'<colgroup><col style="width:96px"><col style="width:72px"><col style="width:88px"><col><col style="width:270px"><col style="width:120px"><col style="width:80px"><col style="width:110px"><col style="width:82px"><col style="width:98px"><col style="width:76px"><col style="width:66px"></colgroup>'
+        +'<thead><tr>'+H('fin','회계 건강성')+'<th style="'+TH+'">상태</th><th style="'+TH+'">한 달 전</th>'+H('name','거래처')+'<th style="'+TH+'">신호</th>'+H('s3','최근 3개월 매출')+H('yoy','작년 대비')+H('bal','미수')+H('over','기일 경과')+H('dep','마지막 입금')+H('who','담당')+H('news','소식')+'</tr></thead>'
         +'<tbody>'+body+'</tbody></table>'+_pagerHtml(rows.length, _tdPer, _td.page, 'tdPageGo', 'tdPageDelta', '거래처')+'</div>')
         :'<div class="td-wrap"><div style="padding:48px;text-align:center;color:#b6bec9;font-size:13px">'+(_td.mine?'내 담당 업체 중 해당하는 곳이 없습니다.':'해당하는 거래처가 없습니다.')+'</div></div>')
-      +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. <b>한 달 전</b>은 30일 전 자료만으로 같은 기준을 다시 셈한 상태입니다. 줄을 누르면 12개월 흐름 · 6개월 상태 · 소식이 열립니다.</div>';
+      +'<div style="font-size:11.5px;color:#6b7280;margin-top:8px;line-height:1.7">'+_tdFinMeta()+'<b>회계 건강성</b>: 자본잠식 · 부채비율 200% 이상 · 유동비율 100% 미만 · 영업손실 · 매출 30% 이상 감소 · 감사의견 · 신용등급으로 셈하고, 위험·주의는 상태 판정에도 넣습니다.<br>판정 기준 — <b>위험·주의</b>: 결제기일 경과 · 60일 넘게 입금 없음 · 미수 증가 · 매출 급감(작년 또는 직전 3개월의 절반 이하) · 어음 결제 전환 · 나쁜 소식. <b>성장</b>: 주의 신호 없이 매출 30% 이상 증가 또는 좋은 소식. 최근 18개월 안에 거래가 있거나 미수가 남은 거래처만 보입니다. <b>한 달 전</b>은 30일 전 자료만으로 같은 기준을 다시 셈한 상태입니다. 줄을 누르면 12개월 흐름 · 6개월 상태 · 소식이 열립니다.</div>';
     fit();
   };
+  function _tdFinMeta(){ var m=_td.news&&_td.news._fin; if(_td.news===null) return ''; if(!m||!m.at) return '<span style="color:#b45309">DART 재무 자료를 아직 받지 않았습니다.</span><br>';
+    var late=Date.now()-m.at>14*86400000; return '<span style="color:'+(late?'#b45309':'#6b7280')+'">DART 재무 자료 '+dk(new Date(m.at))+' 확인 · 거래처 '+_tdF(m.n)+'곳 중 공시 있는 곳 '+_tdF(m.hit)+'곳'+(late?' — 2주 넘게 새로 받지 못했습니다.':' · 매주 월요일 새로 받습니다.')+'</span><br>'; }
   // r346: 소식 모아보기 — 거래처를 하나씩 열지 않고 최근 소식을 날짜순으로
   function _tdFeedHtml(all, me, B, TH, TD, VW){
     var ow={}; all.forEach(function(r){ var k=_tdNorm(r.name); if(!ow[k]||r.who) ow[k]={ who:r.who||'' }; });
@@ -11814,7 +12637,7 @@ function reloadState() {
         :'<div style="padding:48px;text-align:center;color:#9ca3af;font-size:13px">'+(_td.news===null?'업체 소식을 불러오는 중…':(_tdNewsIdx().all.length?'해당하는 소식이 없습니다.':'아직 적힌 소식이 없습니다. 오른쪽 위 [소식 한꺼번에 넣기]로 매월 수집한 소식을 넣어 주세요.'))+'</div>')+'</div>';
   }
   // 일정(메모장) 맨 위 — 내 담당 업체동향 카드
-  window.tdOpenMine=function(){ _td.view='list'; _td.sk=''; _td.mine=true; _td.f='all'; _td.rgn='all'; _td.q=''; _td.open=''; switchPage('trend', true); };
+  window.tdOpenMine=function(){ _td.view='list'; _td.sk=''; _td.fh=''; _td.mine=true; _td.f='all'; _td.rgn='all'; _td.q=''; _td.open=''; switchPage('trend', true); };
   function _tdBanner(){
     var me=_coMe(); if(!me) return ''; var mine=[]; try{ mine=_coMine(me); }catch(_e){} if(!mine.length) return '';
     if(!_fxLoaded) return '';
@@ -12810,7 +13633,7 @@ function reloadState() {
       L.push({at:e.at,by:e.by,h:h}); });
     if(!hasFirst && q.savedAt) L.push({at:q.savedAt,by:q.savedBy,h:'<b>견적 저장</b>'});
     (q.mail||[]).forEach(function(m){ L.push({at:m.at,by:m.by,h:'<b style="color:#1B3A6B">메일 발송</b> → '+esc(m.to||'')+((m.files||[]).length?'<div class="qh-g">첨부 '+esc(m.files.join(', '))+'</div>':'')}); });
-    (q.dsOrders||[]).forEach(function(o){ L.push({at:o.at,by:o.by,h:'<b style="color:#c2410c">대성 발주</b> '+esc(o.no||'')+' · '+(o.n||0)+'품목'+_qhPoSt(o.no)}); });
+    (q.dsOrders||[]).forEach(function(o){ L.push({at:o.at,by:o.by,h:'<b style="color:'+(o.v==='cdc'?'#6d28d9':'#c2410c')+'">'+_poVName(o.v)+' 발주</b> '+esc(o.no||'')+' · '+(o.n||0)+'품목'+_qhPoSt(o.no)}); });
     (pvInq||[]).forEach(function(p){ if(p&&q.title&&p.quoteNo===q.title) L.push({at:p.at,by:p.by,h:'<b>매입처 문의</b> '+esc([].concat(p.vendors||p.brand||[]).join(', '))+' · '+({wait:'답변 대기',reply:'답변 받음',done:'완료'}[p.status]||'')}); });
     L.sort(function(a,b){ return (b.at||0)-(a.at||0); });
     return (E._err?'<div class="qh-err">변경 기록을 읽지 못했습니다 — '+esc(E._err)+'</div>':'')+L.map(function(x){ return '<div class="qh-ev"><span class="qh-g">'+_qhT(x.at)+'</span><span>'+esc(x.by||'-')+'</span><div>'+x.h+'</div></div>'; }).join('');
@@ -18890,7 +19713,7 @@ function reloadState() {
     // 견적 작성 중 다른 카테고리로 이동 → 저장 여부 확인 (저장 안 하면 비움)
     try{ if(typeof _qLeaveGuard==='function' && _qLeaveGuard(page)) return; }catch(_e){}
     var _SCHED=['personal','weekly','biz','project','memo','done','meeting','rules'];   // r328: 사내 (업체·업체동향은 거래처로, 내규는 여기로)
-    var _ORD=['order','dsstatus'];   // r338 · r339 대성 발주현황
+    var _ORD=['order','dsstatus','cdc'];   // r351 CDC ·   // r338 · r339 대성 발주현황
     var _CLI=['clients','trend'];   // r328: 거래처   // r308 업체동향   // r179·r184·r187
     var _ETC=['links','purchase','inventory','audit'];   // r278 · r279 매입처 · r282 재고를 업무 아래로
     var _ACCT=['fx','fxsum','fxfind','fxup','cardsales','carduse'];   // r221: 입출금 탭 삭제 · r224 카드사용 · r254 자료 검색
@@ -18913,7 +19736,7 @@ function reloadState() {
     try{ _fxSyncAcctNav(); }catch(_e){}   // r214: '자료 업로드' 는 마스터만
     document.querySelectorAll('.sub-tab').forEach(t => t.classList.toggle('active', t.dataset.page === page));
     document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
-    const pageMap = { dsstatus:'pageDsStatus', trend:'pageTrend', carduse:'pageCardUse', memo:'pageMemo', done:'pageDone', meeting:'pageMeeting', weekly:'pageWeekly', biz:'pageBiz', project:'pageProject', clients:'pageClients', assign:'pageAssign', personal:'pagePersonal', finance:'pageFinance', ar:'pageAr', inventory:'pageInventory', purchase:'pagePurchase', files:'pageFiles', estimate:'pageEstimate', fx:'pageFx', fxsum:'pageFx', fxup:'pageFx', fxfind:'pageFx', links:'pageLinks', audit:'pageAudit', cardsales:'pageCardSales', rules:'pageRules', order:'pageOrder' };   // r247
+    const pageMap = { cdc:'pageCdc', dsstatus:'pageDsStatus', trend:'pageTrend', carduse:'pageCardUse', memo:'pageMemo', done:'pageDone', meeting:'pageMeeting', weekly:'pageWeekly', biz:'pageBiz', project:'pageProject', clients:'pageClients', assign:'pageAssign', personal:'pagePersonal', finance:'pageFinance', ar:'pageAr', inventory:'pageInventory', purchase:'pagePurchase', files:'pageFiles', estimate:'pageEstimate', fx:'pageFx', fxsum:'pageFx', fxup:'pageFx', fxfind:'pageFx', links:'pageLinks', audit:'pageAudit', cardsales:'pageCardSales', rules:'pageRules', order:'pageOrder' };   // r247
     document.getElementById(pageMap[page] || 'pageWeekly').classList.add('active');
     if(fresh) _navReset(page);   // r289
     // 견적 화면에서만 .main 의 가로 스크롤을 풀어 툴바 sticky 가 화면 기준으로 붙게 한다
@@ -18949,6 +19772,7 @@ function reloadState() {
     }
     if (page === 'order'){ try{ renderOrderPage(); }catch(_e){} }   // r267
     if (page === 'dsstatus'){ try{ renderDsStatusPage(); }catch(_e){} }   // r339
+    if (page === 'cdc'){ try{ renderCdcPage(); }catch(_e){} }   // r351
     if (page === 'purchase'){
       var _ps=document.getElementById('purchaseSearch'); if(_ps) _ps.value='';
       renderPurchasePage();
