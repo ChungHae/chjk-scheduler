@@ -9867,7 +9867,7 @@ function reloadState() {
     [].forEach.call(document.querySelectorAll('#pageDsStatus .dso-rg'), function(b){ b.classList.toggle('on', b.getAttribute('data-rg')===(_dso.rg||'')); });   // r342
     if(!b) return;
     if(!_dso.data){ b.innerHTML='<tr><td colspan="12" class="po-emp">불러오는 중…</td></tr>'; return; }
-    var list=_dsoList(); var PER=60; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
+    var list=_dsoList(); var PER=50; var pages=Math.max(1,Math.ceil(list.length/PER)); if(_dso.page>pages) _dso.page=pages;
     var cnt=document.getElementById('dsoCnt'); if(cnt){ var ni=0, sum=0; list.forEach(function(x){ x.items.forEach(function(it){ ni++; sum+=(Number(it.qty)||0)*(Number(it.price)||0); }); }); cnt.textContent='주문 '+list.length+'건 · 품목 '+ni+'줄 · 매입 '+_dsFmt(sum)+'원'; }
     if(!list.length){ b.innerHTML='<tr><td colspan="12" class="po-emp">'+(Object.keys((_dso.data||{}).orders||{}).length?'조건에 맞는 주문이 없습니다':'[새로 받기]를 누르면 대성 주문현황을 받아 옵니다')+'</td></tr>'; }
     else b.innerHTML=list.slice((_dso.page-1)*PER, _dso.page*PER).map(function(x){
@@ -9912,15 +9912,15 @@ function reloadState() {
     var box=document.getElementById('pageDsStatus'); if(!box) return;
     if(!_dso.from) _dso.from=_dsoYmd(_dsoKst(-60)); if(!_dso.to) _dso.to=_dsoYmd(_dsoKst(0));
     var sts=['all','승인','수정','재수정','반려'];
-    box.innerHTML='<div class="po-wrap">'
-      +'<div class="po-toolbar"><span class="po-lb">대성 발주현황</span>'
+    box.innerHTML='<div class="po-wrap"><div class="cdc-head"><nav class="sub-nav cdc-subnav"><button class="sub-tab active">발주 현황</button></nav>'   // r372: 하위 카테고리 줄
+      +'<div class="po-toolbar"><span class="po-lb">발주 현황</span><span class="po-div"></span>'
       +'<input class="po-flat" id="dsoQ" placeholder="규격 · 대성코드 · 주문번호 · 요청사항 검색" value="'+esc(_dso.q)+'" oninput="dsoSearch(this.value)" autocomplete="off">'
       +'<span class="po-div"></span><select class="po-flat" id="dsoSt" onchange="dsoSetSt(this.value)">'+sts.map(function(s){ return '<option value="'+s+'"'+(_dso.st===s?' selected':'')+'>'+(s==='all'?'상태 전체':s)+'</option>'; }).join('')+'</select>'
       +'<span class="po-div"></span><input type="date" class="po-flat" id="dsoFrom" value="'+esc(_dso.from)+'" onchange="dsoSetRange()" style="width:128px"><span class="po-sub" style="display:inline">~</span><input type="date" class="po-flat" id="dsoTo" value="'+esc(_dso.to)+'" onchange="dsoSetRange()" style="width:128px">'
       +'<span class="dso-rgs">'+[['3d','3일'],['1w','1주일'],['1m','1개월'],['3m','3개월']].map(function(p){ return '<button class="btn po-tbtn dso-rg" data-rg="'+p[0]+'" onclick="dsoRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
       +'<button class="btn btn-primary po-tbtn" id="dsoSyncBtn" onclick="dsoSync()" title="이 기간의 대성 주문현황과 세부내역을 새로 받아 옵니다">새로 받기</button><span class="po-cnt" id="dsoMsg"></span>'
-      +'<span style="flex:1"></span><button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
-      +'<div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col style="width:84px"><col></colgroup>'
+      +'<span style="flex:1"></span>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="dsOpenCfg()">대성 설정</button>':'')+'<button type="button" class="qic" id="dsoExcelBtn" onclick="dsoExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'   // r342: 윗줄 정리 — 엑셀은 오른쪽 끝 아이콘
+      +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw"><table class="po-tbl dso-tbl"><colgroup><col style="width:106px"><col style="width:146px"><col style="width:136px"><col style="width:24%"><col style="width:70px"><col style="width:106px"><col style="width:122px"><col style="width:116px"><col style="width:110px"><col style="width:90px"><col style="width:84px"><col></colgroup>'
       +'<thead><tr><th>발주일</th><th>온라인주문번호</th><th>대성코드</th><th>규격</th><th>수량</th><th>매입가</th><th>금액</th><th>대리점가 (E가)</th><th>납품요청일</th><th>진행자</th><th>진행상태</th><th>비고</th></tr></thead><tbody id="dsoBody"></tbody></table></div>'
       +'<div id="dsoPager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0"></div></div></div>';
     _dsoPaint();
@@ -9930,6 +9930,8 @@ function reloadState() {
   };
   (function(){ if(document.getElementById('dsoCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='dsoCss';
     st.textContent=(po?po.textContent.split('#pageOrder').join('#pageDsStatus'):'')+'\n'+[
+      '#pageDsStatus .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageDsStatus .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageDsStatus .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageDsStatus .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageDsStatus .cdc-head{ margin-left:-8px; margin-right:-8px; } }',
+      '#pageCdc .cdc-head .po-toolbar > .po-lb:first-child, #pageDsStatus .cdc-head .po-toolbar > .po-lb:first-child{ width:76px; flex-shrink:0; white-space:nowrap; text-align:right; justify-content:flex-end; }',
       '#pageDsStatus tr.dso-h td{ background:#f4f6f9 !important; padding:6px 10px; font-size:12.5px; border-top:1px solid #d3dce6; }',
       '#pageDsStatus tr.dso-h td > span{ margin-right:12px; white-space:nowrap; }',
       '#pageDsStatus .dso-d{ color:#6b7280; } #pageDsStatus .dso-no{ font-weight:700; color:#14305c; } #pageDsStatus .dso-st{ font-weight:700; }',
@@ -10023,7 +10025,7 @@ function reloadState() {
       if(!r||!r.ok) throw new Error('저장 실패 (HTTP '+(r?r.status:'네트워크')+')'); _cdcCfg=f; m.innerHTML='<span style="color:#15803d">저장했습니다.</span>'; }
     catch(e){ m.innerHTML='<span style="color:#dc2626">'+esc(e.message||String(e))+'</span>'; }
   };
-  var _CDC_TABS=[['stock','가격·재고'],['purchases','매입 내역'],['taxbills','세금계산서'],['payable','외상매입금'],['orders','주문 목록']];
+  var _CDC_TABS=[['stock','가격·재고'],['orders','발주 현황'],['purchases','매입 내역'],['taxbills','세금계산서'],['payable','외상매입금']];   // r377
   function _cdcKst(off){ return new Date(Date.now()+9*3600000+(off||0)*86400000).toISOString().slice(0,10); }
   function _cdcN(v){ return (Number(v)||0).toLocaleString('ko-KR'); }
   function _cdcAt(t){ if(!t) return ''; var d=new Date(t); return ('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
@@ -10040,14 +10042,22 @@ function reloadState() {
       +'<span class="cdc-rgs">'+[['1m','1개월'],['3m','3개월'],['6m','6개월'],['1y','1년']].map(function(p){ return '<button class="btn po-tbtn cdc-rg'+(_cdc.rg===p[0]?' on':'')+'" onclick="cdcRange(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('')+'</span>'
       +'<button class="btn btn-primary po-tbtn" onclick="cdcLoad()">새로 받기</button>'+(t==='purchases'?'<span class="po-div"></span><input class="po-flat" id="cdcPq" placeholder="품번 검색" value="'+_poA(_cdc.pq)+'" oninput="cdcPq(this.value)" style="width:150px" autocomplete="off">':'');
     box.innerHTML='<div class="po-wrap"><div class="cdc-head">'+sub+'<div class="po-toolbar"><span class="po-lb">'+((_CDC_TABS.find(function(x){ return x[0]===t; })||['','CDC'])[1])+'</span><span class="po-div"></span>'+ctl+'<span class="po-cnt" id="cdcMsg">'+(_cdc.msg||'')+'</span>'
-      +'<span style="flex:1"></span><button class="btn po-tbtn" onclick="cdcGoOrder()">견적 불러와 발주</button>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
+      +'<span style="flex:1"></span>'+(_isAdmin()?'<button class="btn po-tbtn" onclick="cdcOpenCfg()">CDC 설정</button>':'')
       +'<button type="button" class="qic" id="cdcExcelBtn" onclick="cdcExcel()" data-tip="엑셀 다운로드" aria-label="엑셀 다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button></div>'
       +'</div><div class="po-sec" style="margin-top:24px"><div class="po-tw" id="cdcBody"></div></div></div>';
     _cdcPaint();
     if(t!=='stock') _cdcOpen(t);
   };
   function _cdcMsg(h){ _cdc.msg=h||''; var m=document.getElementById('cdcMsg'); if(m) m.innerHTML=_cdc.msg; }
-  function _cdcTable(head, rows, foot, cls){ return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'; }
+  var _CDC_PER=50;   // r373: 한 페이지 50줄
+  function _cdcTable(head, rows, foot, cls){
+    _cdc.all={head:head, rows:rows};   // 엑셀은 전체
+    var pages=Math.max(1,Math.ceil(rows.length/_CDC_PER)); if(!_cdc.page||_cdc.page>pages) _cdc.page=Math.min(_cdc.page||1,pages);
+    var vis=_cdc.tab==='stock'?rows:rows.slice((_cdc.page-1)*_CDC_PER, _cdc.page*_CDC_PER);
+    var pager=pages>1&&_cdc.tab!=='stock'?'<div class="cdc-pager" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:12px 0">'+Array.from({length:pages},function(_,k){ return '<button class="btn po-tbtn'+(k+1===_cdc.page?' btn-primary':'')+'" onclick="cdcPage('+(k+1)+')">'+(k+1)+'</button>'; }).join('')+'</div>':'';
+    return '<table class="po-tbl cdc-tbl '+(cls||'')+'" id="cdcTbl"><thead><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead><tbody>'+(vis.length?vis.join(''):'<tr><td colspan="'+head.length+'" class="po-emp">'+(foot===false?'':'자료가 없습니다.')+'</td></tr>')+'</tbody>'+(foot&&rows.length?'<tfoot>'+foot+'</tfoot>':'')+'</table>'+pager;
+  }
+  window.cdcPage=function(n){ _cdc.page=n; _cdcPaint(); try{ document.getElementById('pageCdc').scrollIntoView({block:'start'}); }catch(_e){} };
   function _cdcPaint(){
     var b=document.getElementById('cdcBody'); if(!b) return; var t=_cdc.tab, d=_cdcView(t);
     if(t==='stock'){
@@ -10057,7 +10067,7 @@ function reloadState() {
       b.innerHTML=_cdcTable(['품번','CDC 품목코드','단가','재고','박스 단위','상태','조회 시각'], rows, false)+(!_cdc.items.length?'<div class="cdc-help">품번을 넣고 [조회]를 누르면 CDC에서 지금 단가·재고를 바로 가져옵니다. 일부만 넣어도 비슷한 품번을 최대 10개까지 찾습니다.</div>':'');
       return;
     }
-    if(t==='orders'&&_cdcMustWait()){ var me=_cdc.must.err; b.innerHTML='<table class="po-tbl cdc-tbl" id="cdcTbl"><thead><tr><th>주문 목록</th></tr></thead><tbody><tr><td class="po-emp">'+(me?'<b style="color:#dc2626">CDC에서 주문을 받지 못했습니다. 주문이 없다는 뜻이 아닙니다.</b><br>'+esc(me)+'<br><button class="btn" style="margin-top:8px" onclick="cdcMustRetry()">다시 받기</button>':'지금 CDC에 있는 주문을 새로 받는 중입니다…')+'</td></tr></tbody></table>'; return; }
+    if(t==='orders'&&_cdcMustWait()){ var me=_cdc.must.err; b.innerHTML='<table class="po-tbl cdc-tbl" id="cdcTbl"><thead><tr><th>발주 현황</th></tr></thead><tbody><tr><td class="po-emp">'+(me?'<b style="color:#dc2626">CDC에서 주문을 받지 못했습니다. 주문이 없다는 뜻이 아닙니다.</b><br>'+esc(me)+'<br><button class="btn" style="margin-top:8px" onclick="cdcMustRetry()">다시 받기</button>':'지금 CDC에 있는 주문을 새로 받는 중입니다…')+'</td></tr></tbody></table>'; return; }
     if(!d){ b.innerHTML=_cdcTable(['불러오는 중…'],[],false); return; }
     if(t==='purchases'){
       var q=String(_cdc.pq||'').trim().toUpperCase().replace(/\s+/g,'');
@@ -10071,7 +10081,12 @@ function reloadState() {
         '<tr><td colspan="2" class="c">합계</td><td class="r">'+_cdcN(s1)+'</td><td class="r">'+_cdcN(s2)+'</td><td class="r">'+_cdcN(s3)+'</td><td></td><td></td></tr>');
     } else if(t==='payable'){
       var rows2=[]; (d.groups||[]).forEach(function(g){ (g.rows||[]).forEach(function(r,i){ rows2.push('<tr'+(i===0?' class="cdc-g"':'')+'><td class="c">'+(i===0?'<b>'+esc(g.title)+'</b>':'')+'</td><td>'+esc(r[0])+'</td><td class="r'+(/합계/.test(r[0])?' cdc-b':'')+'">'+_cdcN(r[1])+'</td></tr>'); }); });
-      b.innerHTML=_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay');
+      var G=d.groups||[], op=['','+','−','='];
+      var cards=G.map(function(g,gi){ var R=g.rows||[], tot=R.filter(function(r){ return /합계/.test(r[0]); })[0], items=R.filter(function(r){ return !/합계/.test(r[0]); });
+        return (gi?'<div class="cdc-pop">'+(op[gi]||'')+'</div>':'')+'<div class="cdc-pc'+(gi===G.length-1?' last':'')+'"><div class="cdc-pch">'+esc(g.title)+'</div><div class="cdc-pct">'+_cdcN(tot?tot[1]:items.reduce(function(a,r){ return a+(Number(r[1])||0); },0))+'<span>원</span></div>'
+          +items.map(function(r){ return '<div class="cdc-pcr"><span>'+esc(r[0])+'</span><b>'+_cdcN(r[1])+'</b></div>'; }).join('')+'</div>'; }).join('');
+      b.innerHTML=(G.length?'<div class="cdc-pay-cards">'+cards+'</div><div class="cdc-help" style="padding:10px 2px">'+esc((_cdc.from||'').slice(0,7))+' ~ '+esc((_cdc.to||'').slice(0,7))+' · CDC 외상매입금 화면 기준</div>':'')
+        +'<div style="'+(G.length?'display:none':'')+'">'+_cdcTable(['구분','항목','금액'], rows2, null, 'cdc-pay')+'</div>';   // 엑셀용 표
     } else if(t==='orders'){
       var oRows=[];
       (d.orders||[]).filter(function(o){ return o.confirm!=='Y'; }).forEach(function(o){ oRows.push('<tr><td class="c">'+esc(o.date)+'</td><td class="c"><span class="cdc-dim">미확정</span></td><td class="c">'+esc(o.orderNo||('순번 '+(o.seq||'')))+'</td><td colspan="4" class="cdc-dim">품목 '+_cdcN(o.n)+'개 · CDC에서 아직 확정 전</td><td class="c">'+esc(o.chulDate||'')+'</td><td>'+esc(o.memo||'')+'</td></tr>'); });
@@ -10079,10 +10094,10 @@ function reloadState() {
       b.innerHTML=_cdcTable(['주문·확정일','상태','품번 / 주문','수량','단가','금액','CDC 품목코드','도착예정·출고일','비고'], oRows);
     }
   }
-  window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; renderCdcPage(); };
-  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
-  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; renderCdcPage(); };   // r356: 저장본에서 거르기만
-  window.cdcPq=function(v){ _cdc.pq=v; _cdcPaint(); };
+  window.cdcTab=function(t){ _cdc.tab=t; _cdc.msg=''; _cdc.page=1; renderCdcPage(); };
+  window.cdcSetRange=function(){ var f=document.getElementById('cdcFrom'), e=document.getElementById('cdcTo'); if(!f||!e) return; var a=f.value, z=e.value; if(a.length===7){ a+='-01'; z+='-28'; } _cdc.from=a||_cdc.from; _cdc.to=z||_cdc.to; _cdc.rg=''; _cdc.page=1; document.querySelectorAll('#pageCdc .cdc-rg').forEach(function(x){ x.classList.remove('on'); }); if(_cdc.tab!=='payable') _cdcPaint(); };
+  window.cdcRange=function(k){ var days={'1m':30,'3m':90,'6m':182,'1y':365}[k]||90; _cdc.from=_cdcKst(-days); _cdc.to=_cdcKst(0); _cdc.rg=k; _cdc.page=1; renderCdcPage(); };   // r356: 저장본에서 거르기만
+  window.cdcPq=function(v){ _cdc.pq=v; _cdc.page=1; _cdcPaint(); };
   window.cdcSearch=async function(){
     var el=document.getElementById('cdcQ'); var q=String(el?el.value:_cdc.q).trim(); _cdc.q=q; if(!q){ _cdcMsg('품번을 넣어 주세요.'); return; }
     if(_cdc.busy) return; _cdc.busy=true; _cdcMsg('<span style="color:#6b7280">CDC에서 조회 중…</span>');
@@ -10107,13 +10122,15 @@ function reloadState() {
     var sortD=function(L, asc){ return L.sort(function(p,q){ var dp=_cdcDOf(t,p), dq=_cdcDOf(t,q); var c=dp<dq?1:dp>dq?-1:0; return asc?-c:c; }); };   // 매입·계산서는 CDC처럼 오래된 것부터, 주문은 최근 것부터
     var out={ from:(!o.from||a<o.from)?a:o.from, to:(!o.to||z>o.to)?z:o.to };
     if(t==='orders'){ out.orders=sortD(keepOut(o.orders).concat(fresh.orders||[])); out.confirmed=fresh.cErr?(o.confirmed||[]):sortD(keepOut(o.confirmed).concat(fresh.confirmed||[])); out.cErr=fresh.cErr||''; }
-    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]), true);
+    else out.rows=sortD(keepOut(o.rows).concat(fresh.rows||[]));   // r376: 최신 것부터
     return out;
   }
   function _cdcView(t){
     var d=_cdc.data[t]; if(!d||t==='payable'||t==='stock') return d;
     var a=_cdcSl(_cdc.from), z=_cdcSl(_cdc.to), f=function(L){ return (L||[]).filter(function(x){ return _cdcIn(_cdcDOf(t,x),a,z); }); };
-    return t==='orders'?{orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr}:{rows:f(d.rows)};
+    if(t==='orders') return {orders:f(d.orders), confirmed:f(d.confirmed), cErr:d.cErr};
+    var R=f(d.rows).map(function(x,i){ return [x,i]; }); R.sort(function(p,q){ var a=_cdcDOf(t,p[0]), b=_cdcDOf(t,q[0]); return a<b?1:a>b?-1:p[1]-q[1]; });   // r376: 최신 것부터 (같은 날은 받은 순서)
+    return {rows:R.map(function(x){ return x[0]; })};
   }
   async function _cdcSGet(t){ try{ var r=await _fbFetch(_cdcSUrl(t)); if(r&&r.ok) return await r.json(); }catch(_e){} return null; }
   async function _cdcSPut(t, v){ if(_isViewer&&_isViewer()) return; try{ await _fbFetch(_cdcSUrl(t), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)}); }catch(_e){} }
@@ -10163,13 +10180,20 @@ function reloadState() {
     var tb=document.getElementById('cdcTbl'); if(!tb||!tb.tBodies[0]||tb.querySelector('td.po-emp')){ showInfoModal('엑셀','받을 줄이 없습니다.'); return; }
     var num=function(s){ var t=String(s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t)?Number(t):s; };
     var rows=[[].map.call(tb.tHead.rows[0].cells,function(c){ return c.textContent.trim(); })];
-    [].forEach.call(tb.tBodies[0].rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
+    var src=tb.tBodies[0]; if(_cdc.all&&_cdc.all.rows&&_cdc.all.rows.length>src.rows.length){ var tt=document.createElement('table'); tt.innerHTML='<tbody>'+_cdc.all.rows.join('')+'</tbody>'; src=tt.tBodies[0]; }   // r373: 페이지가 아니라 전체
+    [].forEach.call(src.rows,function(r){ rows.push([].map.call(r.cells,function(c){ var sp=c.querySelector('.cdc-spec'); return num((sp?c.textContent.replace(sp.textContent,''):c.textContent).trim()); })); });
     var ws=XLSX.utils.aoa_to_sheet(rows); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CDC');
     var nm=(_CDC_TABS.find(function(x){ return x[0]===_cdc.tab; })||['','CDC'])[1].replace(/[·\s]/g,'');
     XLSX.writeFile(wb, 'CDC_'+nm+'_'+_cdcKst(0).replace(/-/g,'')+'.xlsx');
   };
   (function(){ if(document.getElementById('cdcCss')) return; var po=document.getElementById('poCss'); var st=document.createElement('style'); st.id='cdcCss';
     st.textContent=(po?po.textContent.split('#pageOrder').join('#pageCdc'):'')+'\n'+[
+      '#pageCdc .cdc-pay-cards{ display:flex; align-items:stretch; gap:0; } #pageCdc .cdc-pc{ flex:1 1 0; min-width:0; border:1px solid #e4e9f0; background:#fff; } #pageCdc .cdc-pc.last{ border-color:#1B3A6B; }',
+      '#pageCdc .cdc-pch{ background:#fafafa; color:#888; font-size:12px; padding:8px 14px; border-bottom:1px solid #e4e9f0; } #pageCdc .cdc-pc.last .cdc-pch{ background:#1B3A6B; color:#fff; font-weight:700; }',
+      '#pageCdc .cdc-pct{ font-size:22px; font-weight:700; color:#14305c; padding:14px 14px 10px; text-align:right; } #pageCdc .cdc-pct span{ font-size:12px; font-weight:400; color:#6b7280; margin-left:3px; } #pageCdc .cdc-pc.last .cdc-pct{ color:#dc2626; }',
+      '#pageCdc .cdc-pcr{ display:flex; justify-content:space-between; padding:6px 14px; font-size:12.5px; color:#6b7280; border-top:1px solid #f1f4f8; } #pageCdc .cdc-pcr b{ color:#374151; font-weight:600; }',
+      '#pageCdc .cdc-pop{ flex:0 0 36px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#9ca3af; font-weight:700; }',
+      '@media (max-width:700px){ #pageCdc .cdc-pay-cards{ flex-direction:column; } #pageCdc .cdc-pop{ flex-basis:22px; } }',
       '#pageCdc .cdc-head{ position:sticky; top:var(--tfh,140px); z-index:60; margin:calc(var(--mpy) * -1) calc(var(--mpx) * -1) 0; background:#fff; box-shadow:0 2px 6px rgba(15,23,42,.06); } #pageCdc .cdc-head .po-toolbar{ position:static; margin:0 !important; box-shadow:none; } #pageCdc .cdc-subnav{ background:#fbfcfd; padding:4px var(--mpx,16px); border-bottom:1px solid #eef1f4; } #pageCdc .cdc-subnav .sub-tab{ font-size:12px; padding:4px 11px; } @media (max-width:700px){ #pageCdc .cdc-head{ margin-left:-8px; margin-right:-8px; } } #pageCdc .cdc-seg{ display:inline-flex; } #pageCdc .cdc-seg button{ height:26px; padding:0 11px; border:1px solid #c8d2de; background:#fff; color:#14305c; font-size:12px; font-family:inherit; cursor:pointer; margin-left:-1px; border-radius:0; }',
       '#pageCdc .cdc-seg button.on{ background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; position:relative; z-index:1; }',
       '#pageCdc .cdc-rgs{ display:inline-flex; gap:4px; } #pageCdc .cdc-rg{ padding:0 8px; background:#fff; color:#14305c; border:1px solid #c8d2de; } #pageCdc .cdc-rg.on{ background:#1B3A6B; color:#fff; border-color:#1B3A6B; }',
@@ -10270,12 +10294,12 @@ function reloadState() {
     }catch(e){
       // 서버가 '저장 안 됨' 이라고 분명히 답한 때만 다시 발주할 수 있게 둔다
       if(e&&e.sure) c.msg='<span style="color:#dc2626">발주 실패 (주문은 들어가지 않았습니다): '+esc(e.message||String(e))+'</span>';
-      else { c.unsure=true; _cdc.must=null; c.msg='<span style="color:#dc2626;font-weight:700">⚠ CDC에 주문이 들어갔는지 확인하지 못했습니다.</span> <span style="color:#6b7280">'+esc(e&&e.message||String(e))+'</span><div style="margin-top:6px"><button class="btn" onclick="poCdcSee()">CDC 주문 목록 보기</button> <button class="btn" onclick="poCdcUnlock()">주문이 없는 것을 확인함</button></div>'; }
+      else { c.unsure=true; _cdc.must=null; c.msg='<span style="color:#dc2626;font-weight:700">⚠ CDC에 주문이 들어갔는지 확인하지 못했습니다.</span> <span style="color:#6b7280">'+esc(e&&e.message||String(e))+'</span><div style="margin-top:6px"><button class="btn" onclick="poCdcSee()">CDC 발주 현황 보기</button> <button class="btn" onclick="poCdcUnlock()">주문이 없는 것을 확인함</button></div>'; }
     }
     c.busy=false; renderOrderPage();
   };
   window.poCdcSee=function(){ _cdc.must={at:Date.now(), ok:false, err:'', run:false}; _cdc.from=_cdcKst(-30); _cdc.to=_cdcKst(0); _cdc.rg='1m'; _cdc.tab='orders'; _cdc.msg=''; switchPage('cdc'); renderCdcPage(); };   /* r357 */
-  window.poCdcUnlock=function(){ if(!(_cdc.must&&_cdc.must.ok)){ showInfoModal('CDC 발주','먼저 [CDC 주문 목록 보기]를 눌러 지금 CDC에 있는 주문을 확인해 주세요. 목록을 새로 받아야 다시 발주할 수 있습니다.'); return; } if(!confirm('CDC 주문 목록에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
+  window.poCdcUnlock=function(){ if(!(_cdc.must&&_cdc.must.ok)){ showInfoModal('CDC 발주','먼저 [CDC 발주 현황 보기]를 눌러 지금 CDC에 있는 주문을 확인해 주세요. 목록을 새로 받아야 다시 발주할 수 있습니다.'); return; } if(!confirm('CDC 발주 현황에서 미확정 주문과 확정된 주문을 모두 보고, 이 주문이 없는 것을 확인하셨나요?\n주문이 있는데 다시 발주하면 두 번 접수됩니다.')) return; var c=_poC(); c.unsure=false; c.msg=''; renderOrderPage(); };
 
   // ── 화면: ② 품목 · ③ 배송·발주 (CDC · 닛다) ──
   function _poCdcRows(v){
