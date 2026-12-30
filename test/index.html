@@ -2124,6 +2124,9 @@
     #qCart .qc-in::placeholder { color:#c7d0da; }
     #qCart .qc-in[data-mf="eta"]::placeholder { color:#9ca3af; opacity:1; } /* r362 */
     #qCart .qc-etabtn { margin-top:4px; padding:3px 7px; border:1px solid #1B3A6B; border-radius:0; background:#1B3A6B; color:#fff; font:inherit; font-size:12px; font-weight:700; line-height:1.3; cursor:pointer; white-space:nowrap; } /* r378 */
+    #qCart .qc-npn { display:flex; align-items:center; gap:4px; margin:0; padding:0 6px 4px; font-size:11.5px; font-weight:400; line-height:1.4; color:#8a94a6; } /* r384 */
+    #qCart .qc-npn > span { flex:none; } #qCart .qc-npn > input { flex:1; min-width:0; height:20px; padding:0 4px; border:none; border-radius:0; background:transparent; color:#1B3A6B; font:inherit; font-weight:700; text-align:left; outline:none; }
+    #qCart .qc-npn > input:hover { background:rgba(27,58,107,.045); } #qCart .qc-npn > input:focus { background:#f2f4f7; box-shadow:inset 0 0 0 2px #1B3A6B; } #qCart .qc-npn > input::placeholder { color:#aab4c2; font-weight:400; }
     #qCart .qc-etabtn:hover { background:#14305c; } #qCart .qc-etabtn:disabled { opacity:.6; cursor:default; }
     #qCart .qc-etah { font-size:11px; line-height:1.2; color:#9ca3af; padding-bottom:3px; white-space:nowrap; }
     #qCart .qc-etah b { color:#1B3A6B; } #qCart .qc-etah button { margin-left:4px; padding:1px 6px; border:1px solid #1B3A6B; border-radius:0; background:#fff; color:#1B3A6B; font:inherit; cursor:pointer; } #qCart .qc-etah div { white-space:normal; } /* r379 */
@@ -8052,7 +8055,7 @@ function reloadState() {
       // 단가·금액이 없을 때: 단종/변경 값이 있으면 그 문구를, 없으면 빈칸
       var _dc=(c.disc!=null&&String(c.disc).trim()!=='')
         ? '<span style="color:#dc2626;font-weight:700;white-space:nowrap">'+_qDiscLabel(c.disc)+'</span>' : '';
-      return `<tr>${_cxTd('start',c)}<td class="c">${i+1}</td>${_cxTd('no',c)}<td class="c">${esc(c.name||'')}</td>${_cxTd('name',c)}<td class="spec">${esc(c.spec||'')}</td>${_cxTd('spec',c)}<td class="r">${_hasSpec?(qty.toLocaleString()+esc(_qUnitSfx(c))):''}</td>${_cxTd('qty',c)}<td class="r">${unit!=null?fmt(unit):''}</td>${_cxTd('unit',c)}<td class="${amt!=null?'r':'c'}">${amt!=null?fmt(amt):_dc}</td>${_cxTd('amt',c)}<td class="c eta" style="white-space:nowrap;padding-left:3px;padding-right:3px">${esc(c.eta||'')}</td>${_cxTd('eta',c)}</tr>`;
+      return `<tr>${_cxTd('start',c)}<td class="c">${i+1}</td>${_cxTd('no',c)}<td class="c">${esc(c.name||'')}</td>${_cxTd('name',c)}<td class="spec">${esc(c.spec||'')}${_npnOld(c)?'<div style="font-size:.82em;line-height:1.3;color:#4b5563;font-weight:400">'+esc(_npnText(c))+'</div>':''}</td>${_cxTd('spec',c)}<td class="r">${_hasSpec?(qty.toLocaleString()+esc(_qUnitSfx(c))):''}</td>${_cxTd('qty',c)}<td class="r">${unit!=null?fmt(unit):''}</td>${_cxTd('unit',c)}<td class="${amt!=null?'r':'c'}">${amt!=null?fmt(amt):_dc}</td>${_cxTd('amt',c)}<td class="c eta" style="white-space:nowrap;padding-left:3px;padding-right:3px">${esc(c.eta||'')}</td>${_cxTd('eta',c)}</tr>`;
     }).join('');
     var _nego=(typeof _qNego!=='undefined'&&_qNego!=null)?Number(_qNego):0;
     if(_nego){
@@ -8060,7 +8063,7 @@ function reloadState() {
     }
     // 21행 양식 유지 (품목 + NEGO 행 포함)
     var _TARGET=(_orient==='l')?10:(_mgr?24:25);
-    var _contentRows=_qCart.length + (_nego?1:0);
+    var _contentRows=_qCart.length + (_nego?1:0) + _npnCount();   // r384
     if(_contentRows < _TARGET){
       var _er='<tr>'+_cxEmpty('start')+'<td class="c">&nbsp;</td>'+_cxEmpty('no')+'<td class="c"></td>'+_cxEmpty('name')+'<td class="spec"></td>'+_cxEmpty('spec')+'<td class="r"></td>'+_cxEmpty('qty')+'<td class="r"></td>'+_cxEmpty('unit')+'<td class="r"></td>'+_cxEmpty('amt')+'<td class="c"></td>'+_cxEmpty('eta')+'</tr>';
       for(var _pk=_contentRows; _pk<_TARGET; _pk++) rows+=_er;
@@ -8309,14 +8312,14 @@ function reloadState() {
       cols.forEach(function(col,k){
         if(col.k==='no') put(rowIdx,k,i+1,S.tdC);
         else if(col.k==='name') put(rowIdx,k,c.name||'',S.tdC);
-        else if(col.k==='spec') put(rowIdx,k,c.spec||'',S.tdL);
+        else if(col.k==='spec'){ if(_npnOld(c)) put(rowIdx,k,c.spec+'\n('+_npnText(c)+')',Object.assign({},S.tdL,{alignment:Object.assign({},S.tdL.alignment,{wrapText:true})})); else put(rowIdx,k,c.spec||'',S.tdL); }   // r384
         else if(col.k==='qty') put(rowIdx,k,_hasSpec?(_qUnitSfx(c)?(qty.toLocaleString()+_qUnitSfx(c)):qty):'',S.tdN);
         else if(col.k==='unit') put(rowIdx,k,unit!=null?unit:'',S.tdN);
         else if(col.k==='amt'){ var xr=rowIdx+1; if(_dcTxt) put(rowIdx,k,_dcTxt,S.tdDisc); else put(rowIdx,k,'',S.tdN,{t:'n',f:'IF(OR('+unitL+xr+'="",'+qtyL+xr+'=""),"",'+unitL+xr+'*'+qtyL+xr+')'}); }
         else if(col.k==='eta') put(rowIdx,k,c.eta||'',S.tdC);
         else put(rowIdx,k,(c.cx&&c.cx[col.id]!=null)?c.cx[col.id]:'',S.tdC);
       });
-      rows[rowIdx]={hpt:18}; rowIdx++;
+      rows[rowIdx]={hpt:_npnOld(c)?30:18}; rowIdx++;
     });
     if(_nego){
       cols.forEach(function(col,k){
@@ -8429,7 +8432,7 @@ function reloadState() {
       body.push([].concat(
         _cxTdCells('start',c), [_c(i+1,{alignment:'center'})], _cxTdCells('no',c),
         [_c(c.name||'',{alignment:'center'})], _cxTdCells('name',c),
-        [_c(c.spec||'',{alignment:'left',margin:[2.25,0,2.25,0]})], _cxTdCells('spec',c),   // 규격 padding 8px = 5px+3px
+        [_npnOld(c)?{stack:[_c(c.spec||''),_c(_npnText(c),{fontSize:7.5,color:'#4b5563',bold:false})],alignment:'left',margin:[2.25,0,2.25,0]}:_c(c.spec||'',{alignment:'left',margin:[2.25,0,2.25,0]})], _cxTdCells('spec',c),   // 규격 padding 8px = 5px+3px
         [_c(_hasSpec?(qty.toLocaleString()+_qUnitSfx(c)):'',{alignment:'right'})], _cxTdCells('qty',c),
         [_c(unit!=null?fmt(unit):'',{alignment:'right'})], _cxTdCells('unit',c),
         [amtCell], _cxTdCells('amt',c),
@@ -8451,7 +8454,7 @@ function reloadState() {
     var _memoLines=0; if(_qMemo){ String(_qMemo).split('\n').forEach(function(ln){ _memoLines+=Math.max(1,Math.ceil(_estW0('· 비고 : '+ln)/_noteW0)); }); }
     var _noteExtra=1+_memoLines;   // r239: 안내문이 기본 4줄을 넘는 만큼(법인명 줄 + 비고 줄) 빈 행을 줄여 1페이지를 지킨다
     var _TARGET=((_orient==='l')?(_mgr?9:10):(_mgr?22:23))-_noteExtra;   // 다운로드판: 1페이지 맞춤 (인쇄판 l=10, p=24/25)
-    var _contentRows=_qCart.length+(_nego?1:0);
+    var _contentRows=_qCart.length+(_nego?1:0)+_npnCount();   // r384
     for(var _pk=_contentRows; _pk<_TARGET; _pk++){
       body.push([].concat(
         _cxEmptyCells('start'), [_c(' ')], _cxEmptyCells('no'),
@@ -8466,6 +8469,7 @@ function reloadState() {
       for(var _ci=0;_ci<body[_ri].length;_ci++){
         var _cell=body[_ri][_ci];
         if(!_cell||typeof _cell!=='object') continue;
+        if(_cell.stack){ var _sAv=widths[_ci]-4.5; _cell.stack.forEach(function(x){ var b=x.fontSize||9, w=_meas(x.text,b,false)*1.14; if(w>_sAv) x.fontSize=Math.max(4.5,Math.floor((b*_sAv/w)/0.375)*0.375); }); continue; }   // r384: 두 줄 칸도 폭에 맞게 (끝까지 안 들어가면 줄바꿈)
         _cell.noWrap=true;
         var _txt=(_cell.text==null)?'':String(_cell.text);
         if(!_txt.trim()) continue;
@@ -10892,7 +10896,7 @@ function reloadState() {
     var cards=rows.map(function(x,k){ var c=x.c, i=x.i, q=Number(c.qty)||1, s=_qmN(c.sell), e=_qmN(c.e), b=_qmN(c.buy);
       var amt=(s!=null)?s*q:null; if(amt!=null) supply+=amt;
       var dc=(e&&b)?Math.round((1-b/e)*1000)/10:null, mg=(s&&b)?Math.round((1-b/s)*1000)/10:null;
-      var tags=[]; if(c.small) tags.push('소물'); if(c.pl) tags.push('확판'); if(c.altOf) tags.push('변경 제안'); if(c.altOff) tags.push('재고 없음'); if(c.disc) tags.push(String(c.disc).slice(0,18)); if(c.eta) tags.push('납기 '+String(c.eta).slice(0,16));
+      var tags=[]; if(c.small) tags.push('소물'); if(c.pl) tags.push('확판'); if(c.altOf) tags.push('변경 제안'); if(c.altOff) tags.push('재고 없음'); if(_npnOld(c)) tags.push('구품번 '+_npnOld(c)); if(c.disc) tags.push(String(c.disc).slice(0,18)); if(c.eta) tags.push('납기 '+String(c.eta).slice(0,16));
       return '<div class="qmc" data-i="'+i+'"><div class="qmc-h"><span class="qmc-no">'+(k+1)+'</span><div class="qmc-t"><div class="qmc-spec">'+esc(c.spec||'(규격 없음)')+'</div>'+(c.name?'<div class="qmc-name">'+esc(c.name)+'</div>':'')+(tags.length?'<div class="qmc-tags">'+tags.map(function(t){ return '<span class="qmc-tag">'+esc(t)+'</span>'; }).join('')+'</div>':'')+'</div><button class="qmc-del" onclick="qCartDel('+i+')" aria-label="빼기">×</button></div>'
         +'<div class="qmc-r"><span class="qmc-qty"><button onclick="qCartQty('+i+','+Math.max(1,q-1)+')" aria-label="수량 빼기">−</button><input type="number" inputmode="numeric" min="1" value="'+q+'" onchange="qCartQty('+i+',this.value)"><button onclick="qCartQty('+i+','+(q+1)+')" aria-label="수량 더하기">+</button></span>'
         +'<div class="qmc-f"><label>판매가</label><input inputmode="numeric" value="'+(s!=null?_qmA(s.toLocaleString()):'')+'" onchange="qCartField('+i+',\'sell\',this.value)"></div>'
@@ -15927,7 +15931,7 @@ function reloadState() {
       var _dc=(unit==null&&c.disc!=null&&String(c.disc).trim()!=='')?'<span class="dc">'+esc(_qDiscLabel(c.disc))+'</span>':'';
       var cx=_cxCols.map(function(x){ var v=(c.cx&&c.cx[x.id]!=null)?String(c.cx[x.id]).trim():''; return v?'<span class="cx">'+esc(x.title)+' '+esc(v)+'</span>':''; }).join('');
       rows+='<tr><td class="c no">'+(i+1)+'</td>'
-        +'<td class="pn"><div class="pnrow"><span class="thumb" data-pn="'+esc(c.spec||'')+'"></span><div><b>'+esc(c.spec||'')+'</b>'+(c.name?'<div class="nm">'+esc(c.name)+'</div>':'')+_qsmHtml(c, mk)+(cx?'<div class="cxs">'+cx+'</div>':'')+'</div></div></td>'
+        +'<td class="pn"><div class="pnrow"><span class="thumb" data-pn="'+esc(c.spec||'')+'"></span><div><b>'+esc(c.spec||'')+'</b>'+(_npnOld(c)?'<div class="nm">'+esc(_npnText(c))+'</div>':'')+(c.name?'<div class="nm">'+esc(c.name)+'</div>':'')+_qsmHtml(c, mk)+(cx?'<div class="cxs">'+cx+'</div>':'')+'</div></div></td>'
         +'<td class="c"><span class="mk '+esc(mk.cls||'x')+'">'+esc(mk.name||'-')+'</span></td>'
         +'<td class="r">'+(_hasSpec?qty.toLocaleString()+' <small>'+esc(_qUnitOf(c))+'</small>':'')+'</td>'
         +'<td class="c links">'+_qhLinks(c, mk)+'</td>'
@@ -16215,7 +16219,7 @@ function reloadState() {
       var _rowHtml=`<tr style="border-bottom:1px solid #eef2f7" oncontextmenu="qCartRowMenu(event,${i})">
         <td class="qm-h" style="padding:8px 6px;text-align:center;color:#9ca3af;font-size:12px">${i+1}</td><td class="qm-h" style="padding:6px 2px;text-align:center">${cInfo}</td><td class="qm-h qc-once" style="padding:6px 2px;text-align:center">${cOnce}</td>${_qColsRowAt(c,i,'no')}
         <td class="cw-name" title="${esc(c.name||'')}" style="padding:8px 10px;text-align:center;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cName}</td>${_qColsRowAt(c,i,'name')}
-        <td class="qm-spec" title="${esc(c.spec)}${_wDc?' · DC율 40% 초과':''}" style="padding:8px 10px;text-align:center;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cSpec}</td>${_qColsRowAt(c,i,'spec')}
+        <td class="qm-spec" title="${esc(c.spec)}${_wDc?' · DC율 40% 초과':''}" style="padding:8px 10px;text-align:center;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cSpec}${_npnHtml(c,i)}</td>${_qColsRowAt(c,i,'spec')}
         <td style="padding:0;text-align:center"><input type="text" inputmode="text" class="qCartQtyInput qc-in" value="${esc(qtyDisp)}" title="단위가 EA 가 아니면 수량 뒤에 같이 적으세요 — 예) 10M · 3롤 · 5SET (10EA 로 적으면 기본으로)" onkeydown="qCartQtyTab(event,${i})" onchange="qCartQty(${i}, this.value)" style="text-align:center"></td>${_qColsRowAt(c,i,'qty')}
         <td style="padding:8px 10px;text-align:right;font-weight:700;color:#1a1a1a">${cSell}</td>${_qColsRowAt(c,i,'unit')}
         <td style="padding:8px 10px;text-align:${amt!=null?'right':'center'};font-weight:700;color:#1a1a1a;white-space:nowrap">${amt!=null?_qFmt(amt):''}</td>${_qColsRowAt(c,i,'amt')}
@@ -17151,6 +17155,7 @@ function reloadState() {
       +it('행 삽입 (I)'+(_selR.length>1?' <span style="color:#9ca3af;font-size:11px">· 선택 '+_selR.length+'행만큼</span>':''),'qCartInsertRow('+_insAt+',false,_qInsCnt())')
       +'<div style="height:1px;background:#eef1f4;margin:4px 6px"></div>'
       +_selDelItem
+      +(String(_qCart[i].spec||'').trim()&&!_qCart[i].altOf&&!_qCart[i].altOff?(it(_npnOld(_qCart[i])?'구품번 고치기':'신품번 안내 적기','qNpnOpen('+i+')')+'<div style="height:1px;background:#eef1f4;margin:4px 6px"></div>'):'')   // r384
       +it('행 삭제 (D)','qCartDel('+i+')','#dc2626');
     m._ctxRow=_insAt; m._ctxDel=i; m._ctxSel=_selR.length;
     // 메뉴가 열리면 셀 입력 포커스를 해제 — 단축키 글자가 규격칸에 입력되는 것 방지
@@ -17734,11 +17739,48 @@ function reloadState() {
       if(_og!=null && _c0 && _qNorm(_og)===_qNorm(el.value||'')){ if(_c0.psrc==null && String(_c0.spec||'').trim() && _qHasAnyPrice(_c0)) _qMarkPriceSrc(_c0); return; } }catch(_e0){}
     var act='';
     try{ if(_qCart[i]) delete _qCart[i].mk; }catch(_e){}   // r309: 규격이 바뀌면 직접 입력한 브랜드는 지운다
+    var _npHad=!!(_qCart[i]&&_qCart[i].oldpn); try{ if(_qCart[i]) delete _qCart[i].oldpn; }catch(_e){}   // r384
     try{ act=_qCartOnSpecChanged(i); }catch(_e){}
-    if(act){ _qCartSave(); renderQCart(); }
+    if(act||_npHad||_npnWant(_qCart[i])){ _qCartSave(); renderQCart(); }   // r384: 가격을 못 찾으면 신품번 칸을 보인다
     if(act==='cleared') showInfoModal('규격 변경',
       '규격이 바뀌어서 이전 규격의 가격을 지웠습니다.\n'
       + '새 규격은 원장·가격표에 없어 자동으로 채울 값이 없습니다 — 가격을 직접 입력해 주세요.');
+  };
+  // ─── r384: 구품번 → 신품번 안내 — 규격 칸 아래에 신품번을 적으면 규격이 신품번으로 바뀌고, 구품번은 c.oldpn 에 남아 견적서에 함께 나간다 ───
+  //   규격을 신품번으로 두는 까닭: 가격·재고 조회, 발주, 원장이 모두 신품번으로 이어지게 하려고.
+  var _npnOpen=null;   // 우클릭으로 칸을 연 줄
+  function _npnEmpty(v){ return v==null||v===''; }
+  function _npnOld(c){ return c&&String(c.oldpn||'').trim()&&String(c.spec||'').trim()?String(c.oldpn).trim():''; }
+  function _npnText(c){ var o=_npnOld(c); return o?('구품번 '+o+' → 신품번'):''; }
+  function _npnCount(){ return (_qCart||[]).filter(_npnOld).length; }
+  function _npnWant(c){   // 가격을 못 찾은 줄·단종/변경 줄에는 저절로, 나머지는 우클릭으로
+    if(!c || !String(c.spec||'').trim() || c.altOf || c.altOff) return false;
+    if(_npnOld(c) || _npnOpen===c) return true;
+    return (c.disc!=null&&String(c.disc).trim()!=='') || (_npnEmpty(c.e)&&_npnEmpty(c.buy)&&_npnEmpty(c.sell));
+  }
+  function _npnHtml(c,i){
+    if(!_npnWant(c)) return ''; var o=_npnOld(c), ro=_isViewer(); if(ro&&!o) return '';
+    return '<div class="qc-npn'+(o?' on':'')+'" onmousedown="event.stopPropagation()" title="'+(o?'견적서 규격 아래에 함께 적힙니다. 비우면 안내가 빠집니다':'구품번이면 신품번을 적으세요. 규격이 신품번으로 바뀌고, 견적서에 구품번이 함께 적힙니다')+'"><span>'+(o?'구품번':'신품번')+'</span>'
+      +'<input type="text" autocomplete="off" data-npn="'+i+'" value="'+esc(o)+'" placeholder="'+(o?'':'구품번이면 신품번 입력')+'" '+(ro?'readonly ':'')+'onchange="qNpnSet('+i+',this.value)" onkeydown="event.stopPropagation(); if(event.key===\'Enter\'&&!event.isComposing) this.blur(); else if(event.key===\'Escape\'){ this.value=this.defaultValue; this.blur(); }"></div>';
+  }
+  window.qNpnOpen=function(i){ var c=_qCart[i]; if(!c||!String(c.spec||'').trim()||!_guardW()) return; _npnOpen=c; renderQCart(); var el=document.querySelector('#qCart input[data-npn="'+i+'"]'); if(el){ el.focus(); el.select(); } };
+  window.qNpnSet=function(i,val){
+    var c=_qCart[i]; if(!c) return; if(!_guardW()){ renderQCart(); return; }
+    var v=String(val==null?'':val).trim(), old=String(c.spec||'').trim();
+    if(_npnOld(c)){   // 이미 바꾼 줄: 구품번 고치기·지우기
+      _qPushUndo(); if(v && _qRowKey(v)!==_qRowKey(old)) c.oldpn=v; else delete c.oldpn;
+      _npnOpen=null; _qCartSave(); renderQCart(); return;
+    }
+    if(!v || _qRowKey(v)===_qRowKey(old)){ _npnOpen=null; renderQCart(); return; }
+    _qPushUndo(); _npnOpen=null;
+    if(_setaAuto(c)){ c.eta=''; delete c.smcEta; }
+    c.disc=''; c.changed=false; c.spec=v; c.oldpn=old;
+    var K=['name','e','buy','sell','small','pl','eta','dc'], keep={}, had=_qHasAnyPrice(c); K.forEach(function(k){ if(k in c) keep[k]=c[k]; });
+    var act=''; _qgObk=null; try{ act=_qCartOnSpecChanged(i); }catch(_e){}
+    if(act==='cleared') Object.assign(c,keep);   // 신품번 가격을 못 찾으면 적어 둔 값은 지우지 않고 알린다
+    if(act!=='filled'&&had) _qMarkPriceSrc(c);
+    _qCartSave(); renderQCart();
+    if(act!=='filled'&&had) showInfoModal('신품번 가격 확인', '신품번 '+v+' 은(는) 원장·가격표에 없습니다.\n이 줄에 적혀 있던 가격을 그대로 두었으니 신품번 가격이 맞는지 확인해 주세요.');
   };
   window.qCartField = function(i, field, val){
     var c=_qCart[i]; if(!c) return;
@@ -18347,7 +18389,7 @@ function reloadState() {
     var vw=_qcsCur[ix]; if(!vw) return;
     var c=_qCart[i]; if(!c) return;
     var r=vw.r;
-    if(_qNorm(c.spec)!==_qNorm(r.spec)) delete c.mk;   // r309
+    if(_qNorm(c.spec)!==_qNorm(r.spec)){ delete c.mk; delete c.oldpn; }   // r309 · r384
     c.spec=r.spec; c.name=r.name||'';
     c.e   =(r.e!=null&&r.e!=='')?Number(r.e):null;
     c.buy =(r.buy!=null&&r.buy!=='')?Number(r.buy):null;
