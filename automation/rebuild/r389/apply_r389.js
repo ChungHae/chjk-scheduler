@@ -2,6 +2,7 @@
 //  SMC 품번 상세 재고 칸(Worker v14 /smc/detail)의 [조합가능]·국내생산가능품·공급불가 표시로 나눈다. 아이디별 문구(r388)도 이 5칸으로.
 //  상세는 물류로 수량이 안 되는 정품번 줄만 부른다. 서버가 옛 버전이면 예전처럼(여유=물류, 부족·없음=일본발주) 나눈다.
 const fs=require('fs'); const [IN,OUT]=process.argv.slice(2); let s=fs.readFileSync(IN,'utf8');
+const repAny=(pairs,label)=>{ for(const [a,b] of pairs){ if(s.split(a).length-1===1){ s=s.replace(a,b); return; } } throw new Error(label+': 0곳'); };
 const rep=(a,b,label)=>{ const c=s.split(a).length-1; if(c!==1) throw new Error(label+': '+c+'곳'); s=s.replace(a,b); };
 // ── 분류
 rep(`  function _setaVal(c, r){   // 충해전기 재고로 되면 그 문구, 아니면 SMC(정품번으로 확인된 것만)
@@ -43,9 +44,11 @@ rep(`    try{ await _setaMax(m, list.filter(function(c){ return _qCart.indexOf(c
     }
   }`,'fetch');
 // ── 윗줄 요약: 5가지로
-rep(`      var alt=[], ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0;`,`      var alt=[], ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0, cnt={logi:0,prod:0,jp:0,nosup:0};   // r389`,'cnt');
-rep(`        else { if(v===_SETA_TXT['여유']) ok++; else { no++; alt.push(c); } if(v!==(c.eta||'')) keep++; }`,
-    `        else { var _k=_setaCls(c,r); if(cnt[_k]!=null) cnt[_k]++; if(_k==='logi') ok++; else { no++; alt.push(c); } if(v!==(c.eta||'')) keep++; }   // r389`,'cnt2');
+repAny([[`      var alt=[], ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0;`,`      var alt=[], ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0, cnt={logi:0,prod:0,jp:0,nosup:0};   // r389`],
+  [`      var ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0;`,`      var alt=[], ok=0, own=0, sh=[], no=0, chk=[], keep=0, cons=[], at=0, cnt={logi:0,prod:0,jp:0,nosup:0};   // r389 (정식: 대체품 찾기 없음 — alt 는 쓰지 않음)`]],'cnt');
+repAny([[`        else { if(v===_SETA_TXT['여유']) ok++; else { no++; alt.push(c); } if(v!==(c.eta||'')) keep++; }`,
+    `        else { var _k=_setaCls(c,r); if(cnt[_k]!=null) cnt[_k]++; if(_k==='logi') ok++; else { no++; alt.push(c); } if(v!==(c.eta||'')) keep++; }   // r389`],
+  [`        else { if(v===_SETA_TXT['여유']) ok++; else no++; if(v!==(c.eta||'')) keep++; }`,`        else { var _k=_setaCls(c,r); if(cnt[_k]!=null) cnt[_k]++; if(_k==='logi') ok++; else { no++; alt.push(c); } if(v!==(c.eta||'')) keep++; }   // r389`]],'cnt2');
 rep(`if(ok) p.push('재고 여유 <b>'+ok+'줄</b> ('+_SETA_TXT['여유']+')'); if(no) p.push('재고 부족·없음 <b>'+no+'줄</b> ('+_SETA_TXT['없음']+')');`,
     `['logi','prod','jp','nosup'].forEach(function(k){ if(cnt[k]) p.push(_SETA_CLSNM[k]+' <b>'+cnt[k]+'줄</b> ('+esc(_SETA_CLS[k])+')'); });   // r389`,'sum');
 // ── 아이디별 문구 (r388 → 5칸)
