@@ -3284,7 +3284,7 @@
       <input id="qQuoteNote" class="q-flat" type="text" placeholder="(선택사항 · 견적 불러오기에 표시)" autocomplete="off" oninput="qNoteSet(this.value)" style="flex:1;min-width:150px;max-width:100%">
       <input id="qSpec" class="q-flat" type="text" lang="en" inputmode="latin" placeholder="규격(품번) 입력" oninput="renderQResults()" onkeydown="qSpecKey(event)" style="width:360px;max-width:100%;ime-mode:disabled">
       <span id="qMetaInfo" style="display:flex;gap:6px;align-items:center;white-space:nowrap"></span>
-      <button class="qic" id="qEtaCfgBtn" onclick="qEtaCfgOpen()" data-tip="예상납기 자동 문구 설정 (내 아이디)" aria-label="예상납기 자동 문구 설정" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h5M8 17h8"/></svg></button>   <!-- r388 -->
+      <button class="qic" id="qEtaCfgBtn" onclick="qEtaCfgOpen()" data-tip="예상납기 자동 문구 설정" aria-label="예상납기 자동 문구 설정" style="border-color:#1B3A6B;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h5M8 17h8"/></svg></button>   <!-- r388 -->
       <button class="qic" id="qAddBtn" onclick="openQAddModal()" data-tip="규격 추가" aria-label="규격 추가" style="display:none;border-color:#5b7ba6;color:#5b7ba6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button class="qic" id="qLedgerBtn" onclick="qOpenLedger()" data-tip="원장 관리" aria-label="원장 관리" style="border-color:#b45309;color:#b45309"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H19a1 1 0 0 1 1 1v13"/><path d="M4 5.2V19a2 2 0 0 0 2 2h14"/><path d="M20 17H6.2A2.2 2.2 0 0 0 4 19.2"/><path d="M8 7.5h8M8 11h5"/></svg></button>
       <button class="qic" id="qLoadBtn" onclick="qOpenLoad()" data-tip="견적 불러오기" aria-label="견적 불러오기" style="border-color:#1a1a1a;color:#1a1a1a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.6.8l1 1.4a2 2 0 0 0 1.6.8H19a2 2 0 0 1 2 2v1"/><path d="M3 8h17.4a1 1 0 0 1 .97 1.25l-1.7 6.8A2 2 0 0 1 17.73 18H5a2 2 0 0 1-2-2Z"/></svg></button>
@@ -17296,7 +17296,7 @@ function reloadState() {
   // ─── r359: SMC 예상납기 — 한국SMC 재고정보 페이지(로그인 없음)를 메일 Worker /smc/stock 으로 조회해 예상납기 칸을 채운다 ───
   //  페이지는 납기가 아니라 대전 물류창고의 여유/부족/없음만 준다 → 사용자 기준(12-07 쇼핑몰 납기 문구)으로 바꿔 적는다.
   //  c.smcEta = 자동으로 넣은 문구. c.eta 와 같을 때만 '자동'으로 보고 다시 바꾼다. 직접 적은 납기·원장 납기는 [바꾸기]를 눌러야 바뀐다.
-  var _SETA_TXT={ '여유':'3~5일', '부족':'2~4주 예상', '없음':'2~4주 예상' };
+  var _SETA_TXT={ '여유':'물류재고有', '부족':'2~4주 예상', '없음':'2~4주 예상' };
   var _setaQ=[], _setaT=null, _setaRes={}, _setaBusy=false, _setaErr='', _setaOld=false, _setaHide=false, _SETA_TTL=600000;
   function _setaPn(c){ return String(c&&c.spec||'').trim().toUpperCase(); }
   function _setaQty(c){ return Math.min(999999, Math.max(1, Math.ceil(Number(c&&c.qty)||1))); }
@@ -17311,7 +17311,7 @@ function reloadState() {
   //  견적만으로는 재고를 줄이지 않는다. 출고가 정해졌을 때 그 줄의 [빼기]로 빼고, c.invUse 에 입출고 기록 id 를 남긴다(기록이 취소되면 저절로 풀린다).
   var _SETA_OWN='충해전기 재고', _setaSeen={}, _setaRows=new WeakSet();
   // r388: 아이디별 예상납기 문구 — 비운 칸은 기본 문구
-  var _ETA_DEF={ own:'충해전기 재고', logi:'3~5일', prod:'2~3주 예상', jp:'2~4주 예상', nosup:'별도 문의' }, _ETA_KEYS=['logi'], _etaMine=null, _etaMineFor='';   // r389
+  var _ETA_DEF={ own:'충해전기 재고', logi:'물류재고有', prod:'2~3주 예상', jp:'2~4주 예상', nosup:'별도 문의' }, _ETA_KEYS=['logi'], _etaMine=null, _etaMineFor='';   // r389
   function _etaUid(){ return String((_authUser&&_authUser.id)||'').replace(/[.#$\[\]\/]/g,'_'); }
   function _etaUrl(){ return _fbDbUrl+'/'+_FB_PATH+'_etaTxt/'+encodeURIComponent(_etaUid())+'.json'; }
   function _etaUse(m){
@@ -17340,7 +17340,7 @@ function reloadState() {
       '<div style="padding:14px 20px;border-bottom:2px solid #1B3A6B;display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:700;color:#1B3A6B">예상납기 자동 문구 <span style="font-size:12px;font-weight:400;color:#6b7280">· '+esc((_authUser&&(_authUser.name||_authUser.id))||'')+' 아이디</span></span><button class="btn" onclick="document.getElementById(\'etaCfgOverlay\').style.display=\'none\'">닫기</button></div>'
       +'<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">'
       +'<div style="background:#f4f8fe;border:1px solid #d6e0ec;padding:10px 13px;font-size:11.5px;color:#374151;line-height:1.8">[조회]를 누르면 아래 구분대로 예상납기 칸에 문구가 들어갑니다. <b>내 아이디에만</b> 적용되고, 비워 두면 회색 기본 문구를 씁니다.</div>'
-      +row('logi','물류 재고 있음','(SMC 대전 물류창고 재고로 수량이 다 됨)')
+      +row('logi','물류 재고 있음','')
       +'<div style="font-size:11.5px;color:#6b7280">물류 재고가 모자라거나 없는 줄은 예상납기를 비워 둡니다.</div>'
       +'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><button class="btn" onclick="qEtaCfgReset()">기본 문구로</button><button class="btn btn-primary" onclick="qEtaCfgSave()">저장</button></div>'
       +'</div>', 460);
@@ -17368,7 +17368,7 @@ function reloadState() {
     return { n:Math.max(0,n), items:items, logs:logs, used:usedOf(logs) };
   }
   // r389: 구분 → own 충해전기 재고 · logi 물류(물류창고·조합) · prod 국내생산 · jp 일본발주 · nosup 공급불가
-  var _setaDet={}, _setaDetOld=false, _SETA_CLS={ logi:'3~5일', prod:'2~3주 예상', jp:'2~4주 예상', nosup:'별도 문의' };
+  var _setaDet={}, _setaDetOld=false, _SETA_CLS={ logi:'물류재고有', prod:'2~3주 예상', jp:'2~4주 예상', nosup:'별도 문의' };
   var _SETA_CLSNM={ own:'충해전기 재고', logi:'물류', prod:'국내생산', jp:'일본발주', nosup:'공급불가' };
   function _setaCls(c, r){   // r390: 물류 재고로 수량이 되는 줄만
     if(!_setaRow(c) || !r || r.check!=='정품번') return '';
