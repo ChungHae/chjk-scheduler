@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v13 (2026-12-29: 한국SMC 대체 후보 /smc/alt · 품번 사양 /smc/spec) · v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v14 (2026-12-30: 한국SMC 품번 상세 재고 /smc/detail — 조합가능·국내생산가능품·공급불가) · v13 (2026-12-29: 한국SMC 대체 후보 /smc/alt · 품번 사양 /smc/spec) · v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -109,6 +109,12 @@ export default {
       if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
       let sb; try { sb = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
       try { return json(await smcStock(sb && sb.items)); } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (url.pathname === '/smc/detail') {   // v14: 품번 상세의 재고 칸 (조합가능 · 국내생산가능품 · 공급불가)
+      if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
+      if (request.method !== 'POST') return json({ ok: false, error: 'POST 만 됩니다' }, 405);
+      let db; try { db = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 아닙니다' }, 400); }
+      try { return json(await smcDetail(db || {})); } catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
     if (url.pathname === '/smc/alt' || url.pathname === '/smc/spec') {   // v13: 재고 없는 품번의 대체 후보 · 품번 사양
       if (!env.MAIL_KEY || request.headers.get('X-Mail-Key') !== env.MAIL_KEY) return json({ ok: false, error: '열쇠(X-Mail-Key)가 맞지 않습니다' }, 401);
@@ -952,4 +958,36 @@ function smcSpecParse(html, part) {
   const miss = part.find(p => !o[p]);
   if (miss) throw new Error('SMC 사양 비교에서 품번을 찾지 못했습니다: ' + miss);
   return o;
+}
+
+// ── v14 한국SMC 품번 상세 재고 칸 ───────────────────────────────────
+// 품번 상세(search.asp)가 부르는 재고 칸. 로그인 없이 열린다(12-30 확인). 품번마다 1번씩 부르므로 한 번에 40개까지, 4개씩 나눠 부른다.
+//  logi: '100+' | '100-' | '10-' | '0' | ''(못 읽음) · combo: [조합가능] 수량(없으면 0) · prod: 국내생산가능품 · nosup: 비고에 공급불가 · ask: 별도문의
+const SMC_DETAIL_URL = 'https://www.smckorea.co.kr/homepage/ver3.5/srch/ajax/result_as400_ajax.asp?auth=&query=';
+async function smcDetail(b) {
+  const list = [...new Set((Array.isArray(b.pns) ? b.pns : []).map(x => String(x || '').trim().toUpperCase()).filter(Boolean))];
+  if (!list.length) return { ok: false, error: '품번이 없습니다' };
+  if (list.length > 40) return { ok: false, error: '한 번에 40개까지입니다' };
+  const bad = list.find(x => !SMC_PN.test(x));
+  if (bad) return { ok: false, error: '품번에 쓸 수 없는 글자가 있습니다: ' + bad.slice(0, 60) };
+  const out = [];
+  for (let i = 0; i < list.length; i += 4) out.push(...await Promise.all(list.slice(i, i + 4).map(async pn => {
+    const r = await fetch(SMC_DETAIL_URL + encodeURIComponent(pn), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Referer': 'https://www.smckorea.co.kr/homepage/ver3.5/srch/search.asp?query=' + encodeURIComponent(pn), 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error('SMC 상세 페이지 응답 이상 (HTTP ' + r.status + ')');
+    return smcDetailParse(new TextDecoder('euc-kr').decode(await r.arrayBuffer()), pn);
+  })));
+  return { ok: true, ver: 14, items: out };
+}
+function smcDetailParse(html, pn) {
+  const i = html.indexOf('srch_busan_stock'), j = html.indexOf('srch_3s_red11', i);
+  if (i < 0 || j < 0) return { pn, found: false };
+  const seg = html.slice(i, j).replace(/<!--[\s\S]*?-->/g, ' ');
+  const cells = seg.split(/<th[^>]*>/i);
+  const logiCell = cells.find(c => /대전\s*물류/.test(c)) || '';
+  const logiTxt = smcText(logiCell.replace(/^[\s\S]*?<\/th>/i, ''));
+  const noteCell = cells.find(c => /^\s*비고/.test(c)) || '';
+  const t = smcText(seg);
+  const logi = /100\s*개\s*이상/.test(logiTxt) ? '100+' : /100\s*개\s*이하/.test(logiTxt) ? '100-' : /10\s*개\s*이하/.test(logiTxt) ? '10-' : /^0(\s|$)/.test(logiTxt) ? '0' : '';
+  const cm = t.match(/\[\s*조합가능\s*\]\s*([0-9,]+)\s*개/);
+  return { pn, found: true, logi, combo: cm ? Number(cm[1].replace(/,/g, '')) : 0, prod: /국내생산가능품/.test(t), nosup: /공급불가/.test(smcText(noteCell)), ask: /별도\s*문의/.test(t), raw: t.replace(/^.*?대전\s*물류\s*창고/, '').replace(/구매문의/g, '').replace(/<.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120) };
 }
