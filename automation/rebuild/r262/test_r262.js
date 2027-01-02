@@ -1,5 +1,5 @@
 // r262 테스트 — 옵션 툴팁·우클릭 메뉴·옵션 보기 저장 · 변경 제안 줄·취소·이력·여러 줄 등록 · 원장 보호
-const { chromium } = require('/home/claude/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const fs=require('fs'), path=require('path');
 const file=path.resolve(process.argv[2]||'d262/test/index.html');
 let pass=0, fail=0; function ok(c,m){ if(c){pass++;console.log('  ✓',m);} else {fail++;console.log('  ✗',m);} }

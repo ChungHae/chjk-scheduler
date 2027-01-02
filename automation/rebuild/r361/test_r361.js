@@ -35,19 +35,19 @@ const L=JSON.parse(fs.readFileSync(path.join(__dirname,'smc_sample.json'),'utf8'
   const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC'; await pg.locator('.ap-img input').nth(1).setInputFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from(img.split(',')[1],'base64')}); await W(300);
   await pg.locator('.ap-cmp tr',{hasText:'관접속나사'}).locator('.ap-x').click();
   let D=await T(`JSON.stringify(_apDoc())`); D=JSON.parse(D); const R=k=>D.rows.find(r=>r.k.indexOf(k)===0);
-  ok(D.cols.join()==='VXZ242GA,VXZ252JA,VXZ252JF,VXZ252JG','추천품이 원품 바로 옆',D.cols); ok(D.rows[0].k==='예상 납기'&&D.rows[0].v.join()==='2~4주 예상,3~5일,3~5일,3~5일','납기가 맨 위',D.rows[0]); ok(!!R('외형')&&R('소비전력').d.join()==='false,true,false,false'&&!R('질량'),'적은 항목만 나간다',R('소비전력')); ok(!R('관접속나사')&&!!R('몸체재질')&&(await txt()).includes('관접속나사'),'뺀 항목은 고객 자료에 없음'); ok(D.parts[0].spec==='SUS 레듀싱 부싱 R3/4×Rc1/2'&&D.parts[0].qty===20,'추가 부품 읽기',D.parts);
+  ok(D.cols.join()==='VXZ242GA,VXZ252JA,VXZ252JF,VXZ252JG','추천품이 원품 바로 옆',D.cols); ok(D.rows[0].k==='예상 납기'&&D.rows[0].v.join()==='2~4주 예상,물류재고有,물류재고有,물류재고有','납기가 맨 위',D.rows[0]); ok(!!R('외형')&&R('소비전력').d.join()==='false,true,false,false'&&!R('질량'),'적은 항목만 나간다',R('소비전력')); ok(!R('관접속나사')&&!!R('몸체재질')&&(await txt()).includes('관접속나사'),'뺀 항목은 고객 자료에 없음'); ok(D.parts[0].spec==='SUS 레듀싱 부싱 R3/4×Rc1/2'&&D.parts[0].qty===20,'추가 부품 읽기',D.parts);
   if(shots){ await pg.screenshot({path:path.join(shots,'r361_alt.png'),fullPage:true}); }
   if(cdn){ const b=Buffer.from(await T(`_apPdf().then(_blobToB64)`),'base64'); ok(b.length>20000&&b.slice(0,4).toString()==='%PDF','비교표 PDF',b.length); if(shots) fs.writeFileSync(path.join(shots,'r361.pdf'),b); }
   // 메일
   await T(`_mailClientEmails=function(){ return ['buyer@example.com']; }; _mailRemember=function(){ return 0; }; 1`); await pg.click('text=고객에게 보내기'); await W(200);
   if(shots) await pg.screenshot({path:path.join(shots,'r361_mail.png')}); if(!cdn) await pg.uncheck('#apmPdf'); const bt=await pg.inputValue('#apmBody'), tb=await pg.innerText('#apmTbl');
-  ok(/가나다정밀\(주\) 담당자님/.test(bt)&&/추천 품번: VXZ252JA/.test(bt)&&/예상 납기: 3~5일/.test(bt),'메일 본문',bt); ok(!/단가|금액|원\)|800|판매가/.test(bt+tb),'고객 자료에 가격 없음');
+  ok(/가나다정밀\(주\) 담당자님/.test(bt)&&/추천 품번: VXZ252JA/.test(bt)&&/예상 납기: 물류재고有/.test(bt),'메일 본문',bt); ok(!/단가|금액|원\)|800|판매가/.test(bt+tb),'고객 자료에 가격 없음');
   await pg.fill('#apmTo','이상한주소'); await pg.click('#apmBtn'); ok(!calls.some(c=>c[0]==='/send'),'주소 형식 확인'); await pg.fill('#apmTo','buyer@example.com'); await pg.click('#apmBtn'); await W(cdn?2500:500);
   const s=(calls.find(c=>c[0]==='/send')||[])[1]||{}; ok(/VXZ242GA 대체품 제안/.test(s.subject)&&/<table/.test(s.html)&&(!cdn||s.attachments[0].name==='대체품 비교 VXZ242GA.pdf'),'견적서와 별도로 발송',[s.subject,(s.attachments||[]).map(a=>a.name)]);
   const sv=()=>T(`(altSugg[_qNorm('VXZ242GA')]||[]).slice(-1)[0]`); let h=await sv(); ok(h&&h.prop.sent.length===1&&h.prop.rec==='VXZ252JA'&&!h.prop.img&&!JSON.stringify(h).includes('data:'),'보낸 기록과 함께 저장(그림 제외)');
   // 견적에 넣기
   await pg.click('#qSubAlt >> text=견적에 넣기'); await W(200); let C=await T(`_qCart.map(function(c){ return [c.spec,c.qty,!!c.altOff,c.altOf||'',c.eta,c.disc]; })`);
-  ok(C.length===5&&C[1][2]&&C[2][0]==='VXZ252JA'&&C[2][1]===10&&/납기 3~5일 · 대안: VXZ252JF, VXZ252JG/.test(C[2][4])&&C[3][0].startsWith('SUS')&&C[3][1]===20,'견적: 원품 제외, 대체품과 부품 줄',C);
+  ok(C.length===5&&C[1][2]&&C[2][0]==='VXZ252JA'&&C[2][1]===10&&/납기 물류재고有 · 대안: VXZ252JF, VXZ252JG/.test(C[2][4])&&C[3][0].startsWith('SUS')&&C[3][1]===20,'견적: 원품 제외, 대체품과 부품 줄',C);
   await T(`qSetSubTab('alt')`); await pg.click('#qSubAlt >> text=견적에 넣기'); await W(200); ok((await T(`_qCart.length`))===5,'다시 넣으면 바뀌고 늘지 않는다'); await T(`qAltCancel(1)`); C=await T(`_qCart.map(function(c){return c.spec+(c.altOff?'x':'')+c.disc;}).join()`); ok(C==='KQ2T06-00A,VXZ242GA,KQ2T06-00A','변경 제안 취소로 되돌리기',C);
   // 저장된 제안 다시 쓰기: 재고 새로 조회, 추천품 재고가 줄면 확인
   await T(`_ap=_apNew('',1); _apMem={}; qSetSubTab('alt')`); mode='low'; let n=calls.length; await pg.selectOption('#qSubAlt select','VXZ242GA'); await W(600); ok(calls.length>n&&/저장한 제안을 불러왔고 재고는 새로/.test(await txt())&&(await T(`_ap.rec+_ap.man[0].v['VXZ242GA']+_apStk('VXZ252JA')`))==='VXZ252JA7 W부족','저장된 제안은 재고만 새로',await T(`_ap.rec+_apStk('VXZ252JA')`));
