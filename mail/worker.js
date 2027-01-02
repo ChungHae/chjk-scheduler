@@ -1,5 +1,5 @@
 // 충해전기 사내전산 — 메일 발송 + 대성산업 WMIS 발주 중계 Worker (Cloudflare Workers)  v4 (2026-12-22: 대성 코드 없는 품번 = 임시품번 줄로 발주) · v3 (2026-11-13: /wmis/* 추가)
-// v14 (2026-12-30: 한국SMC 품번 상세 재고 /smc/detail — 조합가능·국내생산가능품·공급불가) · v13 (2026-12-29: 한국SMC 대체 후보 /smc/alt · 품번 사양 /smc/spec) · v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
+// v15 (2027-01-02: /smc/stock 에 lot — SMC LOT관리품 표시) · v14 (2026-12-30: 한국SMC 품번 상세 재고 /smc/detail — 조합가능·국내생산가능품·공급불가) · v13 (2026-12-29: 한국SMC 대체 후보 /smc/alt · 품번 사양 /smc/spec) · v12 (2026-12-29: 한국SMC 재고정보 /smc/stock) · v11 (2026-12-29: CDC 발주 뒤 확정된 주문까지 대조) · v10 (2026-12-29: CDC 확정된 주문 /cdc/confirmed) · v9 (2026-12-28: CDC 발주 /cdc/order) · v8 (2026-12-28: CDC 웹발주 조회 /cdc/* — 가격·재고·매입내역·세금계산서·외상매입금·주문목록) · v7 (2026-12-28: 메일 서버 접속이 안 되면 다시 접속 — 최대 3번) · v6 (2026-12-28: 전자세금계산서 자동 발행 /tax/* — 팝빌 API) · v5 (2026-12-24: 대성 주문현황)
 // v2 (2026-10-17: 서울·화성 발신 계정 2개)
 // 사내전산(chunghae.github.io/chjk-scheduler) 의 [메일 보내기] 가 이 Worker 를 호출하면
 // 네이버 웍스 SMTP(smtp.worksmobile.com) 로 서울(chjk@chjk.co.kr) 또는 화성(hs-chjk@chjk.co.kr) 계정에서 메일을 보낸다.
@@ -880,7 +880,7 @@ async function smcStock(items) {
   if (bad) return { ok: false, error: '품번에 쓸 수 없는 글자가 있습니다: ' + bad.pn.slice(0, 60) };
   const out = [];
   for (let i = 0; i < list.length; i += 20) out.push(...await smcPage(list.slice(i, i + 20)));
-  return { ok: true, ver: 12, items: out };
+  return { ok: true, ver: 15, items: out };
 }
 async function smcPage(part) {
   const f = new URLSearchParams({ call_3s: 'Y', mdnm_number: '20' });
@@ -900,7 +900,7 @@ function smcParse(html, part) {
     if (td.length !== 7 || String(val || '').trim().toUpperCase() !== x.pn) throw new Error('SMC 페이지 모양이 바뀌어 결과를 읽지 못했습니다');
     const stock = text(td[3]);
     if (stock && !/^(여유|부족|없음)$/.test(stock)) throw new Error('SMC 페이지에 모르는 재고 표시가 있습니다: ' + stock.slice(0, 20));
-    return { pn: x.pn, qty: x.qty, stock, check: text(td[5]).replace(/[●\s]+$/, ''), old: /구형/.test(td[6]), consign: !!text(td[4]) || /<(a|img|button)\b/i.test(td[4]) };
+    return { pn: x.pn, qty: x.qty, stock, check: text(td[5]).replace(/[●\s]+$/, ''), old: /구형/.test(td[6]), lot: /LOT\s*관리/i.test(td[6]), consign: !!text(td[4]) || /<(a|img|button)\b/i.test(td[4]) };
   });
 }
 
