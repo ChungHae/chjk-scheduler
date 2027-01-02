@@ -1,10 +1,13 @@
 // r383 적용기 — LOT품 표시 + 수량 구간별 가격. 사용: node apply_r383.js <in.html> <out.html>  (test·live 공용, 이미 있으면 그대로)
 const fs=require('fs'),path=require('path'); const [IN,OUT]=process.argv.slice(2); let s=fs.readFileSync(IN,'utf8');
-if(s.includes('// ─── r383:')){ fs.writeFileSync(OUT,s); console.log('already'); process.exit(0); }
 function rep(a,b){ const n=s.split(a).length-1; if(n!==1) throw new Error('anchor x'+n+': '+a.slice(0,100)); s=s.split(a).join(b); }
 const R=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
+if(s.includes('// ─── r383:')){   // 이미 있으면 모듈·CSS 만 새 것으로 (01-02 구간 판매가)
+  const cut=(a,b,nw)=>{ const p=s.indexOf(a), q=s.indexOf(b,p); if(p<0||q<0||s.indexOf(a,p+1)>=0) throw new Error('갱신 자리 '+a); s=s.slice(0,p)+nw+s.slice(q); };
+  cut('  // ─── r383:','  // ─── r269: SMC 확인 — SMC 품번조회에',R('module_r383.js')); const re=/    \/\* r383 LOT품 \*\/\n[\s\S]*?#lotOverlay button\.x[^\n]*\n/; if(!re.test(s)) throw new Error('css 갱신'); s=s.replace(re,()=>R('style_r383.css'));
+  fs.writeFileSync(OUT,s); console.log('updated'); process.exit(0); }
 const A={ mod:`  // ─── r269: SMC 확인 — SMC 품번조회에` }; rep(A.mod, R('module_r383.js')+A.mod);
-{ const m=s.match(/^    #qCart \.qc-etabtn \{[^\n]*\n/m); if(!m) throw new Error('css'); rep(m[0], R('style_r383.css')+m[0]); }
+{ const m=s.match(/^    #qCart \.qc-in \{[^\n]*\n/m); if(!m) throw new Error('css'); rep(m[0], R('style_r383.css')+m[0]); }
 // 가격표 읽기: LOT품은 한 가격으로 연동하지 않고 구간표로
 rep(`    var map={};\n    var mk=(priceMakers||[]).filter(`, `    var map={}, lots={};   // r383\n    var mk=(priceMakers||[]).filter(`);
 rep(`        if(r.st==='차단품') return;\n`, `        if(r.st==='차단품') return;\n        if(_lotIs(r)){ _lotAdd(lots, r, mk[i].id); return; }   // r383\n`);

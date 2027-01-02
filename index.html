@@ -2099,6 +2099,17 @@
     #qlmTable td.qlm-sel { background:#d6e4f7 !important; box-shadow: inset 0 0 0 1px #1B3A6B; }
     #qlmTable td.qlm-sel input.qlm-in { background:transparent !important; }
     #qCart table.qcart-tbl thead th, #qCart table.qcart-tbl tfoot th, #qCart table.qcart-tbl tfoot td { border-color:#d3dce6; }
+    /* r383 LOT품 */
+    #qCart .qc-lot { font-size:11px; line-height:18px; padding:0 5px 3px; color:#1B3A6B; font-weight:500; text-align:center; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #qCart .qc-lot b { font-weight:700; border:1px solid #9fb3cf; background:#eef4fb; padding:1px 4px; } #qCart .qc-lot .no { color:#b45309; font-weight:700; } #qCart .qc-lot:hover span { text-decoration:underline; }
+    #lotOverlay { position:fixed; inset:0; z-index:100096; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; padding:16px; }
+    #lotOverlay .lot-box { width:100%; max-width:640px; max-height:90vh; overflow:auto; background:#fff; font-size:13px; color:#1a1a1a; }
+    #lotOverlay .lot-h { display:flex; justify-content:space-between; align-items:center; padding:0 16px; min-height:42px; border-bottom:1px solid #e5e5e5; } #lotOverlay .lot-h b { font-size:14px; color:#14305c; }
+    #lotOverlay button { font:inherit; font-size:12.5px; padding:5px 12px; border:1px solid #c8d2de; border-radius:0; background:#fff; color:#334155; cursor:pointer; } #lotOverlay button.p { background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; } #lotOverlay button:disabled { opacity:.6; cursor:default; }
+    #lotOverlay .lot-f { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:12px 16px; color:#6b7280; } #lotOverlay .lot-f b { color:#14305c; margin-left:6px; } #lotOverlay .lot-f input, #lotOverlay .lot-f select { font:inherit; margin-left:6px; padding:4px 8px; border:1px solid #c8d2de; border-radius:0; background:#fff; }
+    #lotOverlay table { width:100%; border-collapse:collapse; table-layout:fixed; border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; } #lotOverlay th { background:#fafafa; color:#888; font-size:12px; font-weight:500; text-align:center !important; padding:7px 8px; border:1px solid #e4e9f0; } #lotOverlay td { border:1px solid #e4e9f0; padding:0; text-align:right; }
+    #lotOverlay tr > *:first-child { border-left:none; } #lotOverlay tr > *:last-child { border-right:none; } #lotOverlay td.to { padding:0 10px; color:#6b7280; } #lotOverlay td input { width:100%; box-sizing:border-box; border:none; background:transparent; font:inherit; text-align:right; padding:8px 10px; outline:none; } #lotOverlay td input::placeholder { color:#aab4c2; font-size:12px; } #lotOverlay td input:hover { background:rgba(27,58,107,.045); } #lotOverlay td input:focus { background:#f2f4f7; box-shadow:inset 0 0 0 2px #1B3A6B; }
+    #lotOverlay button.x { border:none; background:none; width:100%; padding:6px 0; color:#9ca3af; font-size:15px; } #lotOverlay .lot-add { margin:10px 16px 0; } #lotOverlay .lot-n { padding:10px 16px 0; font-size:12px; color:#6b7280; line-height:1.6; } #lotOverlay .lot-m { padding:8px 16px 0; color:#b91c1c; min-height:18px; } #lotOverlay .lot-b { display:flex; gap:8px; padding:8px 16px 14px; } #lotOverlay .lot-wait { padding:34px; text-align:center; color:#888; border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; }
     #qCart .qc-in { width:100%; box-sizing:border-box; padding:6px 5px; margin:0; border:none; background:transparent;
                     outline:none; font-size:13px; font-family:inherit; color:#1a1a1a; border-radius:0; }
     /* 금액 ↔ 예상납기 사이 구분선: 표 테두리처럼 두껍게 (인쇄되는 구간 | 내부 정보 구간 경계) */
@@ -6319,13 +6330,14 @@ function reloadState() {
   var _priceSyncMap=null, _priceSyncReady=false;
   function _pKey(x){ return String(x==null?'':x).trim(); }
   async function _buildPriceSyncMap(){
-    var map={};
+    var map={}, lots={};   // r383
     var mk=(priceMakers||[]).filter(function(m){ var n=String(m.name||'').toUpperCase(); return n.indexOf('SMC')>=0 || n.indexOf('CDC')>=0; });
     for(var i=0;i<mk.length;i++){ try{
       var _isSMCmk=String(mk[i].name||'').toUpperCase().indexOf('SMC')>=0;
       var rows=await _priceBlobGet(mk[i].id);
       if(Array.isArray(rows)){ rows.forEach(function(r){
         if(r.st==='차단품') return;
+        if(_lotIs(r)){ _lotAdd(lots, r, mk[i].id); return; }   // r383
         var key=_pKey(r.spec); var e=Number(r.ega)||0;
         // SMC 확판/소물 규격 → 구매가=확판가, 소물가=소물가, 잠금 (수량범위 있어도 캡처)
         if(_isSMCmk && r.extra){
@@ -6343,6 +6355,7 @@ function reloadState() {
         if(e>0 && !r.qr){ if(!(map[key]&&typeof map[key]==='object'&&map[key].locked)) map[key]=e; }
       }); }
     }catch(e){} }
+    try{ await _lotRest(lots, mk); }catch(_e){} _lotMap=lots; setTimeout(_lotRefresh,0);   // r383
     _priceSyncMap=map; _priceSyncReady=true; return map;
   }
   async function _ensurePriceSyncMap(force){ if(force||!_priceSyncReady||!_priceSyncMap){ try{ await _buildPriceSyncMap(); }catch(e){} } return _priceSyncMap; }
@@ -7307,6 +7320,7 @@ function reloadState() {
     if(_qCart.length===1 && !_qCartHasContent()) _qCart=[];   // 빈 첫 줄이면 이 항목으로 대체
     _qCart.push({vid:_qCurId, vname:_qVName(_qCurId), spec:r.spec, name:r.name||'', e:r.e, buy:r.buy, small:(r.small!=null?r.small:null), pl:r.pl?true:false, sell:(_qOwnRow(r)?r.sell:null), disc:r.disc||'', eta:(_qOwnRow(r)?(r.eta||''):''), qty:1, psrc:_qNorm(r.spec||'')});   // r200 · r260
     try{ _qCartCopyAbove(_qCart.length-1); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로
+    _lotPrice(_qCart[_qCart.length-1]);   // r383
     _qCartSave(); renderQCart();
   }
   function _qShowDupChoice(r, ex){
@@ -7321,7 +7335,7 @@ function reloadState() {
       +'<button class="btn" id="qDupCancel" style="padding:8px">닫기</button>'
       +'</div></div>';
     ov.style.display='flex';
-    document.getElementById('qDupQty').onclick=function(){ ex.qty=(Number(ex.qty)||1)+1; _qCartSave(); renderQCart(); ov.style.display='none'; };
+    document.getElementById('qDupQty').onclick=function(){ ex.qty=(Number(ex.qty)||1)+1; _lotQty(ex); _qCartSave(); renderQCart(); ov.style.display='none'; };
     document.getElementById('qDupNew').onclick=function(){ _qPushCartNew(r); ov.style.display='none'; };
     document.getElementById('qDupCancel').onclick=function(){ ov.style.display='none'; };
   }
@@ -7388,11 +7402,11 @@ function reloadState() {
       +'</div>';
     ov.style.display='flex';
   };
-  window.qCartQty = function(i,val){ if(!_qCart[i]) return; _qCart[i].qty=Math.max(1,Math.round(Number(String(val).replace(/[^\d]/g,''))||1)); _qCartSave(); if(_setaAuto(_qCart[i])||_setaRows.has(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r359
+  window.qCartQty = function(i,val){ if(!_qCart[i]) return; _qCart[i].qty=Math.max(1,Math.round(Number(String(val).replace(/[^\d]/g,''))||1)); _lotQty(_qCart[i]); _qCartSave(); if(_setaAuto(_qCart[i])||_setaRows.has(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };   // r359
   window.qCartQtyTab = function(e,i){
     qCartGridKey(e, e.target);   // 탭 → 오른쪽 칸 (다른 칸들과 동일하게 동작)
   };
-  window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _qCartSave(); if(_setaAuto(_qCart[i])||_setaRows.has(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };
+  window.qCartQtyAdj = function(i,d){ if(!_qCart[i]) return; _qPushUndo(); _qCart[i].qty=Math.max(1,(Number(_qCart[i].qty)||1)+d); _lotQty(_qCart[i]); _qCartSave(); if(_setaAuto(_qCart[i])||_setaRows.has(_qCart[i])) _setaQueue(_qCart[i]); renderQCart(); };
   window.qCartDel = function(i){ if(!_guardW()) return; _qPushUndo(); _qCart.splice(i,1);
     if(typeof _qgSel!=='undefined' && _qgSel){ var _keep=new Set(); _qgSel.set.forEach(function(k){ if(+k.split(',')[0] < _qCart.length) _keep.add(k); }); if(_keep.size){ _qgSel.set=_keep; } else { _qgSel=null; } }
     _qCartSave(); renderQCart(); try{ if(typeof _qgPaint==='function') _qgPaint(); }catch(e){} };
@@ -7410,6 +7424,7 @@ function reloadState() {
       +'<input id="priceSpec" class="q-flat" type="text" oninput="priceSearch()" placeholder="규격(품번) 입력" autocomplete="off" style="width:300px;max-width:100%">'
       +'<label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#555;white-space:nowrap;cursor:pointer;user-select:none;margin-left:4px"><input type="checkbox" id="priceExactChk" '+(_priceExact?'checked':'')+' onchange="priceToggleExact(this.checked)" style="width:15px;height:15px">완전 일치</label>'
       +'<span style="flex:1"></span>'
+      +((makers.length&&!_isViewer())?'<button class="qic" onclick="lotEdit(null,document.getElementById(\'priceSpec\').value,_priceMkId())" data-tip="LOT품 구간 가격" aria-label="LOT품 구간 가격" style="border-color:#a9bcd6;color:#1B3A6B;font-size:10px;font-weight:700;padding:0">LOT</button>':'')   // r383
       +(_isAdmin()?'<button class="qic" onclick="priceOpenUpload()" data-tip="가격표 업로드" aria-label="가격표 업로드" style="border-color:#86c69f;color:#16a34a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>':'')
       +(makers.length?'<button class="qic" onclick="priceOpenDownload()" data-tip="가격표 다운로드" aria-label="가격표 다운로드" style="border-color:#a9bcd6;color:#1B3A6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>':'')
       +((makers.length&&_isAdmin())?'<button class="qic tip-r" onclick="priceOpenDelete()" data-tip="가격표 삭제" aria-label="가격표 삭제" style="border-color:#e8a5a5;color:#dc2626"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.9"/><path d="M6.5 6.5 7.4 19a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9l.9-12.5"/><path d="M10.5 10.5v6M13.5 10.5v6"/></svg></button>':'')
@@ -7440,6 +7455,7 @@ function reloadState() {
     _priceMakerId=id||null; _pricePage=0; try{ var sel=document.getElementById('priceMakerSel'); if(sel) sel.value=id; }catch(_e){}
     priceEnsureData();   // 검색어는 그대로 두고 메이커만 바꾼다
   };
+  window._priceMkId=function(){ return _priceMakerId; };   // r383
   window.priceSearch=function(){ _pricePage=0; priceRenderResult(); };
   window.priceToggleExact=function(v){ _priceExact=!!v; _pricePage=0; priceRenderResult(); };
   window.pricePageGo=function(n){ _pricePage=n; priceRenderResult(); };
@@ -7507,7 +7523,7 @@ function reloadState() {
         var _directBuy=(r.buy!=null&&Number(r.buy)>0)?Number(r.buy):null;
         var _egaRaw=(r.ega!=null&&r.ega!=='')?Number(r.ega):null;   // 데이터의 '대리점가' 열 값 (NITTA는 실제로 매입가)
         var _egaShow=_egaRaw;                                       // 실제 표시할 대리점가
-        var _buyNum=null;
+        var _lot=_lotIs(r), _buyNum=(_lot&&!blocked&&_directBuy!=null)?_directBuy:null;   // r383
         if(!blocked && !_isSMC){
           if(_directBuy!=null) _buyNum=_directBuy;
           else if(_lry!=null&&!isNaN(_lry)) _buyNum=_lry;
@@ -7523,11 +7539,12 @@ function reloadState() {
         var _smcLocked=(_isSMC && (_1dr3dc!=null||_1dr3!=null||_lrydc!=null||_lryv!=null));
         var _buyG=null;
         if(!blocked){
-          if(_isSMC){ if(!_smcLocked && _egaP>0) _buyG=Math.ceil((_egaP*(1-_effDc/100))/10)*10; }
+          if(_lot && _hasBuy) _buyG=_buyNum;   // r383
+          else if(_isSMC){ if((_lot||!_smcLocked) && _egaP>0) _buyG=Math.ceil((_egaP*(1-_effDc/100))/10)*10; }
           else { if(_hasBuy) _buyG=_buyNum; else if(_egaP>0) _buyG=Math.ceil((_egaP*(1-_effDc/100))/10)*10; }
         }
         var _sellG=(_buyG!=null&&_priceMarginRate<100)?Math.ceil((_buyG/(1-_priceMarginRate/100))/10)*10:null;
-        _priceCalcRows.push({i:_ix, buyNum:_buyNum, hasBuy:_hasBuy, blocked:blocked, ega:_egaP, locked:(_isSMC&&_smcLocked)});
+        _priceCalcRows.push({i:_ix, buyNum:_buyNum, hasBuy:_hasBuy, blocked:blocked, ega:_egaP, locked:(_isSMC&&_smcLocked&&!_lot)});
         var _fp=function(v){ return (v==null||v==='')?'':fmt(v); };
         var _fd=function(v){ return (v==null||v==='')?'':esc(String(v)); };
         var _dcOf=function(price){ var p=(price==null||price==='')?null:Number(price); if(p==null||isNaN(p)||!(_egaP>0)) return ''; return Math.round((1-p/_egaP)*100)+'%'; };  // DC율 역산 = (1 − 확판/소물가 ÷ 대리점가)×100, 정수
@@ -7538,7 +7555,7 @@ function reloadState() {
           +(_isSMC?'':td(buyCell,1))
           +td(r.unit?esc(r.unit):'',0,'text-align:center','pc-h')
           +td(r.qr?esc(r.qr):'',0,'text-align:center','pc-h')
-          +td(r.st?('<span class="pc-st-txt" style="display:inline-block;max-width:100%">'+esc(r.st)+'</span>'):'',0,'text-align:center','pc-st')
+          +td(_lot?('<span class="pc-st-txt" role="button" title="누르면 구간 가격을 고칩니다" data-sp="'+esc(r.spec).replace(/"/g,'&quot;')+'" onclick="lotEdit(null,this.dataset.sp,_priceMkId())" style="display:inline-block;max-width:100%;color:#1B3A6B;font-weight:700;text-decoration:underline;cursor:pointer">'+esc(r.st)+'</span>'):r.st?('<span class="pc-st-txt" style="display:inline-block;max-width:100%">'+esc(r.st)+'</span>'):'',0,'text-align:center','pc-st')
           +td(_boxCell,0,'text-align:center','pc-h')
           +(_isSMC?(td(_dcOf(_1dr3),0,'text-align:center','pc-h')+td(_fp(_1dr3),1)+td(_dcOf(_lryv),0,'text-align:center','pc-h')+td(_fp(_lryv),1)):'');
         return '<tr style="'+(blocked?'background:#fef5f5':'')+'">'
@@ -7651,6 +7668,7 @@ function reloadState() {
           var _merged=_order.map(function(k){ return _map[k]; });
           await _priceBlobPut(id, _merged);
           if(m){ m.count=_merged.length; } else { priceMakers.push({id:id,name:nm,count:_merged.length}); }
+          var _lm=priceMakers.find(function(x){ return x.id===id; }); if(_lm){ if(_merged.some(_lotIs)) _lm.lot=1; else delete _lm.lot; }   // r383
           _rep[nm]={added:_added, replaced:_replaced, total:_merged.length, was:_existing.length};
         }
         saveAll();
@@ -10718,7 +10736,7 @@ function reloadState() {
     var cards=rows.map(function(x,k){ var c=x.c, i=x.i, q=Number(c.qty)||1, s=_qmN(c.sell), e=_qmN(c.e), b=_qmN(c.buy);
       var amt=(s!=null)?s*q:null; if(amt!=null) supply+=amt;
       var dc=(e&&b)?Math.round((1-b/e)*1000)/10:null, mg=(s&&b)?Math.round((1-b/s)*1000)/10:null;
-      var tags=[]; if(c.small) tags.push('소물'); if(c.pl) tags.push('확판'); if(c.altOf) tags.push('변경 제안'); if(c.altOff) tags.push('재고 없음'); if(c.disc) tags.push(String(c.disc).slice(0,18)); if(c.eta) tags.push('납기 '+String(c.eta).slice(0,16));
+      var tags=[]; if(_lotOf(c)){ var _lt=_lotTier(_lotOf(c),q); tags.push('LOT품'+(_lt?' '+_lotTxt(_lt):'')); } if(c.small) tags.push('소물'); if(c.pl) tags.push('확판'); if(c.altOf) tags.push('변경 제안'); if(c.altOff) tags.push('재고 없음'); if(c.disc) tags.push(String(c.disc).slice(0,18)); if(c.eta) tags.push('납기 '+String(c.eta).slice(0,16));
       return '<div class="qmc" data-i="'+i+'"><div class="qmc-h"><span class="qmc-no">'+(k+1)+'</span><div class="qmc-t"><div class="qmc-spec">'+esc(c.spec||'(규격 없음)')+'</div>'+(c.name?'<div class="qmc-name">'+esc(c.name)+'</div>':'')+(tags.length?'<div class="qmc-tags">'+tags.map(function(t){ return '<span class="qmc-tag">'+esc(t)+'</span>'; }).join('')+'</div>':'')+'</div><button class="qmc-del" onclick="qCartDel('+i+')" aria-label="빼기">×</button></div>'
         +'<div class="qmc-r"><span class="qmc-qty"><button onclick="qCartQty('+i+','+Math.max(1,q-1)+')" aria-label="수량 빼기">−</button><input type="number" inputmode="numeric" min="1" value="'+q+'" onchange="qCartQty('+i+',this.value)"><button onclick="qCartQty('+i+','+(q+1)+')" aria-label="수량 더하기">+</button></span>'
         +'<div class="qmc-f"><label>판매가</label><input inputmode="numeric" value="'+(s!=null?_qmA(s.toLocaleString()):'')+'" onchange="qCartField('+i+',\'sell\',this.value)"></div>'
@@ -14132,6 +14150,7 @@ function reloadState() {
       var cVname=esc(c.vname);
       var cName=_m?('<input class="qc-in qc-fit" data-mf="name" autocomplete="off" value="'+esc(c.name||'')+'" oninput="qCartNameInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartNameKey(event,'+i+')" style="'+_iC+'">'):esc(c.name||'');
       var cSpec=(_m?('<input class="qc-in" data-mf="spec" autocomplete="off" placeholder="'+(_lockInput?'거래처를 먼저 선택하세요':'규격 입력')+'" value="'+esc(c.spec||'')+'" data-orig="'+esc(c.spec||'')+'" oninput="qCartSpecInput('+i+',this)" onchange="qCartSpecChanged('+i+',this)" onkeydown="qCartSpecKey(event,'+i+')" style="'+_iC+'">'):esc(c.spec))+((c.changed||_hasDisc)?' <span style="font-size:9px;color:#dc2626;font-weight:700;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:1px 4px;white-space:nowrap;vertical-align:middle">단종/변경</span>':'');
+      cSpec+=_lotChip(c,i);   // r383
       var cEta=_m?('<input class="qc-in qc-fit" data-mf="eta" autocomplete="off" value="'+(_setaAuto(c)?'':esc(c.eta||''))+'" placeholder="'+(_setaAuto(c)?esc(c.eta):'')+'" oninput="qCartEtaInput('+i+',this)" onchange="qCartCommit('+i+')" onkeydown="qCartEtaKey(event,'+i+')" style="'+_iC+'">'):(c.eta?esc(c.eta):'-');
       var cOnce='<label title="켜면 이 견적에만 적용됩니다 (원장을 바꾸지 않음)" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><input type="checkbox" '+(c.once?'checked':'')+' onchange="qCartOnce('+i+',this.checked)" style="width:13px;height:13px;margin:0;cursor:pointer"></label>';
       var cInfo=_cartInfo[_qRowKey(c.spec)]?('<button onclick="qShowInfoSpec('+i+')" title="추가 정보 (브랜드·구매처·구매링크·비고)" style="border:none;background:none;color:#1B3A6B;font-size:11px;line-height:1;padding:2px 3px;cursor:pointer">ℹ️</button>'):'<span style="color:#d5dbe3">·</span>';
@@ -14142,7 +14161,7 @@ function reloadState() {
       var _wDcSm=_wDc && c.small!=null && c.small!=='';   // r318: 소물류는 DC 가 높은 게 보통 — 숫자만 굵게
       if(_wDcSm) _wDc=false;
       var _rb=null, _rm=null;   // r319: SMC 실제 매입가 = E가×0.65 (대성 DC 35%)
-      try{ if(!c.pl && hasSell && _hasBuy && Number(c.e)>0 && _qhMakerOf(c).cls==='SMC'){ var _rb0=_qCalcBuy(c.e, 0.35); if(_rb0<Number(c.buy)){ _rb=_rb0; _rm=_qMarginOf(_rb, c.sell); } } }catch(_e){}
+      try{ if(!c.pl && !_lotOf(c) && hasSell && _hasBuy && Number(c.e)>0 && _qhMakerOf(c).cls==='SMC'){ var _rb0=_qCalcBuy(c.e, 0.35); if(_rb0<Number(c.buy)){ _rb=_rb0; _rm=_qMarginOf(_rb, c.sell); } } }catch(_e){}
       if(_rb!=null){ _rN.n++; _rN.save+=(Number(c.buy)-_rb)*qty; if(_wMg && _rm!=null && Math.round(_rm*1000)>50) _wMg=false; }
       if(_wDc) _wN.dc++; if(_wMg) _wN.mg++;
       var _wSt=';background:#fde047;color:#b91c1c;font-weight:800';
@@ -15081,6 +15100,7 @@ function reloadState() {
     var _selDelItem=_selR.length?(it('선택한 행 삭제 ('+_selR.length+'개)','_qgDeleteRows()','#dc2626')+'<div style="height:1px;background:#eef1f4;margin:4px 6px"></div>'):'';
     m.innerHTML='<div style="padding:7px 12px 8px;display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()"><span style="font-size:12px;color:#6b7280">삽입 개수</span><input id="qCartInsCnt" type="text" inputmode="numeric" value="'+_insDef+'" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" style="width:54px;padding:3px 6px;border:1px solid #c8d2de;border-radius:0;font-size:13px;font-family:inherit;text-align:center"><span style="font-size:12px;color:#6b7280">개</span></div>'
       +'<div style="height:1px;background:#eef1f4;margin:2px 6px"></div>'
+      +it(_lotOf(_qCart[i])?'LOT품 구간 가격':'LOT품으로 등록 <span style="color:#9ca3af;font-size:11px">· 수량 구간별 가격</span>','lotEdit('+i+')','#1B3A6B')
       +it('행 삽입 (I)'+(_selR.length>1?' <span style="color:#9ca3af;font-size:11px">· 선택 '+_selR.length+'행만큼</span>':''),'qCartInsertRow('+_insAt+',false,_qInsCnt())')
       +'<div style="height:1px;background:#eef1f4;margin:4px 6px"></div>'
       +_selDelItem
@@ -15118,12 +15138,14 @@ function reloadState() {
       return '';
     }
     try{ if(_qgFillFromLedger(i)){ _qMarkPriceSrc(c); return 'filled'; } }catch(_e){}
-    try{ if(_qCartCopyAbove(i)){ _qMarkPriceSrc(c); return 'filled'; } }catch(_e){}
+    try{ if(_qCartCopyAbove(i)){ _qMarkPriceSrc(c); _lotPrice(c); return 'filled'; } }catch(_e){}
+    if(_lotOf(c)){ if(_qHasAnyPrice(c)) _qClearRowPrices(c); if(_lotPrice(c)) return 'filled'; }   // r383: 원장에 없는 LOT품
     if(_qHasAnyPrice(c)){ _qClearRowPrices(c); return 'cleared'; }   // 이전 규격 값은 남기지 않는다
     return '';
   }
   function _qCartCopyAbove(i){   // 새로 적은 줄: 위에 같은 규격이 있으면 그 줄의 E가·구매가·판매가를 그대로 가져온다
     var c=_qCart[i]; if(!c) return false;
+    if(_lotOf(c)) return false;   // r383
     var key=_qRowKey(c.spec||''); if(!key) return false;
     var same=function(a,b){ return (a==null?'':String(a))===(b==null?'':String(b)); };
     for(var j=i-1;j>=0;j--){
@@ -15145,6 +15167,7 @@ function reloadState() {
     var byKey={};
     for(var i=0;i<_qCart.length;i++){
       var c=_qCart[i]; if(!c || c.disc) continue;
+      if(_lotOf(c)) continue;   // r383
       var k=_qRowKey(c.spec||''); if(!k) continue;
       if(!byKey[k]) byKey[k]=[]; byKey[k].push(i);
     }
@@ -15170,6 +15193,7 @@ function reloadState() {
   }
   function _qCartSpreadTargets(i){
     var c=_qCart[i]; if(!c) return [];
+    if(_lotOf(c)) return [];   // r383
     var key=_qRowKey(c.spec||''); if(!key) return [];
     var same=function(a,b){ return (a==null?'':String(a))===(b==null?'':String(b)); };
     var out=[];
@@ -15499,7 +15523,7 @@ function reloadState() {
     if(!cartVid || cartVid!==_qCurId) return;   // 현재 선택한 거래처의 원장만 갱신
     var changed=false;
     _qCart.forEach(function(c){
-      if(!c || c.once) return;                 // 일회성 → 이 견적에만 적용
+      if(!c || c.once || _lotOf(c)) return;     // r383 LOT품은 원장에 한 가격으로 두지 않는다 · 일회성 → 이 견적에만 적용
       var k=_qNorm(c.spec); if(!k) return;
       var row=_qRows.find(function(r){ return _qNorm(r.spec)===k; });
       var hasData=(c.buy!=null&&c.buy!=='')||(c.sell!=null&&c.sell!=='')||(c.e!=null&&c.e!=='');
@@ -15749,6 +15773,7 @@ function reloadState() {
     c.disc=r.disc||''; c.eta=r.eta||'';
     if(!_qOwnRow(r)){ c.sell=null; c.eta=''; }   // r260: 이 거래처 이력이 아니면 판매가 없음
     _qMarkPriceSrc(c);   // r200
+    _lotPrice(c);   // r383
     return true;
   }
   var _QPASTE_MAX=2000;   // r177: 한 번에 만들 수 있는 최대 행수
@@ -16053,6 +16078,7 @@ function reloadState() {
     if(!_qOwnRow(r)){ c.sell=null; c.eta=''; }   // r260
     _qMarkPriceSrc(c);   // r200
     try{ _qCartCopyAbove(i); }catch(_e){}   // r194: 위에 같은 규격이 있으면 그 가격으로
+    _lotPrice(c);   // r383
     _qCartSave(); _qcsHide(); renderQCart();
     if(advance) _qCartNextRow(i);
   };
@@ -21897,6 +21923,145 @@ function reloadState() {
     var ov=_mailOverlay('egaOverlay','<div style="padding:0 20px;min-height:44px;border-bottom:1px solid #e5e5e5;display:flex;justify-content:space-between;align-items:center"><span style="font-size:14px;font-weight:700;color:#14305c">E가 조회</span>'+btn('qEgaClose()','닫기',false,st.busy)+'</div><div style="padding:14px 20px 18px;font-size:13px;color:#374151;line-height:1.7">'+h+'</div>',820);
     ov.firstChild.style.borderRadius='0'; var t=document.getElementById('egaPaste'); if(t && !st.res && !st.busy) t.focus();
   }
+  // ─── r383: LOT품 — 수량 구간마다 E가·구매가가 다른 품번 ───
+  //  저장: 가격표(메이커 blob)의 같은 규격 여러 줄. 상태(st)='LOT품', 수량범위(qr)='1~999' · '1000~'. 엑셀 업로드·다운로드도 같은 칸을 쓴다.
+  //  견적: 수량이 다른 구간으로 넘어갈 때만 그 구간의 E가·구매가를 넣고, 판매가는 구간에 적어 둔 값(extra['LOT 판매가'], 01-02), 없으면 마진율을 지켜 다시 계산한다(c.lotT=적용한 구간의 시작 수량).
+  //  같은 규격 자동 맞춤(r194/r195)과 거래처 원장 저장에서는 뺀다 — 수량마다 가격이 달라 한 값으로 둘 수 없다.
+  function _lotIs(r){ return !!r && /(^|[^A-Z])LOT|로트/i.test(String(r.st||'')); }
+  function _lotKey(s){ return String(s==null?'':s).toUpperCase().replace(/\s+/g,''); }
+  function _lotNum(v){ var n=Number(String(v==null?'':v).replace(/[^\d.]/g,'')); return n>0?n:null; }
+  function _lotRange(qr){   // '1,000~4,999' · '5000~' · '~99' → {from,to}
+    var s=String(qr==null?'':qr).replace(/[,\s]/g,''), m=s.match(/^(\d*)\D*[~\-–]\D*(\d*)/); if(!m) m=s.match(/^(\d+)()/); if(!m) return null;
+    return { from:Number(m[1])||1, to:m[2]?Number(m[2]):null };
+  }
+  var _LOT_SELL='LOT 판매가';   // 가격표 엑셀에서도 이 이름의 열로 오간다
+  function _lotAdd(map, r, mid){
+    var k=_lotKey(r.spec); if(!k) return; var L=map[k]||(map[k]={mid:mid, tiers:[]});
+    var e=_lotNum(r.ega), b=_lotNum(r.buy), s=_lotNum(r.extra&&r.extra[_LOT_SELL]), g=_lotRange(r.qr); if(!e && !b && !s) return;
+    L.tiers.push({ from:g?g.from:1, to:g?g.to:null, e:e, buy:b, sell:s }); L.tiers.sort(function(x,y){ return x.from-y.from; });
+  }
+  async function _lotRest(map, done){   // SMC·CDC 는 _buildPriceSyncMap 이 읽는다. 다른 메이커는 LOT품이 있는 가격표만
+    var ms=(priceMakers||[]).filter(function(m){ return m.lot && done.indexOf(m)<0; });
+    for(var i=0;i<ms.length;i++){ var rows=await _priceBlobGet(ms[i].id); if(Array.isArray(rows)) rows.forEach(function(r){ if(r && r.st!=='차단품' && _lotIs(r)) _lotAdd(map, r, ms[i].id); }); }
+  }
+  var _lotMap=null;
+  function _lotOf(c){ return (_lotMap && c && _lotMap[_lotKey(c.spec)])||null; }
+  function _lotTier(L, qty){ var t=null; qty=Number(qty)||1; L.tiers.forEach(function(x){ if(qty>=x.from && (x.to==null||qty<=x.to)) t=x; }); return t; }
+  function _lotTxt(t){ return t.from.toLocaleString()+'~'+(t.to!=null?t.to.toLocaleString():'')+'개'; }
+  function _lotPrice(c){   // 지금 수량의 구간 가격을 넣는다
+    var L=_lotOf(c); if(!L){ if(c) delete c.lotT; return false; }
+    var t=_lotTier(L, c.qty); if(!t){ delete c.lotT; return false; }
+    if(c.disc!=null && String(c.disc).trim()!=='') return false;
+    var oe=_lotNum(c.e), ob=_lotNum(c.buy), os=_lotNum(c.sell);
+    var dc=(oe&&ob)?Math.round((1-ob/oe)*1000)/1000:null, mg=(ob&&os)?Math.round((1-ob/os)*1000)/1000:null;
+    if(t.e) c.e=t.e;
+    var b=t.buy||((t.e&&dc!=null)?_qCalcBuy(t.e, dc):null); if(!t.e && !t.buy) b=ob;
+    c.pl=false; c.small=null; delete c.hp;
+    if(b!==ob){ c.buy=b; if(os) c.sell=(b&&mg!=null&&mg<1)?_qCalcSell(b, mg):null; }
+    if(t.sell) c.sell=t.sell;
+    c.lotT=t.from; _qMarkPriceSrc(c); return true;
+  }
+  function _lotQty(c){ var L=_lotOf(c); if(!L) return; var t=_lotTier(L, c.qty); if((t?t.from:null)!=(c.lotT==null?null:c.lotT)) _lotPrice(c); }   // 구간이 바뀔 때만 — 같은 구간에서 직접 고친 가격은 그대로
+  function _lotChip(c, i){
+    var L=_lotOf(c); if(!L) return '';
+    var t=_lotTier(L, c.qty), no=!t&&L.tiers.length, nx=L.tiers.find(function(x){ return x.from>(Number(c.qty)||1); });
+    var won=function(x){ return [x.buy?('구매가 '+_qFmt(x.buy)):(x.e?('E가 '+_qFmt(x.e)):''), x.sell?('판매가 '+_qFmt(x.sell)):''].filter(Boolean).join(' · '); };
+    var tip='LOT품 — 수량 구간마다 가격이 다릅니다.\n'+(L.tiers.length?L.tiers.map(function(x){ return (x===t?'▶ ':'')+_lotTxt(x)+' : '+won(x); }).join('\n'):'아직 구간 가격이 없습니다.')+'\n누르면 구간 가격을 고칩니다. 거래처 원장에는 저장하지 않습니다.';
+    var txt=t?_lotTxt(t):(L.tiers.length?(nx?('최소 '+nx.from.toLocaleString()+'개부터'):'이 수량의 구간 없음'):'구간 가격 입력');
+    return '<div class="qc-lot" role="button" onclick="lotEdit('+i+')" title="'+esc(tip).replace(/"/g,'&quot;')+'"><b>LOT품</b> <span'+(t?'':' class="no"')+'>'+txt+'</span></div>';
+  }
+  function _lotRefresh(){ try{ if(!(_qCart||[]).some(_lotOf)) return; var a=document.activeElement; if(a && a.classList && a.classList.contains('qc-in')) return; renderQCart(); }catch(_e){} }
+  // ─ 구간 가격 창 ─
+  var _lotEd=null;
+  window.lotEdit=async function(i, spec, mid){
+    if(!_guardW()) return; try{ _qcsHide(); }catch(_e){}
+    var c=(i!=null&&i>=0)?_qCart[i]:null; if(c && !String(c.spec||'').trim()){ showInfoModal('LOT품','먼저 규격을 적어 주세요.'); return; }
+    if(!(priceMakers||[]).length || !_fbDbUrl){ showInfoModal('LOT품','가격표를 불러올 수 없습니다. 팀 동기화 연결을 확인해 주세요.'); return; }
+    var st=_lotEd={ c:c, spec:String(c?c.spec:(spec||'')).trim(), mid:mid||'', tiers:[], on:false, busy:true, msg:'' }; _lotRender();
+    if(!st.mid && _lotOf(st)) st.mid=_lotOf(st).mid;
+    if(!st.mid){
+      if(!_qPriceIdx){ try{ await _qBuildPriceIdx(); }catch(_e){} }
+      var nm=_qhMakerOf(c||{spec:st.spec}).name, up=String(nm||'SMC').toUpperCase(), ms=priceMakers;
+      st.mid=((nm&&ms.find(function(m){ return m.name===nm; }))||ms.find(function(m){ return String(m.name).toUpperCase().indexOf(up)>=0; })||ms[0]).id;
+    }
+    if(_lotEd===st) await _lotLoad();
+  };
+  async function _lotRows(mid){
+    try{ delete _priceBlobCache[mid]; }catch(_e){}
+    var rows=await _priceBlobGet(mid), m=priceMakers.find(function(x){ return x.id===mid; });
+    if(rows==null && m && !m.count) rows=[];
+    if(!Array.isArray(rows)) throw new Error('가격표를 읽지 못했습니다. 잠시 뒤 다시 해 주세요');
+    return rows.filter(function(r){ return r!=null; });
+  }
+  function _lotMine(rows, spec){ var k=_lotKey(spec); return rows.filter(function(r){ return _lotKey(r.spec)===k && !/차단/.test(String(r.st||'')); }); }
+  async function _lotLoad(){
+    var st=_lotEd; if(!st) return; st.busy=true; st.msg=''; _lotRender();
+    try{
+      var mine=st.spec?_lotMine(await _lotRows(st.mid), st.spec):[]; if(_lotEd!==st) return;
+      st.on=mine.some(_lotIs); var use=st.on?mine.filter(_lotIs):mine, mp={}; use.forEach(function(r){ _lotAdd(mp, r); });
+      var L=mp[_lotKey(st.spec)]; st.tiers=(L?L.tiers:[]).map(function(t){ return { from:t.from, to:t.to, e:t.e||'', buy:t.buy||'', sell:t.sell||'' }; });
+      if(!st.tiers.length && st.c && (_lotNum(st.c.e)||_lotNum(st.c.buy))) st.tiers=[{ from:'', e:st.c.e||'', buy:st.c.buy||'', sell:'' }];
+    }catch(e){ st.msg=e.message||String(e); }
+    while(st.tiers.length<3) st.tiers.push({from:'',e:'',buy:''});
+    st.busy=false; if(_lotEd===st) _lotRender();
+  }
+  window.lotEdSpec=function(v){ if(!_lotEd) return; _lotEd.spec=String(v||'').trim(); _lotEd.tiers=[]; _lotLoad(); };
+  window.lotEdMaker=function(v){ if(!_lotEd) return; _lotEd.mid=v; _lotEd.tiers=[]; _lotLoad(); };
+  window.lotEdSet=function(j,k,el){ var t=_lotEd&&_lotEd.tiers[j]; if(!t) return; _qNumInput(el); t[k]=el.value; _lotEd.msg=''; var m=document.querySelector('#lotOverlay .lot-m'); if(m) m.textContent=''; if(k==='from') _lotEnds(); };
+  window.lotEdAdd=function(){ if(!_lotEd) return; _lotEd.tiers.push({from:'',e:'',buy:''}); _lotRender(); var a=document.querySelectorAll('#lotOverlay .lot-from'); if(a.length) a[a.length-1].focus(); };
+  window.lotEdDel=function(j){ if(!_lotEd) return; _lotEd.tiers.splice(j,1); if(!_lotEd.tiers.length) _lotEd.tiers.push({from:'',e:'',buy:''}); _lotRender(); };
+  window.lotEdClose=function(){ _lotEd=null; var o=document.getElementById('lotOverlay'); if(o) o.style.display='none'; };
+  function _lotNext(t){ var f=_lotNum(t.from), n=null; _lotEd.tiers.forEach(function(x){ var y=_lotNum(x.from); if(f && y>f && (n==null||y<n)) n=y; }); return n; }
+  function _lotEnds(){ (_lotEd?_lotEd.tiers:[]).forEach(function(t,j){ var s=document.getElementById('lotTo'+j), n=_lotNext(t); if(s) s.textContent=!_lotNum(t.from)?'':(n?(n-1).toLocaleString():'그 이상'); }); }
+  function _lotRender(){
+    var st=_lotEd, ov=document.getElementById('lotOverlay'); if(!st) return;
+    if(!ov){ ov=document.createElement('div'); ov.id='lotOverlay'; document.body.appendChild(ov); }
+    var A=function(v){ return esc(String(v==null?'':v)).replace(/"/g,'&quot;'); }, N=function(v){ var n=_lotNum(v); return n?n.toLocaleString():''; };
+    var inp=function(j,k,v,lab,ph){ return '<input class="'+(k==='from'?'lot-from':'')+'" inputmode="numeric" autocomplete="off" aria-label="'+lab+'" placeholder="'+(ph||'')+'" value="'+N(v)+'" oninput="lotEdSet('+j+',\''+k+'\',this)">'; };
+    ov.innerHTML='<div class="lot-box" role="dialog" aria-label="LOT품 구간 가격"><div class="lot-h"><b>LOT품 구간 가격</b><button type="button" onclick="lotEdClose()">닫기</button></div>'
+      +'<div class="lot-f"><label>규격 '+(st.c?'<b>'+esc(st.spec)+'</b>':'<input id="lotSpec" autocomplete="off" value="'+A(st.spec)+'" onchange="lotEdSpec(this.value)">')+'</label>'
+      +'<label>가격표 <select onchange="lotEdMaker(this.value)"'+(st.busy?' disabled':'')+'>'+priceMakers.map(function(m){ return '<option value="'+A(m.id)+'"'+(m.id===st.mid?' selected':'')+'>'+esc(m.name)+'</option>'; }).join('')+'</select></label></div>'
+      +(st.busy?'<div class="lot-wait">잠시만 기다려 주세요…</div>':
+        '<table><thead><tr><th>시작 수량</th><th>끝 수량</th><th>E가</th><th>구매가</th><th>판매가</th><th style="width:34px"></th></tr></thead><tbody>'
+        +st.tiers.map(function(t,j){ return '<tr><td>'+inp(j,'from',t.from,'시작 수량')+'</td><td class="to" id="lotTo'+j+'"></td><td>'+inp(j,'e',t.e,'E가')+'</td><td>'+inp(j,'buy',t.buy,'구매가')+'</td><td>'+inp(j,'sell',t.sell,'판매가',t.sell?'':'마진율 유지')+'</td><td><button type="button" class="x" onclick="lotEdDel('+j+')" aria-label="구간 빼기">×</button></td></tr>'; }).join('')
+        +'</tbody></table><button type="button" class="lot-add" onclick="lotEdAdd()">+ 구간 추가</button>'
+        +'<div class="lot-n">끝 수량은 다음 구간 바로 앞까지로 정해집니다. 구매가를 비우면 E가에 견적의 DC율을 적용합니다. 판매가를 적으면 모든 거래처에 그 값이 들어가고, 비우면 견적의 마진율을 지켜 다시 계산합니다. 가격을 아직 모르면 비워 두고 저장해도 LOT품으로 표시됩니다.</div>')
+      +'<div class="lot-m" role="alert">'+esc(st.msg)+'</div>'
+      +'<div class="lot-b">'+(st.on&&!st.busy?'<button type="button" onclick="lotEdSave(true)">LOT품 해제</button>':'')+'<span style="flex:1"></span><button type="button" class="p" onclick="lotEdSave()"'+(st.busy?' disabled':'')+'>저장</button></div></div>';
+    ov.style.display='flex'; _lotEnds();
+  }
+  function _lotSell(r, v){ var x=Object.assign({}, r.extra||{}); delete x[_LOT_SELL]; if(v) x[_LOT_SELL]=v; if(Object.keys(x).length) r.extra=x; else delete r.extra; }
+  window.lotEdSave=async function(off){
+    var st=_lotEd; if(!st||st.busy||!_guardW()) return;
+    var bad=function(m){ st.msg=m; var e=document.querySelector('#lotOverlay .lot-m'); if(e) e.textContent=m; };
+    if(!st.spec) return bad('규격을 적어 주세요.');
+    var T=[], err='', seen={};
+    if(!off) st.tiers.forEach(function(t){ var f=_lotNum(t.from), e=_lotNum(t.e), b=_lotNum(t.buy), s=_lotNum(t.sell); if(!f&&!e&&!b&&!s) return;
+      if(!f) err='시작 수량이 빈 구간이 있습니다.'; else if(!e&&!b&&!s) err=f.toLocaleString()+'개 구간의 가격을 적어 주세요.'; else if(f!==Math.floor(f)) err='시작 수량은 정수로 적어 주세요.'; else if(seen[f]) err='시작 수량 '+f.toLocaleString()+'개가 두 번 있습니다.';
+      seen[f]=1; T.push({from:f,e:e,buy:b,sell:s}); });
+    if(err) return bad(err);
+    T.sort(function(a,b){ return a.from-b.from; });
+    st.busy=true; _lotRender();
+    try{
+      var rows=await _lotRows(st.mid), mine=_lotMine(rows, st.spec), out, m=priceMakers.find(function(x){ return x.id===st.mid; });
+      if(off){ mine.forEach(function(r){ if(_lotIs(r)) delete r.st; }); out=rows; }
+      else{
+        var own=function(f){ var src=mine.find(function(r){ var g=_lotRange(r.qr); return (g?g.from:1)===f; })||mine[0]; var b=src?JSON.parse(JSON.stringify(src)):Object.assign({ spec:st.spec, unit:'EA' }, (st.c&&st.c.name)?{name:st.c.name}:{}); delete b.qr; b.st='LOT품'; return b; };
+        var add=T.length?T.map(function(t,j){ var r=own(t.from); r.ega=t.e||0; if(t.buy) r.buy=t.buy; else delete r.buy; _lotSell(r, t.sell); r.qr=t.from+'~'+(T[j+1]?T[j+1].from-1:''); return r; }):[Object.assign(own(1),{ega:0})];
+        if(!T.length){ delete add[0].buy; _lotSell(add[0], null); }
+        var at=mine.length?rows.indexOf(mine[0]):rows.length; out=rows.filter(function(r){ return mine.indexOf(r)<0; });
+        at=rows.slice(0,at).filter(function(r){ return mine.indexOf(r)<0; }).length; out.splice.apply(out,[at,0].concat(add));
+      }
+      await _priceBlobPut(st.mid, out);
+      if(m){ m.count=out.length; if(out.some(_lotIs)) m.lot=1; else delete m.lot; } saveAll();
+      if(_priceLoadedId===st.mid){ _priceRows=JSON.parse(JSON.stringify(out)); }
+      await _ensurePriceSyncMap(true); try{ _qInvalidateAllIdx(); }catch(_e){}
+      var hit=_qCart.filter(function(c){ return c && _lotKey(c.spec)===_lotKey(st.spec); });
+      if(hit.length){ if(!off) _qPushUndo(); hit.forEach(function(c){ _lotPrice(c); }); _qCartSave(); renderQCart(); }
+      if(document.getElementById('priceResult')) priceRenderResult();
+      if(_lotEd===st) lotEdClose();
+    }catch(e){ st.busy=false; st.msg='저장하지 못했습니다: '+(e.message||String(e)); if(_lotEd===st) _lotRender(); }
+  };
   // ─── r269: SMC 확인 — SMC 품번조회에 안 나오는 품번 = 타사 제품 → '타사' 칸으로 따로 관리 (메이커 지정·가격표 등록) ───
   function _smcA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   var _smcRenderBase=window.renderSmcPage;

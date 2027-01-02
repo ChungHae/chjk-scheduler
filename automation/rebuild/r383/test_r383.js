@@ -28,7 +28,8 @@ const file=path.resolve(process.argv[2]), shots=process.argv[3]; let pass=0, fai
   await pg.click('#lotOverlay .p'); await W(400); const db=()=>T(`__DB.pmS`); let d=await db();
   ok(J(d.filter(r=>r.spec==='ZS-46-5L-X240').map(r=>[r.st,r.qr,r.ega,r.buy||0]))===J([['LOT품','1~999',3500,3500],['LOT품','1000~4999',2640,2640],['LOT품','5000~',2400,0]])&&d.length===7,'가격표에 구간별로 저장, 다른 줄 그대로',d);
   ok(J(await row(0))===J([1320,2640,2640,3110])&&/LOT품\s*1,000~4,999개/.test(await chip(0).innerText()),'같은 가격이면 판매가를 건드리지 않고 LOT품 표시',[await row(0),await chip(0).innerText()]); await shot('r383_quote.png');
-  await T(`_qCart[0].mk='SMC'; _qCart[1].mk='SMC'; renderQCart();1`); const mgT=i=>pg.locator('#qCart .qcart-tbl tbody tr').nth(i).innerText(); ok(!/실/.test(await mgT(0))&&/실/.test(await mgT(1)),'LOT품에는 대성 DC 35% 실 마진을 계산하지 않는다',[await mgT(0),await mgT(1)]); await T(`delete _qCart[0].mk; delete _qCart[1].mk; renderQCart();1`);
+  const real=async(i)=>{ await T(`window.__KEEP=_qCart; _qCart=[_qCart[${i}]]; _qCart[0].mk='SMC'; renderQCart();1`); const t=await pg.innerText('#qCart'); await T(`delete _qCart[0].mk; _qCart=__KEEP; renderQCart();1`); return /실 마진/.test(t); };
+  const rr=[await real(0),await real(1)]; ok(J(rr)==='[false,true]','LOT품에는 대성 DC 35% 실 마진을 계산하지 않는다',rr);
   const qty=async(i,v)=>{ const q=pg.locator('#qCart .qCartQtyInput').nth(i); await q.fill(String(v)); await q.press('Tab'); await W(120); };
   await qty(0,500); ok(J(await row(0))===J([500,3500,3500,4130]),'수량 500 → 1구간 가격, 마진율 15.1% 유지',await row(0));
   await T(`qCartField(0,'sell','4000');1`); await qty(0,600); ok(J(await row(0))===J([600,3500,3500,4000]),'같은 구간 안에서는 직접 고친 가격 유지',await row(0));
@@ -38,6 +39,10 @@ const file=path.resolve(process.argv[2]), shots=process.argv[3]; let pass=0, fai
   await T(`qCartField(3,'buy','3600');1`); await W(700); ok((await row(0))[2]===2400&&!(await pg.locator('#confirmOverlay').isVisible().catch(()=>false)),'같은 규격 맞추기를 묻지 않는다');
   await T(`qCartField(1,'buy','15000');1`); await W(100); ok(await pg.locator('#confirmOverlay').isVisible(),'일반 품번은 예전처럼 묻는다'); await T(`document.getElementById('confirmOverlay').style.display='none';1`);
   await T(`_qFlushLedgerFromCart()`); await W(100); const led=await T(`__LED`); ok(led.find(r=>r.spec==='ZS-46-5L-X240').buy===3000&&led.some(r=>r.spec==='D-M9BL'),'원장에는 LOT품 가격을 덮어쓰지 않는다',led);
+  // 구간 판매가
+  await T(`_qCart=[RW_('ZS-46-5L-X240',{qty:1320,e:2640,buy:2640,sell:3110}),RW_('ZS-46-5L-X240',{qty:1})]; renderQCart(); lotEdit(0)`); await W(400); await cell(0,3).fill('4200'); await cell(1,3).fill('3100'); await shot('r383_edit.png'); await pg.click('#lotOverlay .p'); await W(300);
+  ok((await row(0))[3]===3100&&(await row(1))[3]===4200,'구간 판매가: 저장하면 견적 판매가에',[await row(0),await row(1)]); await qty(0,100); ok(J(await row(0))===J([100,3500,3500,4200]),'구간이 바뀌면 그 구간 판매가로',await row(0));
+  await qty(0,7000); ok(J(await row(0))===J([7000,2400,2400,2890]),'판매가를 비운 구간은 직전 마진율 유지',await row(0)); d=await db(); ok(d.filter(r=>r.extra&&r.extra['LOT 판매가']).length===2&&d.filter(r=>r.spec==='ZS-46-5L-X240').length===3,'가격표에 구간 판매가 저장',d);
   // 최소 수량
   await chip(0).click(); await W(300); ok(await cell(1,0).inputValue()==='1,000','표시를 누르면 저장한 구간이 나온다'); await pg.locator('#lotOverlay .x').first().click(); await pg.click('#lotOverlay .p'); await W(300);
   await qty(0,10); ok(/최소 1,000개부터/.test(await chip(0).innerText()),'첫 구간보다 적으면 최소 수량 안내',await chip(0).innerText());

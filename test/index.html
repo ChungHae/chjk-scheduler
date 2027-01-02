@@ -2127,12 +2127,12 @@
     #qCart .qc-lot { font-size:11px; line-height:18px; padding:0 5px 3px; color:#1B3A6B; font-weight:500; text-align:center; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #qCart .qc-lot b { font-weight:700; border:1px solid #9fb3cf; background:#eef4fb; padding:1px 4px; } #qCart .qc-lot .no { color:#b45309; font-weight:700; } #qCart .qc-lot:hover span { text-decoration:underline; }
     #lotOverlay { position:fixed; inset:0; z-index:100096; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; padding:16px; }
-    #lotOverlay .lot-box { width:100%; max-width:560px; max-height:90vh; overflow:auto; background:#fff; font-size:13px; color:#1a1a1a; }
+    #lotOverlay .lot-box { width:100%; max-width:640px; max-height:90vh; overflow:auto; background:#fff; font-size:13px; color:#1a1a1a; }
     #lotOverlay .lot-h { display:flex; justify-content:space-between; align-items:center; padding:0 16px; min-height:42px; border-bottom:1px solid #e5e5e5; } #lotOverlay .lot-h b { font-size:14px; color:#14305c; }
     #lotOverlay button { font:inherit; font-size:12.5px; padding:5px 12px; border:1px solid #c8d2de; border-radius:0; background:#fff; color:#334155; cursor:pointer; } #lotOverlay button.p { background:#1B3A6B; border-color:#1B3A6B; color:#fff; font-weight:700; } #lotOverlay button:disabled { opacity:.6; cursor:default; }
     #lotOverlay .lot-f { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:12px 16px; color:#6b7280; } #lotOverlay .lot-f b { color:#14305c; margin-left:6px; } #lotOverlay .lot-f input, #lotOverlay .lot-f select { font:inherit; margin-left:6px; padding:4px 8px; border:1px solid #c8d2de; border-radius:0; background:#fff; }
     #lotOverlay table { width:100%; border-collapse:collapse; table-layout:fixed; border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; } #lotOverlay th { background:#fafafa; color:#888; font-size:12px; font-weight:500; text-align:center !important; padding:7px 8px; border:1px solid #e4e9f0; } #lotOverlay td { border:1px solid #e4e9f0; padding:0; text-align:right; }
-    #lotOverlay tr > *:first-child { border-left:none; } #lotOverlay tr > *:last-child { border-right:none; } #lotOverlay td.to { padding:0 10px; color:#6b7280; } #lotOverlay td input { width:100%; box-sizing:border-box; border:none; background:transparent; font:inherit; text-align:right; padding:8px 10px; outline:none; } #lotOverlay td input:hover { background:rgba(27,58,107,.045); } #lotOverlay td input:focus { background:#f2f4f7; box-shadow:inset 0 0 0 2px #1B3A6B; }
+    #lotOverlay tr > *:first-child { border-left:none; } #lotOverlay tr > *:last-child { border-right:none; } #lotOverlay td.to { padding:0 10px; color:#6b7280; } #lotOverlay td input { width:100%; box-sizing:border-box; border:none; background:transparent; font:inherit; text-align:right; padding:8px 10px; outline:none; } #lotOverlay td input::placeholder { color:#aab4c2; font-size:12px; } #lotOverlay td input:hover { background:rgba(27,58,107,.045); } #lotOverlay td input:focus { background:#f2f4f7; box-shadow:inset 0 0 0 2px #1B3A6B; }
     #lotOverlay button.x { border:none; background:none; width:100%; padding:6px 0; color:#9ca3af; font-size:15px; } #lotOverlay .lot-add { margin:10px 16px 0; } #lotOverlay .lot-n { padding:10px 16px 0; font-size:12px; color:#6b7280; line-height:1.6; } #lotOverlay .lot-m { padding:8px 16px 0; color:#b91c1c; min-height:18px; } #lotOverlay .lot-b { display:flex; gap:8px; padding:8px 16px 14px; } #lotOverlay .lot-wait { padding:34px; text-align:center; color:#888; border-top:1px solid #d3dce6; border-bottom:1px solid #d3dce6; }
     #qCart .qc-etabtn.qc-etasm { display:inline-flex; align-items:center; justify-content:center; height:18px; min-width:32px; margin:0 0 0 4px; padding:0 5px; font-size:10.5px; line-height:1; vertical-align:middle; box-sizing:border-box; } /* r386·r387 */
     .qc-etabtn { margin-top:4px; padding:3px 7px; border:1px solid #1B3A6B; border-radius:0; background:#1B3A6B; color:#fff; font:inherit; font-size:12px; font-weight:700; line-height:1.3; cursor:pointer; white-space:nowrap; } /* r378 */
@@ -24338,7 +24338,7 @@ function reloadState() {
   }
   // ─── r383: LOT품 — 수량 구간마다 E가·구매가가 다른 품번 ───
   //  저장: 가격표(메이커 blob)의 같은 규격 여러 줄. 상태(st)='LOT품', 수량범위(qr)='1~999' · '1000~'. 엑셀 업로드·다운로드도 같은 칸을 쓴다.
-  //  견적: 수량이 다른 구간으로 넘어갈 때만 그 구간의 E가·구매가를 넣고, 판매가는 마진율을 지켜 다시 계산한다(c.lotT=적용한 구간의 시작 수량).
+  //  견적: 수량이 다른 구간으로 넘어갈 때만 그 구간의 E가·구매가를 넣고, 판매가는 구간에 적어 둔 값(extra['LOT 판매가'], 01-02), 없으면 마진율을 지켜 다시 계산한다(c.lotT=적용한 구간의 시작 수량).
   //  같은 규격 자동 맞춤(r194/r195)과 거래처 원장 저장에서는 뺀다 — 수량마다 가격이 달라 한 값으로 둘 수 없다.
   function _lotIs(r){ return !!r && /(^|[^A-Z])LOT|로트/i.test(String(r.st||'')); }
   function _lotKey(s){ return String(s==null?'':s).toUpperCase().replace(/\s+/g,''); }
@@ -24347,10 +24347,11 @@ function reloadState() {
     var s=String(qr==null?'':qr).replace(/[,\s]/g,''), m=s.match(/^(\d*)\D*[~\-–]\D*(\d*)/); if(!m) m=s.match(/^(\d+)()/); if(!m) return null;
     return { from:Number(m[1])||1, to:m[2]?Number(m[2]):null };
   }
+  var _LOT_SELL='LOT 판매가';   // 가격표 엑셀에서도 이 이름의 열로 오간다
   function _lotAdd(map, r, mid){
     var k=_lotKey(r.spec); if(!k) return; var L=map[k]||(map[k]={mid:mid, tiers:[]});
-    var e=_lotNum(r.ega), b=_lotNum(r.buy), g=_lotRange(r.qr); if(!e && !b) return;
-    L.tiers.push({ from:g?g.from:1, to:g?g.to:null, e:e, buy:b }); L.tiers.sort(function(x,y){ return x.from-y.from; });
+    var e=_lotNum(r.ega), b=_lotNum(r.buy), s=_lotNum(r.extra&&r.extra[_LOT_SELL]), g=_lotRange(r.qr); if(!e && !b && !s) return;
+    L.tiers.push({ from:g?g.from:1, to:g?g.to:null, e:e, buy:b, sell:s }); L.tiers.sort(function(x,y){ return x.from-y.from; });
   }
   async function _lotRest(map, done){   // SMC·CDC 는 _buildPriceSyncMap 이 읽는다. 다른 메이커는 LOT품이 있는 가격표만
     var ms=(priceMakers||[]).filter(function(m){ return m.lot && done.indexOf(m)<0; });
@@ -24367,16 +24368,17 @@ function reloadState() {
     var oe=_lotNum(c.e), ob=_lotNum(c.buy), os=_lotNum(c.sell);
     var dc=(oe&&ob)?Math.round((1-ob/oe)*1000)/1000:null, mg=(ob&&os)?Math.round((1-ob/os)*1000)/1000:null;
     if(t.e) c.e=t.e;
-    var b=t.buy||((dc!=null)?_qCalcBuy(t.e, dc):null);
+    var b=t.buy||((t.e&&dc!=null)?_qCalcBuy(t.e, dc):null); if(!t.e && !t.buy) b=ob;
     c.pl=false; c.small=null; delete c.hp;
     if(b!==ob){ c.buy=b; if(os) c.sell=(b&&mg!=null&&mg<1)?_qCalcSell(b, mg):null; }
+    if(t.sell) c.sell=t.sell;
     c.lotT=t.from; _qMarkPriceSrc(c); return true;
   }
   function _lotQty(c){ var L=_lotOf(c); if(!L) return; var t=_lotTier(L, c.qty); if((t?t.from:null)!=(c.lotT==null?null:c.lotT)) _lotPrice(c); }   // 구간이 바뀔 때만 — 같은 구간에서 직접 고친 가격은 그대로
   function _lotChip(c, i){
     var L=_lotOf(c); if(!L) return '';
     var t=_lotTier(L, c.qty), no=!t&&L.tiers.length, nx=L.tiers.find(function(x){ return x.from>(Number(c.qty)||1); });
-    var won=function(x){ return x.buy?('구매가 '+_qFmt(x.buy)):('E가 '+_qFmt(x.e)); };
+    var won=function(x){ return [x.buy?('구매가 '+_qFmt(x.buy)):(x.e?('E가 '+_qFmt(x.e)):''), x.sell?('판매가 '+_qFmt(x.sell)):''].filter(Boolean).join(' · '); };
     var tip='LOT품 — 수량 구간마다 가격이 다릅니다.\n'+(L.tiers.length?L.tiers.map(function(x){ return (x===t?'▶ ':'')+_lotTxt(x)+' : '+won(x); }).join('\n'):'아직 구간 가격이 없습니다.')+'\n누르면 구간 가격을 고칩니다. 거래처 원장에는 저장하지 않습니다.';
     var txt=t?_lotTxt(t):(L.tiers.length?(nx?('최소 '+nx.from.toLocaleString()+'개부터'):'이 수량의 구간 없음'):'구간 가격 입력');
     return '<div class="qc-lot" role="button" onclick="lotEdit('+i+')" title="'+esc(tip).replace(/"/g,'&quot;')+'"><b>LOT품</b> <span'+(t?'':' class="no"')+'>'+txt+'</span></div>';
@@ -24385,7 +24387,7 @@ function reloadState() {
   // ─ 구간 가격 창 ─
   var _lotEd=null;
   window.lotEdit=async function(i, spec, mid){
-    if(!_guardW()) return;
+    if(!_guardW()) return; try{ _qcsHide(); }catch(_e){}
     var c=(i!=null&&i>=0)?_qCart[i]:null; if(c && !String(c.spec||'').trim()){ showInfoModal('LOT품','먼저 규격을 적어 주세요.'); return; }
     if(!(priceMakers||[]).length || !_fbDbUrl){ showInfoModal('LOT품','가격표를 불러올 수 없습니다. 팀 동기화 연결을 확인해 주세요.'); return; }
     var st=_lotEd={ c:c, spec:String(c?c.spec:(spec||'')).trim(), mid:mid||'', tiers:[], on:false, busy:true, msg:'' }; _lotRender();
@@ -24410,8 +24412,8 @@ function reloadState() {
     try{
       var mine=st.spec?_lotMine(await _lotRows(st.mid), st.spec):[]; if(_lotEd!==st) return;
       st.on=mine.some(_lotIs); var use=st.on?mine.filter(_lotIs):mine, mp={}; use.forEach(function(r){ _lotAdd(mp, r); });
-      var L=mp[_lotKey(st.spec)]; st.tiers=(L?L.tiers:[]).map(function(t){ return { from:t.from, to:t.to, e:t.e||'', buy:t.buy||'' }; });
-      if(!st.tiers.length && st.c && (_lotNum(st.c.e)||_lotNum(st.c.buy))) st.tiers=[{ from:'', e:st.c.e||'', buy:st.c.buy||'' }];
+      var L=mp[_lotKey(st.spec)]; st.tiers=(L?L.tiers:[]).map(function(t){ return { from:t.from, to:t.to, e:t.e||'', buy:t.buy||'', sell:t.sell||'' }; });
+      if(!st.tiers.length && st.c && (_lotNum(st.c.e)||_lotNum(st.c.buy))) st.tiers=[{ from:'', e:st.c.e||'', buy:st.c.buy||'', sell:'' }];
     }catch(e){ st.msg=e.message||String(e); }
     while(st.tiers.length<3) st.tiers.push({from:'',e:'',buy:''});
     st.busy=false; if(_lotEd===st) _lotRender();
@@ -24428,27 +24430,28 @@ function reloadState() {
     var st=_lotEd, ov=document.getElementById('lotOverlay'); if(!st) return;
     if(!ov){ ov=document.createElement('div'); ov.id='lotOverlay'; document.body.appendChild(ov); }
     var A=function(v){ return esc(String(v==null?'':v)).replace(/"/g,'&quot;'); }, N=function(v){ var n=_lotNum(v); return n?n.toLocaleString():''; };
-    var inp=function(j,k,v,lab){ return '<input class="'+(k==='from'?'lot-from':'')+'" inputmode="numeric" autocomplete="off" aria-label="'+lab+'" value="'+N(v)+'" oninput="lotEdSet('+j+',\''+k+'\',this)">'; };
+    var inp=function(j,k,v,lab,ph){ return '<input class="'+(k==='from'?'lot-from':'')+'" inputmode="numeric" autocomplete="off" aria-label="'+lab+'" placeholder="'+(ph||'')+'" value="'+N(v)+'" oninput="lotEdSet('+j+',\''+k+'\',this)">'; };
     ov.innerHTML='<div class="lot-box" role="dialog" aria-label="LOT품 구간 가격"><div class="lot-h"><b>LOT품 구간 가격</b><button type="button" onclick="lotEdClose()">닫기</button></div>'
       +'<div class="lot-f"><label>규격 '+(st.c?'<b>'+esc(st.spec)+'</b>':'<input id="lotSpec" autocomplete="off" value="'+A(st.spec)+'" onchange="lotEdSpec(this.value)">')+'</label>'
       +'<label>가격표 <select onchange="lotEdMaker(this.value)"'+(st.busy?' disabled':'')+'>'+priceMakers.map(function(m){ return '<option value="'+A(m.id)+'"'+(m.id===st.mid?' selected':'')+'>'+esc(m.name)+'</option>'; }).join('')+'</select></label></div>'
       +(st.busy?'<div class="lot-wait">잠시만 기다려 주세요…</div>':
-        '<table><thead><tr><th>시작 수량</th><th>끝 수량</th><th>E가</th><th>구매가</th><th style="width:34px"></th></tr></thead><tbody>'
-        +st.tiers.map(function(t,j){ return '<tr><td>'+inp(j,'from',t.from,'시작 수량')+'</td><td class="to" id="lotTo'+j+'"></td><td>'+inp(j,'e',t.e,'E가')+'</td><td>'+inp(j,'buy',t.buy,'구매가')+'</td><td><button type="button" class="x" onclick="lotEdDel('+j+')" aria-label="구간 빼기">×</button></td></tr>'; }).join('')
+        '<table><thead><tr><th>시작 수량</th><th>끝 수량</th><th>E가</th><th>구매가</th><th>판매가</th><th style="width:34px"></th></tr></thead><tbody>'
+        +st.tiers.map(function(t,j){ return '<tr><td>'+inp(j,'from',t.from,'시작 수량')+'</td><td class="to" id="lotTo'+j+'"></td><td>'+inp(j,'e',t.e,'E가')+'</td><td>'+inp(j,'buy',t.buy,'구매가')+'</td><td>'+inp(j,'sell',t.sell,'판매가',t.sell?'':'마진율 유지')+'</td><td><button type="button" class="x" onclick="lotEdDel('+j+')" aria-label="구간 빼기">×</button></td></tr>'; }).join('')
         +'</tbody></table><button type="button" class="lot-add" onclick="lotEdAdd()">+ 구간 추가</button>'
-        +'<div class="lot-n">끝 수량은 다음 구간 바로 앞까지로 정해집니다. 구매가를 비우면 E가에 견적의 DC율을 적용합니다. 가격을 아직 모르면 비워 두고 저장해도 LOT품으로 표시됩니다.</div>')
+        +'<div class="lot-n">끝 수량은 다음 구간 바로 앞까지로 정해집니다. 구매가를 비우면 E가에 견적의 DC율을 적용합니다. 판매가를 적으면 모든 거래처에 그 값이 들어가고, 비우면 견적의 마진율을 지켜 다시 계산합니다. 가격을 아직 모르면 비워 두고 저장해도 LOT품으로 표시됩니다.</div>')
       +'<div class="lot-m" role="alert">'+esc(st.msg)+'</div>'
       +'<div class="lot-b">'+(st.on&&!st.busy?'<button type="button" onclick="lotEdSave(true)">LOT품 해제</button>':'')+'<span style="flex:1"></span><button type="button" class="p" onclick="lotEdSave()"'+(st.busy?' disabled':'')+'>저장</button></div></div>';
     ov.style.display='flex'; _lotEnds();
   }
+  function _lotSell(r, v){ var x=Object.assign({}, r.extra||{}); delete x[_LOT_SELL]; if(v) x[_LOT_SELL]=v; if(Object.keys(x).length) r.extra=x; else delete r.extra; }
   window.lotEdSave=async function(off){
     var st=_lotEd; if(!st||st.busy||!_guardW()) return;
     var bad=function(m){ st.msg=m; var e=document.querySelector('#lotOverlay .lot-m'); if(e) e.textContent=m; };
     if(!st.spec) return bad('규격을 적어 주세요.');
     var T=[], err='', seen={};
-    if(!off) st.tiers.forEach(function(t){ var f=_lotNum(t.from), e=_lotNum(t.e), b=_lotNum(t.buy); if(!f&&!e&&!b) return;
-      if(!f) err='시작 수량이 빈 구간이 있습니다.'; else if(!e&&!b) err=f.toLocaleString()+'개 구간의 가격을 적어 주세요.'; else if(f!==Math.floor(f)) err='시작 수량은 정수로 적어 주세요.'; else if(seen[f]) err='시작 수량 '+f.toLocaleString()+'개가 두 번 있습니다.';
-      seen[f]=1; T.push({from:f,e:e,buy:b}); });
+    if(!off) st.tiers.forEach(function(t){ var f=_lotNum(t.from), e=_lotNum(t.e), b=_lotNum(t.buy), s=_lotNum(t.sell); if(!f&&!e&&!b&&!s) return;
+      if(!f) err='시작 수량이 빈 구간이 있습니다.'; else if(!e&&!b&&!s) err=f.toLocaleString()+'개 구간의 가격을 적어 주세요.'; else if(f!==Math.floor(f)) err='시작 수량은 정수로 적어 주세요.'; else if(seen[f]) err='시작 수량 '+f.toLocaleString()+'개가 두 번 있습니다.';
+      seen[f]=1; T.push({from:f,e:e,buy:b,sell:s}); });
     if(err) return bad(err);
     T.sort(function(a,b){ return a.from-b.from; });
     st.busy=true; _lotRender();
@@ -24457,8 +24460,8 @@ function reloadState() {
       if(off){ mine.forEach(function(r){ if(_lotIs(r)) delete r.st; }); out=rows; }
       else{
         var own=function(f){ var src=mine.find(function(r){ var g=_lotRange(r.qr); return (g?g.from:1)===f; })||mine[0]; var b=src?JSON.parse(JSON.stringify(src)):Object.assign({ spec:st.spec, unit:'EA' }, (st.c&&st.c.name)?{name:st.c.name}:{}); delete b.qr; b.st='LOT품'; return b; };
-        var add=T.length?T.map(function(t,j){ var r=own(t.from); r.ega=t.e||0; if(t.buy) r.buy=t.buy; else delete r.buy; r.qr=t.from+'~'+(T[j+1]?T[j+1].from-1:''); return r; }):[Object.assign(own(1),{ega:0})];
-        if(!T.length) delete add[0].buy;
+        var add=T.length?T.map(function(t,j){ var r=own(t.from); r.ega=t.e||0; if(t.buy) r.buy=t.buy; else delete r.buy; _lotSell(r, t.sell); r.qr=t.from+'~'+(T[j+1]?T[j+1].from-1:''); return r; }):[Object.assign(own(1),{ega:0})];
+        if(!T.length){ delete add[0].buy; _lotSell(add[0], null); }
         var at=mine.length?rows.indexOf(mine[0]):rows.length; out=rows.filter(function(r){ return mine.indexOf(r)<0; });
         at=rows.slice(0,at).filter(function(r){ return mine.indexOf(r)<0; }).length; out.splice.apply(out,[at,0].concat(add));
       }
