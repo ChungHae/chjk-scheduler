@@ -1,0 +1,15 @@
+// r395 테스트 — 부족·없음 문구 설정. 사용: node test_r395.js <index.html> [스크린샷 폴더]
+const { chromium } = require('playwright'); const fs=require('fs'), path=require('path'); let pass=0, fail=0; const ok=(c,m,e)=>{ c?pass++:fail++; console.log((c?'  ✓ ':'  ✗ ')+m+(c||e===undefined?'':' — '+JSON.stringify(e))); };
+(async()=>{ const f=path.resolve(process.argv[2]), tmp=path.join(path.dirname(f),'_h_r395.html'); fs.writeFileSync(tmp,fs.readFileSync(f,'utf8').replace('  function _vacUnlimited(id){','window.__T=function(c){return eval(c);}; function _vacUnlimited(id){'));
+  const br=await chromium.launch(), pg=await br.newPage({viewport:{width:1400,height:800}}), errs=[], store={}; pg.on('pageerror',e=>errs.push(String(e)));
+  await pg.route(/^https?:\/\//,async r=>{ const m=r.request().url().match(/_etaTxt\/([^.?]+)\.json/); if(!m) return r.abort(); const H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}; if(r.request().method()==='PUT') store[m[1]]=r.request().postData(); r.fulfill({status:200,headers:H,contentType:'application/json',body:store[m[1]]||'null'}); });
+  await pg.goto('file://'+tmp); await pg.waitForTimeout(1300); await pg.evaluate(()=>{ document.getElementById('authGate').style.display='none'; });
+  const T=c=>pg.evaluate(c2=>window.__T(c2),c), W=ms=>pg.waitForTimeout(ms), eta=()=>T(`_ap=_apNew('X1',1); _ap.st={A1:{check:'정품번',stock:'부족'},B1:{check:'정품번',stock:'없음'},C1:{check:'정품번',stock:'여유'}}; [_apEtaOf('A1'),_apEtaOf('B1'),_apEtaOf('C1')].join('|')`);
+  await T(`_authUser={id:'kjs',name:'김재성',role:'admin'}; _fbDbUrl='https://x.test'; quoteVendors=[{id:'v1',name:'테스트상사'}]; switchPage('estimate'); 1`); await W(300); await T(`_qSelectVendorNow('v1',true); 1`).catch(()=>{}); await W(300);
+  ok(await eta()==='2~4주 예상|2~4주 예상|물류재고有','기본 문구',await eta());
+  await pg.click('#qEtaCfgBtn'); await W(400); ok(await pg.getAttribute('#etaCfg_jp','placeholder')==='2~4주 예상','칸에 기본 문구가 회색으로'); await pg.fill('#etaCfg_jp','4~8주'); if(process.argv[3]) await pg.screenshot({path:path.join(process.argv[3],'r395_cfg.png')});
+  await pg.click('#etaCfgOverlay .btn-primary'); await W(400); ok(await eta()==='4~8주|4~8주|물류재고有'&&JSON.parse(store.kjs).jp==='4~8주','고친 문구가 대체 제안에',[await eta(),store]);
+  ok(await T(`(function(){ var c={spec:'SY3120-5LZD-M5',mk:'SMC',qty:3}; return _setaVal(c,{check:'정품번',stock:'없음'})+'/'+_setaVal(c,{check:'정품번',stock:'여유'}); })()`)==='/물류재고有','견적표 칸은 부족·없음이면 비움');
+  await T(`_authUser={id:'lee',name:'이',role:'user'}; _etaLoadMine(); 1`); await W(300); ok(await eta()==='2~4주 예상|2~4주 예상|물류재고有','다른 아이디는 그대로'); await T(`_authUser={id:'kjs',name:'김재성',role:'admin'}; _etaLoadMine(); 1`); await W(300); ok((await eta()).startsWith('4~8주'),'다시 들어와도 남는다');
+  await pg.click('#qEtaCfgBtn'); await W(400); ok(await pg.inputValue('#etaCfg_jp')==='4~8주','저장한 문구가 보인다'); await pg.evaluate(()=>{ qEtaCfgReset(); return qEtaCfgSave(); }); await W(300); ok((await eta()).startsWith('2~4주'),'기본으로 되돌리기');
+  ok(!errs.length,'스크립트 오류 없음',errs); await br.close(); fs.unlinkSync(tmp); console.log(pass+'/'+(pass+fail)); process.exit(fail?1:0); })();
